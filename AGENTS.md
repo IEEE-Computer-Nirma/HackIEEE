@@ -25,6 +25,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - `"login_only"`: Login is enabled (turns off registration route). Routes `/register`, `/registration`, and backend registration APIs return custom 404 Not Found. Route `/login` is open. Navbar displays `[Login]`.
   - `"none"`: Neither is selected (closes both login and registration routes). Routes `/login`, `/register`, `/registration`, and backend registration APIs return custom 404 Not Found. Navbar displays `[Contact Us]`.
 
+- **Problem Statement Cypher Timer & 24-Hour Registration Cutoff:**
+  - `NEXT_PUBLIC_PROBLEM_STATEMENT_DATE` (Date string, default: `"2026-12-20T00:00:00+05:30"`):
+    Governs the Cypher-style countdown timer and unlock statement in `Tracks.tsx`.
+  - Registrations remain OPEN leading up to problem statement release AND for exactly **24 hours post-launch**.
+  - Once 24 hours have elapsed after problem statement launch, `isRegistrationOpen()` evaluates to `false` automatically, permanently closing the registration routes (`/register`, `/registration`, and `/api/register` return custom 404 Not Found).
+  - Can be manually overridden via `IS_REGISTRATION_ACTIVE="false"` or tested with `NEXT_PUBLIC_FORCE_REGISTRATION_OPEN="true"`.
+
 - **Backward Compatibility: `IS_REGISTRATION_ACTIVE` (Boolean)**
   - Legacy toggle: `IS_REGISTRATION_ACTIVE="false"` automatically maps to `AUTH_NAV_MODE="none"`.
   - `IS_REGISTRATION_ACTIVE="true"` automatically maps to `AUTH_NAV_MODE="registration_only"`.

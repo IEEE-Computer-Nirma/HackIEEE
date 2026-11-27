@@ -1,11 +1,13 @@
 import { flag } from "flags/next";
 import { vercelAdapter } from "@flags-sdk/vercel";
+import { isRegistrationExpiredByDeadline } from "@/app/lib/timeline-config";
 
 export type AuthNavMode = "registration_only" | "both" | "login_only" | "none";
 
 /**
  * Resolves local / environment fallback for AUTH_NAV_MODE.
- * Supports explicit AUTH_NAV_MODE values, with backward-compatibility for IS_REGISTRATION_ACTIVE.
+ * Supports explicit AUTH_NAV_MODE values, with backward-compatibility for IS_REGISTRATION_ACTIVE
+ * and automatic 24-hour post-problem-statement registration cutoff.
  */
 export function getFallbackAuthNavMode(): AuthNavMode {
   // If explicitly disabled via master toggle IS_REGISTRATION_ACTIVE="false", force "none"
@@ -13,27 +15,41 @@ export function getFallbackAuthNavMode(): AuthNavMode {
     return "none";
   }
   const envMode = process.env.AUTH_NAV_MODE?.trim() as AuthNavMode | undefined;
+  let resolvedMode: AuthNavMode = "registration_only";
   if (
     envMode === "registration_only" ||
     envMode === "both" ||
     envMode === "login_only" ||
     envMode === "none"
   ) {
-    return envMode;
+    resolvedMode = envMode;
+  } else if (process.env.IS_REGISTRATION_ACTIVE === "true") {
+    resolvedMode = "registration_only";
   }
-  if (process.env.IS_REGISTRATION_ACTIVE === "true") {
-    return "registration_only";
+
+  // Automatic cutoff: exactly 24 hours after problem statement release, registrations end
+  if (isRegistrationExpiredByDeadline()) {
+    if (resolvedMode === "registration_only") return "none";
+    if (resolvedMode === "both") return "login_only";
   }
-  return "registration_only";
+
+  return resolvedMode;
 }
 
 /**
  * Helper to check if registration is currently open.
- * Registration is ONLY open when mode is "registration_only" or "both".
- * It is CLOSED when mode is "none" or "login_only", or when IS_REGISTRATION_ACTIVE="false".
+ * Registration stays open leading up to problem statement release and for exactly 24 hours after.
+ * It is CLOSED when:
+ *  - 24 hours have passed since problem statement release
+ *  - mode is "none" or "login_only"
+ *  - IS_REGISTRATION_ACTIVE="false"
  */
 export async function isRegistrationOpen(): Promise<boolean> {
   if (process.env.IS_REGISTRATION_ACTIVE === "false") {
+    return false;
+  }
+  // Check 24-hour post-problem-statement window
+  if (isRegistrationExpiredByDeadline()) {
     return false;
   }
   try {
