@@ -1,0 +1,92 @@
+import { NextRequest, NextResponse } from "next/server";
+import { isLoginOpen } from "@/app/flags";
+import { requireVerifiedParticipant } from "@/app/lib/portal-auth";
+import { invalidateTeamsDirectoryCache } from "@/app/lib/redis";
+import { updateTeamSchema } from "@/app/lib/team-schema";
+import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
+import { checkTeamLockGuard } from "@/app/lib/portal-api-helpers";
+
+export const dynamic = "force-dynamic";
+
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  if (!(await isLoginOpen())) {
+    return NextResponse.json({ success: false, error: "Portal is closed." }, { status: 404 });
+  }
+
+  const lockResp = checkTeamLockGuard();
+  if (lockResp) return lockResp;
+
+  const auth = await requireVerifiedParticipant(req);
+  if (!auth.ok) {
+    return NextResponse.json({ success: false, error: auth.error }, { status: auth.status });
+  }
+
+  const { id } = await context.params;
+  const supabase = getSupabaseAdminClient();
+  if (!supabase) {
+    return NextResponse.json({ success: false, error: "Database unavailable." }, { status: 500 });
+  }
+
+  const body = await req.json();
+  const parsed = updateTeamSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { success: false, error: parsed.error.issues[0]?.message || "Invalid update payload." },
+      { status: 400 }
+    );
+  }
+
+  const { data: team } = await supabase
+    .from("teams")
+    .select("id, leader_registration_row_id, is_locked, member_count, max_members")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (!team) {
+    return NextResponse.json({ success: false, error: "Team not found." }, { status: 404 });
+  }
+
+  if (team.leader_registration_row_id !== auth.registration.id) {
+    return NextResponse.json(
+      { success: false, error: "Only the team leader can update team details." },
+      { status: 403 }
+    );
+  }
+
+  if (team.is_locked) {
+    return NextResponse.json({ success: false, error: "Team is locked." }, { status: 403 });
+  }
+
+  const updates: Record<string, unknown> = {
+    updated_at: new Date().toISOString(),
+  };
+  if (parsed.data.name !== undefined) updates.name = parsed.data.name;
+  if (parsed.data.description !== undefined) updates.description = parsed.data.description;
+  if (parsed.data.trackPreference !== undefined) {
+    updates.track_preference = parsed.data.trackPreference || null;
+  }
+  if (parsed.data.isRecruiting !== undefined) {
+    updates.is_recruiting =
+      team.member_count >= team.max_members ? false : parsed.data.isRecruiting;
+  }
+
+  const { error: updErr } = await supabase.from("teams").update(updates).eq("id", id);
+
+  if (updErr) {
+    const isUnique = updErr.code === "23505";
+    return NextResponse.json(
+      {
+        success: false,
+        error: isUnique ? "Another team already uses that name." : updErr.message,
+      },
+      { status: isUnique ? 409 : 500 }
+    );
+  }
+
+  await invalidateTeamsDirectoryCache(id);
+
+  return NextResponse.json({ success: true });
+}

@@ -34,7 +34,12 @@ export default function Navbar({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const pathname = usePathname();
   const isHome = pathname === "/";
-  const isAuthPage = pathname === "/register" || pathname === "/login";
+  const isAuthPage =
+    pathname === "/register" ||
+    pathname === "/login" ||
+    pathname === "/forgot-password" ||
+    pathname === "/reset-password" ||
+    pathname?.startsWith("/portal");
 
   const [active, setActive] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);

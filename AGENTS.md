@@ -64,9 +64,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## 3. Database Schema & SQL Location Rule
 
 - **Strict Folder Isolation:**
+- **Database Schema & SQL Location Rule:**
   - All Supabase schemas, SQL migrations, RLS policies, and query scripts **must strictly live in the `supabase/` root directory**, never in `docs/`.
   - `supabase/schema.sql`: Base `public.registrations` table schema, indexes, and RLS policies.
   - `supabase/admin-schema.sql`: `public.admin_users` table schema, RLS policies, and Realtime publication setup.
+  - `supabase/teams-schema.sql`: `public.participant_accounts`, `public.teams`, `public.team_members`, `public.team_invites`, atomic RPCs, and Realtime setup.
   - `supabase/queries.sql`: Pre-written analysis and inspection queries for the Supabase SQL Editor.
 - **Table Immutability:**
   - The live `public.registrations` table is production-critical. Never alter its columns, types, or data schema.

@@ -2,7 +2,7 @@
 
 import React, { useState, Suspense } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/app/lib/supabase/client";
 import { ArrowRight, Lock, Mail, ShieldAlert, Loader2 } from "lucide-react";
 import { useAuthNav } from "@/app/components/AuthProvider";
@@ -39,6 +39,7 @@ function GithubIcon() {
 }
 
 function LoginFormContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const { registrationOpen } = useAuthNav();
   const errorParam = searchParams.get("error");
@@ -61,7 +62,7 @@ function LoginFormContent() {
       const { error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
-          redirectTo: `${origin}/auth/callback?next=/`,
+          redirectTo: `${origin}/auth/callback?next=/portal`,
         },
       });
       if (error) throw error;
@@ -80,16 +81,17 @@ function LoginFormContent() {
     try {
       const supabase = getSupabaseBrowserClient();
       const { error } = await supabase.auth.signInWithPassword({
-        email,
+        email: email.trim().toLowerCase(),
         password,
       });
 
       if (error) throw error;
 
-      setSuccessMessage("Signed in successfully! Redirecting...");
+      setSuccessMessage("Signed in successfully! Opening Participant Portal...");
       setTimeout(() => {
-        window.location.href = "/";
-      }, 800);
+        router.push("/portal");
+        router.refresh();
+      }, 500);
     } catch (err: unknown) {
       const errorMsg = err instanceof Error ? err.message : "Invalid credentials. Please verify your email and password.";
       setErrorMessage(errorMsg);
@@ -184,9 +186,17 @@ function LoginFormContent() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-mono uppercase tracking-wider text-white/70">
-              Password
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-mono uppercase tracking-wider text-white/70">
+                Password
+              </label>
+              <Link
+                href="/forgot-password"
+                className="text-xs text-[#f8cf96] hover:text-[#ffa64d] hover:underline font-medium transition-colors"
+              >
+                Forgot / Set Password?
+              </Link>
+            </div>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-white/40">
                 <Lock size={16} />

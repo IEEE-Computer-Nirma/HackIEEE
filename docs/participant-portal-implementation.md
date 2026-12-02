@@ -1,0 +1,64 @@
+# HackIEEE 2027: Participant Login & Team Portal — Implementation Reference
+
+This document details every module implemented for the **Participant Login Portal (`/login`, `/forgot-password`, `/reset-password`, `/portal`)** and its security, caching, email, and database architecture.
+
+---
+
+## 1. Security & JWT Session Architecture
+
+- **No Username-Only Login**: Authentication strictly requires either a verified password (`supabase.auth.signInWithPassword`) or a verified Google/GitHub PKCE OAuth exchange (`/auth/callback`).
+- **Cryptographic JWT Verification (`app/lib/portal-auth.ts`)**:
+  - `requireVerifiedParticipant(req)` calls `await supabase.auth.getUser()` against Supabase Auth (via `@supabase/ssr` `httpOnly` cookies or `Authorization: Bearer <jwt>`). It never trusts unverified client cookies or email/ID fields in request bodies.
+  - Matches `user.email` against `public.registrations.email` OR `public.registrations.college_email`. Unregistered OAuth users receive `403 NOT_REGISTERED`.
+  - Lazily links `public.participant_accounts` so Supabase RLS and Realtime work seamlessly.
+- **Open-Redirect Protection (`app/auth/callback/route.ts`)**:
+  - `safeNextPath()` enforces relative internal routes (`next.startsWith("/") && !next.startsWith("//")`) and verifies `AUTH_NAV_MODE` feature flags before redirecting.
+- **Registration Password Persistence Fix**:
+  - Fixed `app/components/registration/Step1Personal.tsx` and `app/lib/registration-schema.ts` so the password field persists into `formData.password` (`8–72` chars).
+  - `app/api/register/route.ts` strips `password` before storing `public.registrations.data` or `.data/registrations.json`, then provisions `auth.users` via `supabase.auth.admin.createUser({ email, password, email_confirm: true })`.
+- **Password Recovery (`app/api/auth/forgot-password/route.ts`, `/forgot-password`, `/reset-password`)**:
+  - Bridges legacy registrants (who registered before `auth.users` provisioning) by ensuring an `auth.users` row exists if their email matches `public.registrations`, generating a single-use recovery token (`admin.generateLink({ type: "recovery" })`), and sending it via Nodemailer. Always returns a generic `200 OK` response to prevent email enumeration.
+
+---
+
+## 2. Low-Latency Caching & Rate Limiting (`app/lib/redis.ts`)
+
+Designed for **400+ concurrent participants**:
+- **Available Teams Directory Cache**:
+  - `getCachedAvailableTeams()` checks Upstash Redis (`hackieee:teams:directory:v1`, `TTL: 120s`) first, with automatic fallback to Next.js `unstable_cache` (`tag: "teams-directory"`).
+  - All mutations (`POST /api/teams`, `PATCH /api/teams/[id]`, `POST /api/teams/[id]/leave`, `POST /api/invites/[id]/respond`) immediately call `invalidateTeamsDirectoryCache()`, clearing Redis and calling `revalidateTag("teams-directory", "max")`.
+- **Sliding-Window Rate Limiters (`@upstash/ratelimit` + local fallback)**:
+  - `reset` (Forgot Password): max 10 requests / 15 min per IP, max 3 / 15 min per email.
+  - `team-create`: max 5 requests / 15 min per participant.
+  - `invite`: max 12 invites / hour per team (plus max 10 pending outgoing invites).
+  - `join-request`: max 10 requests / hour per participant.
+- **Zero-Polling Live Notifications**:
+  - `app/portal/page.tsx` subscribes to Supabase Realtime `postgres_changes` on `public.team_invites` instead of client-side interval polling.
+
+---
+
+## 3. Atomic Database Constraints (`supabase/teams-schema.sql`)
+
+Strictly leaves `public.registrations` untouched per `AGENTS.md`:
+- **`public.participant_accounts`**: Maps `auth.users.id` ↔ `public.registrations.id`.
+- **`public.teams`**: Non-PII public metadata (`name` case-insensitive unique, `team_code`, `description`, `track_preference`, denormalized `leader_name`, `leader_university`, trigger-maintained `member_count`, `max_members = 4`).
+- **`public.team_members`**: `UNIQUE(registration_row_id)` prevents any participant from belonging to multiple teams.
+- **`public.team_invites`**: Supports both leader-sent `invite` rows and participant-sent join `request` rows, with a partial unique index preventing duplicate pending rows.
+- **Atomic RPCs**: `create_team_with_leader`, `accept_team_invite` (uses `SELECT ... FOR UPDATE` row locking to prevent exceeding 4 members under race conditions), and `leave_or_disband_team`.
+
+---
+
+## 4. Transactional Email (`services/email.ts`)
+
+- Primary transport uses **Nodemailer** (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`) with short timeouts (`5s`) for Node.js serverless execution.
+- Automatically falls back to **Resend** if SMTP environment variables are not configured.
+- Templates: `services/templates/registration-confirmation.ts`, `services/templates/team-invite.ts`, `services/templates/password-recovery.ts`.
+
+---
+
+## 5. `shadcn/ui` Portal Interface (`app/portal/`, `app/components/portal/`)
+
+Built with installed `shadcn` components (`Card`, `Tabs`, `Table`, `Dialog`, `Badge`, `Button`, `Input`, `Textarea`, `Select`, `Switch`, `Alert`, `Avatar`, `Label`, `Separator`, `Skeleton`):
+- `InviteNotifications.tsx`: Live `"You Have Been Invited"` cards with Accept/Decline actions.
+- `MyTeamPanel.tsx`: Create Team workflow, Verified Roster table, Email Invite form, Outgoing Invites revocation, Incoming Join Requests approval, Edit/Leave/Disband modals.
+- `AvailableTeamsDirectory.tsx`: Instant client-side search & track filtering over the cached directory with `"Request to Join"` workflow.

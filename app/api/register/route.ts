@@ -169,7 +169,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const data = parsed.data;
+    const { password, ...data } = parsed.data;
+    const rawPassword = password?.trim() || "";
 
     // 2. Prevent duplicate registrations (Check Supabase primary database)
     const supabase = getSupabaseAdminClient();
@@ -250,9 +251,10 @@ export async function POST(req: NextRequest) {
           updated_at: new Date().toISOString(),
         };
 
-        let { error: sbError } = await supabase
+        let { data: upsertedRows, error: sbError } = await supabase
           .from("registrations")
-          .upsert(fullPayload, { onConflict: "email" });
+          .upsert(fullPayload, { onConflict: "email" })
+          .select("id");
 
         // If extra columns are not in the table yet, retry with core schema columns + JSONB data
         if (sbError && sbError.message?.toLowerCase().includes("column")) {
@@ -273,7 +275,9 @@ export async function POST(req: NextRequest) {
           };
           const retryResult = await supabase
             .from("registrations")
-            .upsert(corePayload, { onConflict: "email" });
+            .upsert(corePayload, { onConflict: "email" })
+            .select("id");
+          upsertedRows = retryResult.data;
           sbError = retryResult.error;
         }
 
@@ -281,6 +285,38 @@ export async function POST(req: NextRequest) {
           console.error("[Supabase Error] Failed to sync registration to database:", sbError.message, sbError.details);
         } else {
           console.log(`[Supabase Success] Synced registration ${registrationId} (${data.personalEmail}) to database`);
+
+          // Provision Supabase Auth JWT account when participant set a password during Step 1
+          if (rawPassword.length >= 8) {
+            try {
+              const normalizedPersonalEmail = data.personalEmail.toLowerCase().trim();
+              const { data: createdAuth, error: authErr } = await supabase.auth.admin.createUser({
+                email: normalizedPersonalEmail,
+                password: rawPassword,
+                email_confirm: true,
+                user_metadata: {
+                  full_name: data.fullName.trim(),
+                  registration_id: registrationId,
+                },
+              });
+
+              if (authErr) {
+                console.warn("[Auth Provision] Could not create auth user during registration:", authErr.message);
+              } else if (createdAuth?.user?.id && upsertedRows?.[0]?.id) {
+                await supabase.from("participant_accounts").upsert(
+                  {
+                    auth_user_id: createdAuth.user.id,
+                    registration_row_id: upsertedRows[0].id,
+                    registration_id: registrationId,
+                    primary_email: normalizedPersonalEmail,
+                  },
+                  { onConflict: "auth_user_id" }
+                );
+              }
+            } catch (authProvisionErr) {
+              console.warn("[Auth Provision Warning]", authProvisionErr);
+            }
+          }
         }
       } else {
         console.info("[Supabase] Sync skipped: Supabase credentials not yet configured in environment");

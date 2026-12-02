@@ -70,6 +70,37 @@ export function getTimelinePhase(now = Date.now()): TimelinePhase {
 }
 
 /**
+ * Returns the team formation lock Date.
+ * Defaults to registration cutoff (Problem Statement + 24h) unless overridden by NEXT_PUBLIC_TEAM_LOCK_DATE.
+ */
+export function getTeamLockDate(): Date {
+  const customLock = process.env.NEXT_PUBLIC_TEAM_LOCK_DATE?.trim();
+  if (customLock) {
+    const parsed = new Date(customLock);
+    if (!isNaN(parsed.getTime())) {
+      return parsed;
+    }
+  }
+  return getRegistrationEndDate();
+}
+
+export function isTeamFormationLocked(now = Date.now()): boolean {
+  if (process.env.NEXT_PUBLIC_FORCE_TEAM_UNLOCKED === "true") {
+    return false;
+  }
+  return now >= getTeamLockDate().getTime();
+}
+
+export function getTeamSizeBounds(): { min: number; max: number } {
+  const min = Number(process.env.TEAM_MIN_SIZE || 1);
+  const max = Number(process.env.TEAM_MAX_SIZE || 4);
+  return {
+    min: Number.isFinite(min) && min >= 1 && min <= 4 ? min : 1,
+    max: Number.isFinite(max) && max >= 1 && max <= 4 ? max : 4,
+  };
+}
+
+/**
  * Official Challenge Tracks declared upon Vault unlock
  */
 export interface ChallengeTrack {

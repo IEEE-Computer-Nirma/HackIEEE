@@ -1,8 +1,42 @@
 import { createClient } from "@supabase/supabase-js";
+import { createServerClient } from "@supabase/ssr";
+import { cookies } from "next/headers";
+
+export function sanitizeSupabaseUrl(rawUrl?: string): string {
+  return (rawUrl || "https://placeholder.supabase.co")
+    .replace(/\/rest\/v1\/?$/, "")
+    .replace(/\/+$/, "");
+}
+
+/**
+ * Cookie-backed SSR Supabase client for Next.js Server Components & Route Handlers.
+ * Automatically reads and refreshes httpOnly JWT auth cookies.
+ */
+export async function getSupabaseSSRClient() {
+  const cookieStore = await cookies();
+  const supabaseUrl = sanitizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-key";
+
+  return createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll() {
+        return cookieStore.getAll();
+      },
+      setAll(cookiesToSet) {
+        try {
+          cookiesToSet.forEach(({ name, value, options }) =>
+            cookieStore.set(name, value, options)
+          );
+        } catch {
+          // Ignore cookie writes inside read-only Server Components
+        }
+      },
+    },
+  });
+}
 
 export function getSupabaseServerClient() {
-  let supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co";
-  supabaseUrl = supabaseUrl.replace(/\/rest\/v1\/?$/, "").replace(/\/+$/, "");
+  const supabaseUrl = sanitizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-key";
 
   return createClient(supabaseUrl, supabaseAnonKey, {
