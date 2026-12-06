@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isLoginOpen } from "@/app/flags";
 import { requireVerifiedParticipant } from "@/app/lib/portal-auth";
-import { invalidateTeamsDirectoryCache } from "@/app/lib/redis";
+import {
+  getCachedRegistrationByEmail,
+  invalidateParticipantInvitesCache,
+  invalidateParticipantMembershipCache,
+  invalidateTeamBundleCache,
+  invalidateTeamsDirectoryCache,
+} from "@/app/lib/db-cache";
 import { respondInviteSchema } from "@/app/lib/team-schema";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
 import { checkTeamLockGuard } from "@/app/lib/portal-api-helpers";
@@ -16,7 +22,7 @@ export async function POST(
     return NextResponse.json({ success: false, error: "Portal is closed." }, { status: 404 });
   }
 
-  const lockResp = checkTeamLockGuard();
+  const lockResp = await checkTeamLockGuard();
   if (lockResp) return lockResp;
 
   const auth = await requireVerifiedParticipant(req);
@@ -58,7 +64,24 @@ export async function POST(
       );
     }
 
-    await invalidateTeamsDirectoryCache(rpcRes.team_id);
+    // Look up accepted invite row so we invalidate both actor & requester/invitee caches
+    const { data: acceptedInvite } = await supabase
+      .from("team_invites")
+      .select("invitee_registration_row_id, inviter_registration_row_id")
+      .eq("id", inviteId)
+      .maybeSingle();
+
+    const affectedIds = [
+      auth.registration.id,
+      acceptedInvite?.invitee_registration_row_id,
+      acceptedInvite?.inviter_registration_row_id,
+    ];
+
+    await Promise.all([
+      invalidateTeamsDirectoryCache(rpcRes.team_id),
+      invalidateParticipantMembershipCache(affectedIds),
+      invalidateParticipantInvitesCache(affectedIds),
+    ]);
 
     return NextResponse.json({
       success: true,
@@ -117,6 +140,21 @@ export async function POST(
     .from("team_invites")
     .update({ status: nextStatus, responded_at: new Date().toISOString() })
     .eq("id", inviteId);
+
+  let inviteeRegId = invite.invitee_registration_row_id;
+  if (!inviteeRegId && invite.invitee_email) {
+    const { registration } = await getCachedRegistrationByEmail(invite.invitee_email);
+    inviteeRegId = registration?.id ?? null;
+  }
+
+  await Promise.all([
+    invalidateTeamBundleCache(invite.team_id),
+    invalidateParticipantInvitesCache([
+      auth.registration.id,
+      invite.inviter_registration_row_id,
+      inviteeRegId,
+    ]),
+  ]);
 
   return NextResponse.json({ success: true, status: nextStatus });
 }

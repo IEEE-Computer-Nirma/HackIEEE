@@ -1,4 +1,5 @@
 import type { PublicTeamSummary } from "@/app/lib/team-schema";
+import type { PortalFeatureFlags } from "@/app/flags";
 
 export interface VerifiedParticipant {
   id: number;
@@ -102,6 +103,7 @@ export interface PortalMePayload {
     teamLockDate: string;
     teamBounds: { min: number; max: number };
   };
+  flags?: PortalFeatureFlags;
 }
 
 export type { PublicTeamSummary };

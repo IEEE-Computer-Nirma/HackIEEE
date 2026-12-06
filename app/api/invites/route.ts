@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { isLoginOpen } from "@/app/flags";
 import { requireVerifiedParticipant } from "@/app/lib/portal-auth";
 import { checkRateLimit } from "@/app/lib/redis";
+import {
+  invalidateParticipantInvitesCache,
+  invalidateTeamBundleCache,
+} from "@/app/lib/db-cache";
 import { sendInviteSchema } from "@/app/lib/team-schema";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
 import { checkTeamLockGuard, dispatchTeamInvites } from "@/app/lib/portal-api-helpers";
@@ -13,7 +17,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: "Portal is closed." }, { status: 404 });
   }
 
-  const lockResp = checkTeamLockGuard();
+  const lockResp = await checkTeamLockGuard();
   if (lockResp) return lockResp;
 
   const auth = await requireVerifiedParticipant(req);
@@ -78,6 +82,7 @@ export async function POST(req: NextRequest) {
     emails: [parsed.data.inviteeEmail],
     message: parsed.data.message,
     origin,
+    sendEmail: parsed.data.sendEmail,
   });
 
   const outcome = results[0];
@@ -88,5 +93,20 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  return NextResponse.json({ success: true, invite: outcome }, { status: 201 });
+  await Promise.all([
+    invalidateTeamBundleCache(team.id),
+    invalidateParticipantInvitesCache([outcome?.targetRegistrationRowId]),
+  ]);
+
+  return NextResponse.json(
+    {
+      success: true,
+      invite: {
+        email: outcome.email,
+        status: outcome.status,
+        ...(outcome.reason ? { reason: outcome.reason } : {}),
+      },
+    },
+    { status: 201 }
+  );
 }

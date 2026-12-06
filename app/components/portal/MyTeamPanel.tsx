@@ -54,12 +54,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { OFFICIAL_CHALLENGE_TRACKS } from "@/app/lib/timeline-config";
+import {
+  TEAM_TRACKS,
+  parseTeamTrackPreference,
+  type TeamTrackId,
+} from "@/app/lib/team-schema";
+import type { PortalFeatureFlags } from "@/app/flags";
 import type { ActiveTeamDetails } from "./types";
 
 interface MyTeamPanelProps {
   team: ActiveTeamDetails | null;
   isLocked: boolean;
+  flags?: PortalFeatureFlags;
   onRefresh: () => Promise<void>;
   onSwitchToDirectory: () => void;
   onStatusMessage: (msg: { type: "success" | "error"; text: string }) => void;
@@ -77,14 +83,19 @@ function getInitials(name: string) {
 export default function MyTeamPanel({
   team,
   isLocked,
+  flags,
   onRefresh,
   onSwitchToDirectory,
   onStatusMessage,
 }: MyTeamPanelProps) {
+  const teamCreationOpen = flags?.teamCreationOpen ?? true;
+  const trackSelectionOpen = flags?.trackSelectionOpen ?? true;
+
   // Create Team form state
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [trackPreference, setTrackPreference] = useState("none");
+  const [trackPreference, setTrackPreference] = useState<string>("none");
+  const [kaggleId, setKaggleId] = useState("");
   const [isRecruiting, setIsRecruiting] = useState(true);
   const [initialEmailsRaw, setInitialEmailsRaw] = useState("");
   const [creating, setCreating] = useState(false);
@@ -92,13 +103,24 @@ export default function MyTeamPanel({
   // Invite Teammate state
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteNote, setInviteNote] = useState("");
+  const [sendInviteEmail, setSendInviteEmail] = useState(true);
   const [sendingInvite, setSendingInvite] = useState(false);
+
+  // Active Team inline Track Selection state (null draft falls back to live team.track_preference)
+  const parsedCurrentTrack = parseTeamTrackPreference(team?.track_preference);
+  const [activeTrackDraft, setActiveTrackDraft] = useState<string | null>(null);
+  const [activeKaggleDraft, setActiveKaggleDraft] = useState<string | null>(null);
+  const [savingTrack, setSavingTrack] = useState(false);
+
+  const effectiveActiveTrack = activeTrackDraft ?? (parsedCurrentTrack.track || "none");
+  const effectiveActiveKaggle = activeKaggleDraft ?? (parsedCurrentTrack.kaggleId || "");
 
   // Edit Team dialog state
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [editTrack, setEditTrack] = useState("none");
+  const [editKaggleId, setEditKaggleId] = useState("");
   const [editRecruiting, setEditRecruiting] = useState(true);
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -116,13 +138,19 @@ export default function MyTeamPanel({
         .map((s) => s.trim().toLowerCase())
         .filter(Boolean);
 
+      const selectedTrack =
+        trackPreference === "ML" || trackPreference === "SWE"
+          ? (trackPreference as TeamTrackId)
+          : null;
+
       const res = await fetch("/api/teams", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
           description,
-          trackPreference: trackPreference === "none" ? "" : trackPreference,
+          track: selectedTrack,
+          kaggleId: selectedTrack === "ML" ? kaggleId.trim() || null : null,
           isRecruiting,
           inviteEmails,
         }),
@@ -138,6 +166,8 @@ export default function MyTeamPanel({
       });
       setName("");
       setDescription("");
+      setTrackPreference("none");
+      setKaggleId("");
       setInitialEmailsRaw("");
       await onRefresh();
     } catch (err: unknown) {
@@ -161,6 +191,7 @@ export default function MyTeamPanel({
         body: JSON.stringify({
           inviteeEmail: inviteEmail.trim(),
           message: inviteNote.trim(),
+          sendEmail: sendInviteEmail,
         }),
       });
       const json = await res.json();
@@ -212,11 +243,48 @@ export default function MyTeamPanel({
 
   const openEditModal = () => {
     if (!team) return;
+    const parsed = parseTeamTrackPreference(team.track_preference);
     setEditName(team.name);
     setEditDescription(team.description);
-    setEditTrack(team.track_preference || "none");
+    setEditTrack(parsed.track || "none");
+    setEditKaggleId(parsed.kaggleId || "");
     setEditRecruiting(team.is_recruiting);
     setEditOpen(true);
+  };
+
+  const handleSaveTrackSelection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!team) return;
+    setSavingTrack(true);
+    try {
+      const nextTrack =
+        effectiveActiveTrack === "ML" || effectiveActiveTrack === "SWE"
+          ? (effectiveActiveTrack as TeamTrackId)
+          : null;
+      const res = await fetch(`/api/teams/${team.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          track: nextTrack,
+          kaggleId: nextTrack === "ML" ? effectiveActiveKaggle.trim() || null : null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Could not save track selection.");
+      }
+      setActiveTrackDraft(null);
+      setActiveKaggleDraft(null);
+      onStatusMessage({ type: "success", text: "Track selection saved." });
+      await onRefresh();
+    } catch (err: unknown) {
+      onStatusMessage({
+        type: "error",
+        text: err instanceof Error ? err.message : "Failed to save track selection.",
+      });
+    } finally {
+      setSavingTrack(false);
+    }
   };
 
   const handleSaveTeamEdit = async (e: React.FormEvent) => {
@@ -224,13 +292,16 @@ export default function MyTeamPanel({
     if (!team) return;
     setSavingEdit(true);
     try {
+      const nextTrack =
+        editTrack === "ML" || editTrack === "SWE" ? (editTrack as TeamTrackId) : null;
       const res = await fetch(`/api/teams/${team.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: editName,
           description: editDescription,
-          trackPreference: editTrack === "none" ? null : editTrack,
+          track: nextTrack,
+          kaggleId: nextTrack === "ML" ? editKaggleId.trim() || null : null,
           isRecruiting: editRecruiting,
         }),
       });
@@ -346,23 +417,54 @@ export default function MyTeamPanel({
 
                 <div className="space-y-2">
                   <Label htmlFor="team-track" className="text-xs font-mono uppercase text-[#f8cf96]/85">
-                    Preferred Track
+                    Track Selection
                   </Label>
-                  <Select value={trackPreference} onValueChange={setTrackPreference} disabled={isLocked || creating}>
+                  <Select
+                    value={trackPreference}
+                    onValueChange={setTrackPreference}
+                    disabled={isLocked || !teamCreationOpen || !trackSelectionOpen || creating}
+                  >
                     <SelectTrigger id="team-track" className="bg-white/5 border-white/15 text-white">
                       <SelectValue placeholder="Decide later / Open" />
                     </SelectTrigger>
                     <SelectContent className="bg-[#18110b] border-white/15 text-[#f3e6cf]">
                       <SelectItem value="none">Decide later / Open</SelectItem>
-                      {OFFICIAL_CHALLENGE_TRACKS.map((trk) => (
-                        <SelectItem key={trk.id} value={trk.title}>
-                          {trk.title}
+                      {TEAM_TRACKS.map((trk) => (
+                        <SelectItem key={trk.id} value={trk.id}>
+                          {trk.label}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
               </div>
+
+              {trackPreference === "ML" && (
+                <div className="space-y-2 rounded-xl border border-[#e2822f]/30 bg-[#e2822f]/5 p-4">
+                  <Label htmlFor="team-kaggle-id" className="text-xs font-mono uppercase text-[#ffa64d]">
+                    Kaggle ID (ML Track)
+                  </Label>
+                  <Input
+                    id="team-kaggle-id"
+                    disabled={isLocked || !teamCreationOpen || creating}
+                    placeholder="e.g. arrakis_ml_team"
+                    maxLength={60}
+                    value={kaggleId}
+                    onChange={(e) => setKaggleId(e.target.value)}
+                    className="bg-white/5 border-white/15 text-white placeholder:text-white/30"
+                  />
+                  <p className="text-[11px] text-[#f3e6cf]/60 font-mono">
+                    Optional now; Kaggle ID verification will be implemented in a later phase.
+                  </p>
+                </div>
+              )}
+
+              {trackPreference === "SWE" && (
+                <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs text-[#f3e6cf]/75">
+                  <span className="font-mono uppercase text-[11px] text-[#a9d8de]">SWE Track:</span>{" "}
+                  Teams on the Software Engineering track follow scheduled submission windows.
+                </div>
+              )}
 
               <div className="space-y-2">
                 <Label htmlFor="team-desc" className="text-xs font-mono uppercase text-[#f8cf96]/85">
@@ -414,7 +516,7 @@ export default function MyTeamPanel({
 
               <Button
                 type="submit"
-                disabled={isLocked || creating}
+                disabled={isLocked || !teamCreationOpen || creating}
                 className="w-full sm:w-auto px-7 bg-[#f8cf96] hover:bg-[#ffa64d] text-[#1d130a] font-bold cursor-pointer"
               >
                 {creating ? (
@@ -422,7 +524,11 @@ export default function MyTeamPanel({
                 ) : (
                   <Plus size={16} className="mr-2" />
                 )}
-                {isLocked ? "Team Formation Locked" : "Create Team"}
+                {isLocked
+                  ? "Team Formation Locked"
+                  : !teamCreationOpen
+                    ? "Team Creation Closed"
+                    : "Create Team"}
               </Button>
             </form>
           </CardContent>
@@ -480,9 +586,10 @@ export default function MyTeamPanel({
                   <Users size={12} className="mr-1.5" />
                   {team.member_count}/{team.max_members} Members
                 </Badge>
-                {team.track_preference && (
+                {parsedCurrentTrack.displayLabel && (
                   <Badge className="bg-[#e2822f]/15 text-[#ffa64d] border border-[#e2822f]/35">
-                    {team.track_preference}
+                    Track: {parsedCurrentTrack.displayLabel}
+                    {parsedCurrentTrack.kaggleId ? ` (${parsedCurrentTrack.kaggleId})` : ""}
                   </Badge>
                 )}
               </div>
@@ -557,6 +664,86 @@ export default function MyTeamPanel({
         </CardHeader>
 
         <CardContent className="space-y-6">
+          {/* Track Selection Panel (ML with Kaggle ID vs SWE scheduled submission windows) */}
+          <div className="rounded-xl border border-white/10 bg-[#0e0906] p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-mono uppercase tracking-wider text-[#f8cf96]/85">
+                  Track Selection
+                </h3>
+                <p className="text-xs text-[#f3e6cf]/65 mt-0.5">
+                  {parsedCurrentTrack.track === "ML"
+                    ? "ML Track selected — submit your Kaggle ID (verification will be implemented later)."
+                    : parsedCurrentTrack.track === "SWE"
+                      ? "SWE Track selected — follow scheduled submission windows."
+                      : "Team leader selects either ML (Kaggle ID) or SWE (scheduled submission windows)."}
+                </p>
+              </div>
+              {parsedCurrentTrack.track === "ML" && parsedCurrentTrack.kaggleId && (
+                <Badge variant="outline" className="font-mono text-xs border-[#e2822f]/40 text-[#ffa64d] w-fit">
+                  Kaggle ID: {parsedCurrentTrack.kaggleId}
+                </Badge>
+              )}
+            </div>
+
+            {isLeader && (
+              <form onSubmit={handleSaveTrackSelection} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-mono uppercase text-[#f3e6cf]/70">Track</Label>
+                  <Select
+                    value={effectiveActiveTrack}
+                    onValueChange={setActiveTrackDraft}
+                    disabled={isLocked || !trackSelectionOpen || savingTrack}
+                  >
+                    <SelectTrigger className="bg-white/5 border-white/15 text-white h-9">
+                      <SelectValue placeholder="Select track" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-[#18110b] border-white/15 text-[#f3e6cf]">
+                      <SelectItem value="none">Not selected</SelectItem>
+                      {TEAM_TRACKS.map((trk) => (
+                        <SelectItem key={trk.id} value={trk.id}>
+                          {trk.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {effectiveActiveTrack === "ML" ? (
+                  <div className="space-y-1.5">
+                    <Label className="text-[11px] font-mono uppercase text-[#f3e6cf]/70">
+                      Kaggle ID
+                    </Label>
+                    <Input
+                      placeholder="e.g. kaggle_username"
+                      maxLength={60}
+                      disabled={isLocked || !trackSelectionOpen || savingTrack}
+                      value={effectiveActiveKaggle}
+                      onChange={(e) => setActiveKaggleDraft(e.target.value)}
+                      className="bg-white/5 border-white/15 text-white h-9 placeholder:text-white/30"
+                    />
+                  </div>
+                ) : (
+                  <div className="text-xs text-[#f3e6cf]/55 pb-2">
+                    {effectiveActiveTrack === "SWE"
+                      ? "Follow scheduled submission windows."
+                      : "Pick ML or SWE for your team."}
+                  </div>
+                )}
+
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={isLocked || !trackSelectionOpen || savingTrack}
+                  className="bg-[#f8cf96] hover:bg-[#ffa64d] text-[#1d130a] font-bold h-9 cursor-pointer sm:w-fit"
+                >
+                  {savingTrack ? <Loader2 size={14} className="animate-spin mr-1.5" /> : null}
+                  Save Track
+                </Button>
+              </form>
+            )}
+          </div>
+
           {/* Verified Roster Table */}
           <div>
             <h3 className="text-xs font-mono uppercase tracking-wider text-[#f8cf96]/80 mb-3">
@@ -666,6 +853,16 @@ export default function MyTeamPanel({
                       onChange={(e) => setInviteNote(e.target.value)}
                       className="bg-white/5 border-white/15 text-white placeholder:text-white/30"
                     />
+                    <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2">
+                      <span className="text-[11px] text-[#f3e6cf]/70">
+                        Also send email notification (in-portal notification always sent)
+                      </span>
+                      <Switch
+                        checked={sendInviteEmail}
+                        onCheckedChange={setSendInviteEmail}
+                        disabled={isLocked || isFull || sendingInvite}
+                      />
+                    </div>
                     <Button
                       type="submit"
                       size="sm"
@@ -794,20 +991,32 @@ export default function MyTeamPanel({
             </div>
             <div className="space-y-2">
               <Label className="text-xs font-mono uppercase text-[#f8cf96]/85">Track</Label>
-              <Select value={editTrack} onValueChange={setEditTrack}>
+              <Select value={editTrack} onValueChange={setEditTrack} disabled={!trackSelectionOpen}>
                 <SelectTrigger className="bg-white/5 border-white/15 text-white">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="bg-[#18110b] border-white/15 text-[#f3e6cf]">
                   <SelectItem value="none">Decide later / Open</SelectItem>
-                  {OFFICIAL_CHALLENGE_TRACKS.map((trk) => (
-                    <SelectItem key={trk.id} value={trk.title}>
-                      {trk.title}
+                  {TEAM_TRACKS.map((trk) => (
+                    <SelectItem key={trk.id} value={trk.id}>
+                      {trk.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
+            {editTrack === "ML" && (
+              <div className="space-y-2">
+                <Label className="text-xs font-mono uppercase text-[#f8cf96]/85">Kaggle ID</Label>
+                <Input
+                  maxLength={60}
+                  placeholder="e.g. kaggle_username"
+                  value={editKaggleId}
+                  onChange={(e) => setEditKaggleId(e.target.value)}
+                  className="bg-white/5 border-white/15 text-white"
+                />
+              </div>
+            )}
             <div className="space-y-2">
               <Label className="text-xs font-mono uppercase text-[#f8cf96]/85">Description</Label>
               <Textarea

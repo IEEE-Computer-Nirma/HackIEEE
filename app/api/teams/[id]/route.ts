@@ -1,10 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isLoginOpen } from "@/app/flags";
 import { requireVerifiedParticipant } from "@/app/lib/portal-auth";
-import { invalidateTeamsDirectoryCache } from "@/app/lib/redis";
-import { updateTeamSchema } from "@/app/lib/team-schema";
+import { invalidateTeamsDirectoryCache } from "@/app/lib/db-cache";
+import {
+  formatTeamTrackPreference,
+  parseTeamTrackPreference,
+  updateTeamSchema,
+} from "@/app/lib/team-schema";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
-import { checkTeamLockGuard } from "@/app/lib/portal-api-helpers";
+import {
+  checkTeamLockGuard,
+  checkTrackSelectionGuard,
+} from "@/app/lib/portal-api-helpers";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +23,7 @@ export async function PATCH(
     return NextResponse.json({ success: false, error: "Portal is closed." }, { status: 404 });
   }
 
-  const lockResp = checkTeamLockGuard();
+  const lockResp = await checkTeamLockGuard();
   if (lockResp) return lockResp;
 
   const auth = await requireVerifiedParticipant(req);
@@ -39,9 +46,18 @@ export async function PATCH(
     );
   }
 
+  if (
+    parsed.data.track !== undefined ||
+    parsed.data.kaggleId !== undefined ||
+    parsed.data.trackPreference !== undefined
+  ) {
+    const trackResp = await checkTrackSelectionGuard();
+    if (trackResp) return trackResp;
+  }
+
   const { data: team } = await supabase
     .from("teams")
-    .select("id, leader_registration_row_id, is_locked, member_count, max_members")
+    .select("id, leader_registration_row_id, is_locked, member_count, max_members, track_preference")
     .eq("id", id)
     .maybeSingle();
 
@@ -65,7 +81,14 @@ export async function PATCH(
   };
   if (parsed.data.name !== undefined) updates.name = parsed.data.name;
   if (parsed.data.description !== undefined) updates.description = parsed.data.description;
-  if (parsed.data.trackPreference !== undefined) {
+  if (parsed.data.track !== undefined || parsed.data.kaggleId !== undefined) {
+    const currentParsed = parseTeamTrackPreference(team.track_preference);
+    const nextTrack =
+      parsed.data.track !== undefined ? parsed.data.track : currentParsed.track;
+    const nextKaggle =
+      parsed.data.kaggleId !== undefined ? parsed.data.kaggleId : currentParsed.kaggleId;
+    updates.track_preference = formatTeamTrackPreference(nextTrack, nextKaggle);
+  } else if (parsed.data.trackPreference !== undefined) {
     updates.track_preference = parsed.data.trackPreference || null;
   }
   if (parsed.data.isRecruiting !== undefined) {

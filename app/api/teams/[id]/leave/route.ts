@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isLoginOpen } from "@/app/flags";
 import { requireVerifiedParticipant } from "@/app/lib/portal-auth";
-import { invalidateTeamsDirectoryCache } from "@/app/lib/redis";
+import {
+  getCachedTeamBundle,
+  invalidateParticipantInvitesCache,
+  invalidateParticipantMembershipCache,
+  invalidateTeamsDirectoryCache,
+} from "@/app/lib/db-cache";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
 import { checkTeamLockGuard } from "@/app/lib/portal-api-helpers";
 
@@ -15,7 +20,7 @@ export async function POST(
     return NextResponse.json({ success: false, error: "Portal is closed." }, { status: 404 });
   }
 
-  const lockResp = checkTeamLockGuard();
+  const lockResp = await checkTeamLockGuard();
   if (lockResp) return lockResp;
 
   const auth = await requireVerifiedParticipant(req);
@@ -36,6 +41,9 @@ export async function POST(
     // Allow empty POST body for self-leave
   }
 
+  // Snapshot affected member/invitee IDs before disband/leave so all caches invalidate cleanly
+  const preBundle = await getCachedTeamBundle(id);
+
   const { data: rpcRes, error: rpcErr } = await supabase.rpc("leave_or_disband_team", {
     p_team_id: id,
     p_actor_reg_id: auth.registration.id,
@@ -54,7 +62,33 @@ export async function POST(
     );
   }
 
-  await invalidateTeamsDirectoryCache(id);
+  const affectedMemberIds = new Set<number>([auth.registration.id]);
+  if (typeof body.targetRegistrationRowId === "number") {
+    affectedMemberIds.add(body.targetRegistrationRowId);
+  }
+  const affectedInviteUserIds = new Set<number>();
+
+  if (rpcRes.action === "disbanded" && preBundle) {
+    for (const m of preBundle.members) {
+      if (typeof m.registration_row_id === "number") {
+        affectedMemberIds.add(m.registration_row_id);
+        affectedInviteUserIds.add(m.registration_row_id);
+      }
+    }
+    for (const inv of [...preBundle.outgoingInvites, ...preBundle.incomingJoinRequests]) {
+      if (typeof inv.invitee_registration_row_id === "number") {
+        affectedInviteUserIds.add(inv.invitee_registration_row_id);
+      }
+    }
+  }
+
+  await Promise.all([
+    invalidateTeamsDirectoryCache(id),
+    invalidateParticipantMembershipCache(Array.from(affectedMemberIds)),
+    affectedInviteUserIds.size > 0
+      ? invalidateParticipantInvitesCache(Array.from(affectedInviteUserIds))
+      : Promise.resolve(),
+  ]);
 
   return NextResponse.json({ success: true, action: rpcRes.action });
 }

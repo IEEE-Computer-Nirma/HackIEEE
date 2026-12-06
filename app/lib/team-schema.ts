@@ -1,5 +1,61 @@
 import { z } from "zod";
 
+export type TeamTrackId = "ML" | "SWE";
+
+export const TEAM_TRACKS: ReadonlyArray<{
+  id: TeamTrackId;
+  label: string;
+  shortLabel: string;
+  description: string;
+}> = [
+  {
+    id: "ML",
+    label: "ML — Machine Learning (Kaggle ID)",
+    shortLabel: "ML",
+    description: "Submit your team's Kaggle ID (verification will be implemented later).",
+  },
+  {
+    id: "SWE",
+    label: "SWE — Software Engineering",
+    shortLabel: "SWE",
+    description: "Follow scheduled submission windows.",
+  },
+];
+
+const KAGGLE_ID_REGEX = /^[A-Za-z0-9_-]{0,60}$/;
+
+export function parseTeamTrackPreference(raw?: string | null): {
+  track: TeamTrackId | null;
+  kaggleId: string | null;
+  displayLabel: string | null;
+} {
+  const value = raw?.trim();
+  if (!value) {
+    return { track: null, kaggleId: null, displayLabel: null };
+  }
+  if (value === "SWE" || value.toUpperCase() === "SWE") {
+    return { track: "SWE", kaggleId: null, displayLabel: "SWE" };
+  }
+  if (value === "ML" || value.toUpperCase() === "ML") {
+    return { track: "ML", kaggleId: null, displayLabel: "ML" };
+  }
+  if (value.startsWith("ML:")) {
+    const kaggleId = value.slice(3).trim() || null;
+    return { track: "ML", kaggleId, displayLabel: "ML" };
+  }
+  return { track: null, kaggleId: null, displayLabel: value };
+}
+
+export function formatTeamTrackPreference(
+  track?: TeamTrackId | null,
+  kaggleId?: string | null
+): string | null {
+  if (!track) return null;
+  if (track === "SWE") return "SWE";
+  const cleanKaggle = kaggleId?.trim();
+  return cleanKaggle ? `ML:${cleanKaggle}` : "ML";
+}
+
 export const createTeamSchema = z.object({
   name: z
     .string()
@@ -15,7 +71,15 @@ export const createTeamSchema = z.object({
     .trim()
     .min(10, "Describe your project idea or skills needed (at least 10 characters)")
     .max(350, "Description must be 350 characters or fewer"),
-  trackPreference: z.string().trim().max(80).optional().or(z.literal("")),
+  track: z.enum(["ML", "SWE"]).nullable().optional(),
+  kaggleId: z
+    .string()
+    .trim()
+    .max(60, "Kaggle ID cannot exceed 60 characters")
+    .regex(KAGGLE_ID_REGEX, "Kaggle ID may only contain letters, numbers, underscores, and hyphens")
+    .optional()
+    .nullable(),
+  trackPreference: z.string().trim().max(100).optional().or(z.literal("")),
   isRecruiting: z.boolean().default(true),
   inviteEmails: z
     .array(z.string().trim().email("Each invite must be a valid email address"))
@@ -37,7 +101,15 @@ export const updateTeamSchema = z.object({
     .min(10, "Description must be at least 10 characters")
     .max(350, "Description must be 350 characters or fewer")
     .optional(),
-  trackPreference: z.string().trim().max(80).optional().nullable(),
+  track: z.enum(["ML", "SWE"]).nullable().optional(),
+  kaggleId: z
+    .string()
+    .trim()
+    .max(60, "Kaggle ID cannot exceed 60 characters")
+    .regex(KAGGLE_ID_REGEX, "Kaggle ID may only contain letters, numbers, underscores, and hyphens")
+    .optional()
+    .nullable(),
+  trackPreference: z.string().trim().max(100).optional().nullable(),
   isRecruiting: z.boolean().optional(),
 });
 
@@ -53,6 +125,7 @@ export const sendInviteSchema = z.object({
     .max(200, "Message must be 200 characters or fewer")
     .optional()
     .or(z.literal("")),
+  sendEmail: z.boolean().optional().default(true),
 });
 
 export const respondInviteSchema = z.object({
@@ -99,6 +172,7 @@ export interface PublicTeamSummary {
   leader_university: string;
   member_count: number;
   max_members: number;
+  remaining_slots?: number;
   is_recruiting: boolean;
   is_locked: boolean;
   created_at: string;

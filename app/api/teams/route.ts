@@ -2,14 +2,22 @@ import { NextRequest, NextResponse } from "next/server";
 import { isLoginOpen } from "@/app/flags";
 import { requireVerifiedParticipant } from "@/app/lib/portal-auth";
 import {
-  checkRateLimit,
   getCachedAvailableTeams,
+  invalidateParticipantInvitesCache,
+  invalidateParticipantMembershipCache,
   invalidateTeamsDirectoryCache,
-} from "@/app/lib/redis";
-import { createTeamSchema } from "@/app/lib/team-schema";
+} from "@/app/lib/db-cache";
+import { checkRateLimit } from "@/app/lib/redis";
+import {
+  createTeamSchema,
+  formatTeamTrackPreference,
+  parseTeamTrackPreference,
+} from "@/app/lib/team-schema";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
 import {
+  checkTeamCreationGuard,
   checkTeamLockGuard,
+  checkTrackSelectionGuard,
   dispatchTeamInvites,
   generateUniqueTeamCode,
 } from "@/app/lib/portal-api-helpers";
@@ -36,7 +44,12 @@ export async function GET(req: NextRequest) {
   const query = url.searchParams.get("q")?.trim().toLowerCase();
   const track = url.searchParams.get("track")?.trim().toLowerCase();
 
-  let filtered = teams.filter((t) => t.member_count < t.max_members);
+  let filtered = teams
+    .filter((t) => t.member_count < t.max_members)
+    .map((t) => ({
+      ...t,
+      remaining_slots: Math.max(0, t.max_members - t.member_count),
+    }));
 
   if (query) {
     filtered = filtered.filter(
@@ -50,9 +63,13 @@ export async function GET(req: NextRequest) {
   }
 
   if (track && track !== "all") {
-    filtered = filtered.filter(
-      (t) => (t.track_preference || "").toLowerCase() === track
-    );
+    filtered = filtered.filter((t) => {
+      const parsed = parseTeamTrackPreference(t.track_preference);
+      return (
+        (parsed.track || "").toLowerCase() === track ||
+        (t.track_preference || "").toLowerCase() === track
+      );
+    });
   }
 
   return NextResponse.json(
@@ -75,8 +92,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: "Portal is closed." }, { status: 404 });
   }
 
-  const lockResp = checkTeamLockGuard();
+  const [lockResp, createResp] = await Promise.all([
+    checkTeamLockGuard(),
+    checkTeamCreationGuard(),
+  ]);
   if (lockResp) return lockResp;
+  if (createResp) return createResp;
 
   const auth = await requireVerifiedParticipant(req);
   if (!auth.ok) {
@@ -117,6 +138,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Database unavailable." }, { status: 500 });
     }
 
+    const resolvedTrackPref =
+      parsed.data.track !== undefined
+        ? formatTeamTrackPreference(parsed.data.track, parsed.data.kaggleId) || ""
+        : parsed.data.trackPreference || "";
+
+    if (resolvedTrackPref) {
+      const trackResp = await checkTrackSelectionGuard();
+      if (trackResp) return trackResp;
+    }
+
     const teamCode = await generateUniqueTeamCode();
     const bounds = getTeamSizeBounds();
 
@@ -126,7 +157,7 @@ export async function POST(req: NextRequest) {
         p_team_code: teamCode,
         p_name: parsed.data.name,
         p_description: parsed.data.description,
-        p_track_preference: parsed.data.trackPreference || "",
+        p_track_preference: resolvedTrackPref,
         p_leader_reg_id: auth.registration.id,
         p_leader_name: auth.registration.full_name,
         p_leader_university: auth.registration.university,
@@ -168,14 +199,26 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    await invalidateTeamsDirectoryCache(teamId);
+    const invitedRegIds = inviteResults
+      .map((r) => r.targetRegistrationRowId)
+      .filter((id): id is number => typeof id === "number");
+
+    await Promise.all([
+      invalidateTeamsDirectoryCache(teamId),
+      invalidateParticipantMembershipCache([auth.registration.id]),
+      invalidateParticipantInvitesCache([auth.registration.id, ...invitedRegIds]),
+    ]);
 
     return NextResponse.json(
       {
         success: true,
         teamId,
         teamCode,
-        inviteResults,
+        inviteResults: inviteResults.map((r) => ({
+          email: r.email,
+          status: r.status,
+          ...(r.reason ? { reason: r.reason } : {}),
+        })),
       },
       { status: 201 }
     );

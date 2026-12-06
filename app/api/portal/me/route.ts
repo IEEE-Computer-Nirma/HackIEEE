@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isLoginOpen } from "@/app/flags";
+import { getPortalFeatureFlags, isLoginOpen } from "@/app/flags";
+import {
+  getCachedParticipantInvites,
+  getCachedParticipantMembership,
+  getCachedTeamBundle,
+} from "@/app/lib/db-cache";
 import { requireVerifiedParticipant } from "@/app/lib/portal-auth";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
 import {
   getTeamLockDate,
   getTeamSizeBounds,
-  isTeamFormationLocked,
 } from "@/app/lib/timeline-config";
 
 export const dynamic = "force-dynamic";
@@ -33,12 +37,12 @@ export async function GET(req: NextRequest) {
     .filter(Boolean)
     .map((e) => e!.toLowerCase().trim());
 
-  // 1. Check current team membership
-  const { data: myMembership } = await supabase
-    .from("team_members")
-    .select("team_id, role, joined_at")
-    .eq("registration_row_id", reg.id)
-    .maybeSingle();
+  // 1. Fetch cached membership, cached invites, and modular Vercel Flags in parallel
+  const [myMembership, invitesData, portalFlags] = await Promise.all([
+    getCachedParticipantMembership(reg.id),
+    getCachedParticipantInvites(reg.id, emailCandidates),
+    getPortalFeatureFlags(),
+  ]);
 
   let currentTeam: Record<string, unknown> | null = null;
   let teamMembers: Record<string, unknown>[] = [];
@@ -46,75 +50,41 @@ export async function GET(req: NextRequest) {
   let incomingJoinRequests: Record<string, unknown>[] = [];
 
   if (myMembership?.team_id) {
-    const [teamRes, membersRes, teamInvitesRes] = await Promise.all([
-      supabase.from("teams").select("*").eq("id", myMembership.team_id).single(),
-      supabase
-        .from("team_members")
-        .select(
-          "id, role, joined_at, registration_row_id, registrations:registration_row_id(id, registration_id, full_name, university, degree, branch, year_of_study, is_ieee_member)"
-        )
-        .eq("team_id", myMembership.team_id)
-        .order("joined_at", { ascending: true }),
-      supabase
-        .from("team_invites")
-        .select(
-          "id, team_id, invitee_email, invitee_registration_row_id, direction, status, message, created_at, requester:invitee_registration_row_id(id, registration_id, full_name, university, degree, branch)"
-        )
-        .eq("team_id", myMembership.team_id)
-        .eq("status", "pending")
-        .order("created_at", { ascending: false }),
-    ]);
-
-    currentTeam = teamRes.data || null;
-    teamMembers = membersRes.data || [];
-
-    const pendingRows = teamInvitesRes.data || [];
-    outgoingInvites = pendingRows.filter((row) => row.direction === "invite");
-    incomingJoinRequests = pendingRows.filter((row) => row.direction === "request");
+    const bundle = await getCachedTeamBundle(myMembership.team_id);
+    if (bundle?.team) {
+      currentTeam = bundle.team;
+      teamMembers = bundle.members;
+      outgoingInvites = bundle.outgoingInvites;
+      incomingJoinRequests = bundle.incomingJoinRequests;
+    }
   }
 
-  // 2. Fetch incoming team invites for this participant ("You have been invited")
-  let incomingFilter = `invitee_registration_row_id.eq.${reg.id}`;
-  for (const em of emailCandidates) {
-    incomingFilter += `,invitee_email.ilike.${em}`;
-  }
-
-  const { data: incomingInvitesRaw } = await supabase
-    .from("team_invites")
-    .select(
-      "id, team_id, invitee_email, direction, status, message, created_at, team:team_id(id, team_code, name, description, track_preference, leader_name, leader_university, member_count, max_members)"
-    )
-    .eq("direction", "invite")
-    .eq("status", "pending")
-    .or(incomingFilter)
-    .order("created_at", { ascending: false });
-
-  // Also include caller's own outgoing join requests so UI disables duplicate requests
-  const { data: mySentRequests } = await supabase
-    .from("team_invites")
-    .select("id, team_id, status, created_at")
-    .eq("direction", "request")
-    .eq("status", "pending")
-    .eq("invitee_registration_row_id", reg.id);
-
-  return NextResponse.json({
-    success: true,
-    participant: reg,
-    team: currentTeam
-      ? {
-          ...currentTeam,
-          myRole: myMembership?.role || "member",
-          members: teamMembers,
-          outgoingInvites,
-          incomingJoinRequests,
-        }
-      : null,
-    incomingInvites: incomingInvitesRaw || [],
-    myJoinRequests: mySentRequests || [],
-    timeline: {
-      teamFormationLocked: isTeamFormationLocked(),
-      teamLockDate: getTeamLockDate().toISOString(),
-      teamBounds: getTeamSizeBounds(),
+  return NextResponse.json(
+    {
+      success: true,
+      participant: reg,
+      team: currentTeam
+        ? {
+            ...currentTeam,
+            myRole: myMembership?.role || "member",
+            members: teamMembers,
+            outgoingInvites,
+            incomingJoinRequests,
+          }
+        : null,
+      incomingInvites: invitesData.incomingInvites,
+      myJoinRequests: invitesData.myJoinRequests,
+      timeline: {
+        teamFormationLocked: portalFlags.teamLocked,
+        teamLockDate: getTeamLockDate().toISOString(),
+        teamBounds: getTeamSizeBounds(),
+      },
+      flags: portalFlags,
     },
-  });
+    {
+      headers: {
+        "Cache-Control": "private, no-store",
+      },
+    }
+  );
 }

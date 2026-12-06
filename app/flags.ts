@@ -159,3 +159,86 @@ export const showKiroInNav = flag<boolean>({
   adapter: vercelAdapter(),
   defaultValue: getFallbackShowKiroInNav(),
 });
+
+// ── Modular Portal Feature Flags (Future Time-Based Controls via Vercel Flags) ──
+// Note: Time-based restrictions are intentionally NOT enforced yet; all default to open/unlocked.
+
+export const teamCreationOpenFlag = flag<boolean>({
+  key: "TEAM_CREATION_OPEN",
+  adapter: vercelAdapter(),
+  defaultValue: process.env.TEAM_CREATION_OPEN !== "false",
+});
+
+export const teamLockActiveFlag = flag<boolean>({
+  key: "TEAM_LOCK_ACTIVE",
+  adapter: vercelAdapter(),
+  defaultValue: process.env.TEAM_LOCK_ACTIVE === "true",
+});
+
+export const trackSelectionOpenFlag = flag<boolean>({
+  key: "TRACK_SELECTION_OPEN",
+  adapter: vercelAdapter(),
+  defaultValue: process.env.TRACK_SELECTION_OPEN !== "false",
+});
+
+export const submissionWindowOpenFlag = flag<boolean>({
+  key: "SUBMISSION_WINDOW_OPEN",
+  adapter: vercelAdapter(),
+  defaultValue: process.env.SUBMISSION_WINDOW_OPEN !== "false",
+});
+
+export async function isTeamCreationOpen(): Promise<boolean> {
+  try {
+    return await teamCreationOpenFlag();
+  } catch {
+    return process.env.TEAM_CREATION_OPEN !== "false";
+  }
+}
+
+export async function isTeamLockActive(): Promise<boolean> {
+  try {
+    return await teamLockActiveFlag();
+  } catch {
+    return process.env.TEAM_LOCK_ACTIVE === "true";
+  }
+}
+
+export async function isTrackSelectionOpen(): Promise<boolean> {
+  try {
+    return await trackSelectionOpenFlag();
+  } catch {
+    return process.env.TRACK_SELECTION_OPEN !== "false";
+  }
+}
+
+export async function isSubmissionWindowOpen(): Promise<boolean> {
+  try {
+    return await submissionWindowOpenFlag();
+  } catch {
+    return process.env.SUBMISSION_WINDOW_OPEN !== "false";
+  }
+}
+
+export interface PortalFeatureFlags {
+  teamCreationOpen: boolean;
+  teamLocked: boolean;
+  trackSelectionOpen: boolean;
+  submissionWindowOpen: boolean;
+}
+
+export async function getPortalFeatureFlags(): Promise<PortalFeatureFlags> {
+  const [teamCreationOpen, teamLocked, trackSelectionOpen, submissionWindowOpen] =
+    await Promise.all([
+      isTeamCreationOpen(),
+      isTeamLockActive(),
+      isTrackSelectionOpen(),
+      isSubmissionWindowOpen(),
+    ]);
+
+  return {
+    teamCreationOpen,
+    teamLocked,
+    trackSelectionOpen,
+    submissionWindowOpen,
+  };
+}

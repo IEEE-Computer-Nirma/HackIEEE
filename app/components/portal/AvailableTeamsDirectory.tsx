@@ -30,8 +30,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { OFFICIAL_CHALLENGE_TRACKS } from "@/app/lib/timeline-config";
-import type { PublicTeamSummary } from "./types";
+import {
+  TEAM_TRACKS,
+  parseTeamTrackPreference,
+  type PublicTeamSummary,
+} from "@/app/lib/team-schema";
 
 interface AvailableTeamsDirectoryProps {
   teams: PublicTeamSummary[];
@@ -67,7 +70,8 @@ export default function AvailableTeamsDirectory({
   const filteredTeams = useMemo(() => {
     const q = query.trim().toLowerCase();
     return teams.filter((t) => {
-      if (trackFilter !== "all" && (t.track_preference || "") !== trackFilter) {
+      const parsedTrack = parseTeamTrackPreference(t.track_preference);
+      if (trackFilter !== "all" && parsedTrack.track !== trackFilter) {
         return false;
       }
       if (!q) return true;
@@ -174,9 +178,9 @@ export default function AvailableTeamsDirectory({
               </SelectTrigger>
               <SelectContent className="bg-[#18110b] border-white/15 text-[#f3e6cf]">
                 <SelectItem value="all">All Tracks</SelectItem>
-                {OFFICIAL_CHALLENGE_TRACKS.map((trk) => (
-                  <SelectItem key={trk.id} value={trk.title}>
-                    {trk.title}
+                {TEAM_TRACKS.map((trk) => (
+                  <SelectItem key={trk.id} value={trk.id}>
+                    {trk.label}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -202,7 +206,8 @@ export default function AvailableTeamsDirectory({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filteredTeams.map((t) => {
                 const alreadyRequested = sentRequestTeamIds.has(t.id);
-                const openSlots = t.max_members - t.member_count;
+                const openSlots = t.remaining_slots ?? Math.max(0, t.max_members - t.member_count);
+                const parsedTrack = parseTeamTrackPreference(t.track_preference);
 
                 return (
                   <div
@@ -224,9 +229,9 @@ export default function AvailableTeamsDirectory({
                         </Badge>
                       </div>
 
-                      {t.track_preference && (
+                      {parsedTrack.displayLabel && (
                         <Badge className="bg-[#e2822f]/15 text-[#ffa64d] border border-[#e2822f]/30 text-[11px]">
-                          {t.track_preference}
+                          {parsedTrack.displayLabel}
                         </Badge>
                       )}
 

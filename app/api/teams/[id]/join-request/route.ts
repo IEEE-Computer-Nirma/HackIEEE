@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { isLoginOpen } from "@/app/flags";
 import { requireVerifiedParticipant } from "@/app/lib/portal-auth";
 import { checkRateLimit } from "@/app/lib/redis";
+import {
+  invalidateParticipantInvitesCache,
+  invalidateTeamBundleCache,
+} from "@/app/lib/db-cache";
 import { joinRequestSchema } from "@/app/lib/team-schema";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
 import { checkTeamLockGuard } from "@/app/lib/portal-api-helpers";
@@ -16,7 +20,7 @@ export async function POST(
     return NextResponse.json({ success: false, error: "Portal is closed." }, { status: 404 });
   }
 
-  const lockResp = checkTeamLockGuard();
+  const lockResp = await checkTeamLockGuard();
   if (lockResp) return lockResp;
 
   const auth = await requireVerifiedParticipant(req);
@@ -110,6 +114,11 @@ export async function POST(
       { status: isDup ? 409 : 500 }
     );
   }
+
+  await Promise.all([
+    invalidateTeamBundleCache(teamId),
+    invalidateParticipantInvitesCache([auth.registration.id]),
+  ]);
 
   return NextResponse.json({ success: true }, { status: 201 });
 }

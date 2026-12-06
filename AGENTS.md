@@ -42,6 +42,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - `SHOW_KIRO_IN_ABOUT` (Variant 2: About "Supported by" section above Organised by, default: `false`).
   - `SHOW_KIRO_IN_NAV` (Variant 3: Top-left header bar badge beside navigation, default: `true` — Active).
 
+- **Portal & Team Modular Vercel Flags (Future Time-Based Controls):**
+  - `TEAM_CREATION_OPEN` (Boolean, default: `true` — team creation enabled).
+  - `TEAM_LOCK_ACTIVE` (Boolean, default: `false` — team locking not enforced yet).
+  - `TRACK_SELECTION_OPEN` (Boolean, default: `true` — ML/SWE track selection enabled).
+  - `SUBMISSION_WINDOW_OPEN` (Boolean, default: `true` — submission windows open).
+
 - **Local Development Fallback Rule:**
   - `app/flags.ts` must always resolve its `defaultValue` and error catch blocks using `getFallbackAuthNavMode()`.
   - Never hardcode a static string as `defaultValue` that ignores `process.env.AUTH_NAV_MODE` or `process.env.IS_REGISTRATION_ACTIVE`.

@@ -1,15 +1,46 @@
 import { NextResponse } from "next/server";
+import {
+  isTeamCreationOpen,
+  isTeamLockActive,
+  isTrackSelectionOpen,
+} from "@/app/flags";
+import { getCachedRegistrationByEmail } from "@/app/lib/db-cache";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
-import { isTeamFormationLocked } from "@/app/lib/timeline-config";
 import type { VerifiedRegistration } from "@/app/lib/portal-auth";
 import { sendTeamInviteEmail } from "@/services/email";
 
-export function checkTeamLockGuard() {
-  if (isTeamFormationLocked()) {
+export async function checkTeamLockGuard() {
+  if (await isTeamLockActive()) {
     return NextResponse.json(
       {
         success: false,
         error: "Team formation and roster changes are now locked for HackIEEE 2027.",
+      },
+      { status: 403 }
+    );
+  }
+  return null;
+}
+
+export async function checkTeamCreationGuard() {
+  if (!(await isTeamCreationOpen())) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Team creation is currently closed.",
+      },
+      { status: 403 }
+    );
+  }
+  return null;
+}
+
+export async function checkTrackSelectionGuard() {
+  if (!(await isTrackSelectionOpen())) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Track selection is currently closed.",
       },
       { status: 403 }
     );
@@ -47,6 +78,7 @@ export interface InviteDispatchSummary {
   email: string;
   status: "sent" | "skipped";
   reason?: string;
+  targetRegistrationRowId?: number;
 }
 
 export async function dispatchTeamInvites(params: {
@@ -59,6 +91,7 @@ export async function dispatchTeamInvites(params: {
   emails: string[];
   message?: string;
   origin: string;
+  sendEmail?: boolean;
 }): Promise<InviteDispatchSummary[]> {
   const supabase = getSupabaseAdminClient();
   if (!supabase) return [];
@@ -73,6 +106,7 @@ export async function dispatchTeamInvites(params: {
     emails,
     message,
     origin,
+    sendEmail = true,
   } = params;
 
   const results: InviteDispatchSummary[] = [];
@@ -119,13 +153,8 @@ export async function dispatchTeamInvites(params: {
       continue;
     }
 
-    // Look up whether invitee is already registered in public.registrations
-    const { data: targetReg } = await supabase
-      .from("registrations")
-      .select("id, email, full_name")
-      .or(`email.ilike.${targetEmail},college_email.ilike.${targetEmail}`)
-      .limit(1)
-      .maybeSingle();
+    // Look up whether invitee is already registered in public.registrations (cached)
+    const { registration: targetReg } = await getCachedRegistrationByEmail(targetEmail);
 
     if (targetReg?.id) {
       const { data: existingMembership } = await supabase
@@ -181,18 +210,21 @@ export async function dispatchTeamInvites(params: {
       email: normalizedInviteeEmail,
       status: "sent",
       reason: targetReg ? undefined : "Invite queued (teammate must register with this email to accept).",
+      targetRegistrationRowId: targetReg?.id,
     });
 
-    // Dispatch email notification non-fatally
-    sendTeamInviteEmail({
-      inviteeEmail: normalizedInviteeEmail,
-      teamName,
-      teamCode,
-      leaderName: leader.full_name,
-      leaderUniversity: leader.university,
-      message: message?.trim() || undefined,
-      portalUrl: `${origin}/portal`,
-    }).catch((err) => console.warn("[Team Invite Email Warning]", err));
+    // Dispatch email notification optionally and non-fatally (in-portal Realtime is mandatory)
+    if (sendEmail) {
+      sendTeamInviteEmail({
+        inviteeEmail: normalizedInviteeEmail,
+        teamName,
+        teamCode,
+        leaderName: leader.full_name,
+        leaderUniversity: leader.university,
+        message: message?.trim() || undefined,
+        portalUrl: `${origin}/portal`,
+      }).catch((err) => console.warn("[Team Invite Email Warning]", err));
+    }
   }
 
   return results;

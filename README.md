@@ -114,6 +114,10 @@ Feature flags control site functionality dynamically without requiring code chan
 | `AUTH_NAV_MODE` | `"both"` | Master navigation & auth mode flag: `"both"`, `"registration_only"`, `"login_only"`, or `"none"`. |
 | `IS_REGISTRATION_ACTIVE` | `true` | Backward-compatible toggle (`true` ➔ `"both"`, `false` ➔ `"none"`). |
 | `SHOW_KIRO_COLLABORATION` | `false` | Toggles the Kiro collaboration badge in the Hero section. |
+| `TEAM_CREATION_OPEN` | `true` | Modular Vercel Flag for future team creation deadline control. |
+| `TEAM_LOCK_ACTIVE` | `false` | Modular Vercel Flag for future final team locking control. |
+| `TRACK_SELECTION_OPEN` | `true` | Modular Vercel Flag for future ML/SWE track selection control. |
+| `SUBMISSION_WINDOW_OPEN` | `true` | Modular Vercel Flag for future scheduled submission window control. |
 
 #### Navigation & Auth Flag Modes (`AUTH_NAV_MODE`)
 
