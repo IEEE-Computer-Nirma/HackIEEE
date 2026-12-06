@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { isLoginOpen } from "@/app/flags";
 import { forgotPasswordSchema } from "@/app/lib/team-schema";
 import { checkRateLimit } from "@/app/lib/redis";
+import { getCachedRegistrationByEmail } from "@/app/lib/db-cache";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
 import { sendPasswordRecoveryEmail } from "@/services/email";
 
@@ -57,13 +58,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Server configuration missing." }, { status: 500 });
     }
 
-    // 1. Verify participant actually exists in public.registrations (personal or college email)
-    const { data: regRow, error: regErr } = await supabaseAdmin
-      .from("registrations")
-      .select("id, registration_id, email, college_email, full_name")
-      .or(`email.ilike.${inputEmail},college_email.ilike.${inputEmail}`)
-      .limit(1)
-      .maybeSingle();
+    // 1. Verify participant actually exists in public.registrations (cached lookup)
+    const { registration: regRow, error: regErr } = await getCachedRegistrationByEmail(inputEmail);
 
     if (regErr || !regRow) {
       return genericOk;

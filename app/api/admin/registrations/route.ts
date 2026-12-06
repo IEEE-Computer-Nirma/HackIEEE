@@ -1,5 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient, getSupabaseServerClient } from "@/app/lib/supabase/server";
+import {
+  CACHE_KEYS,
+  CACHE_TTLS,
+  getCachedAdminRegistrations,
+  getCachedAdminUser,
+  shouldRunThrottledTask,
+} from "@/app/lib/db-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -45,15 +52,10 @@ export async function GET(req: NextRequest) {
 
     const userEmail = userData.user.email.toLowerCase().trim();
 
-    // 2. Whitelist Verification against admin_users table
-    const { data: adminRecord, error: adminErr } = await supabaseAdmin
-      .from("admin_users")
-      .select("id, email, full_name, role, is_active")
-      .ilike("email", userEmail)
-      .eq("is_active", true)
-      .maybeSingle();
+    // 2. Cached Whitelist Verification against admin_users table
+    const adminRecord = await getCachedAdminUser(userEmail);
 
-    if (adminErr || !adminRecord) {
+    if (!adminRecord) {
       return NextResponse.json(
         {
           success: false,
@@ -64,50 +66,53 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // Update last_login timestamp asynchronously
-    supabaseAdmin
-      .from("admin_users")
-      .update({ last_login: new Date().toISOString() })
-      .eq("id", adminRecord.id)
-      .then();
+    // Throttled last_login timestamp update (at most once per 15 min per admin)
+    void shouldRunThrottledTask(
+      CACHE_KEYS.adminLoginMarker(adminRecord.id),
+      CACHE_TTLS.adminLoginSyncSeconds
+    ).then((shouldUpdate) => {
+      if (!shouldUpdate) return;
+      supabaseAdmin
+        .from("admin_users")
+        .update({ last_login: new Date().toISOString() })
+        .eq("id", adminRecord.id)
+        .then();
+    });
 
     // 3. Query Parameters
     const url = new URL(req.url);
     const search = url.searchParams.get("search")?.trim().toLowerCase();
     const college = url.searchParams.get("college")?.trim();
     const membership = url.searchParams.get("membership")?.trim().toLowerCase();
-    const limit = parseInt(url.searchParams.get("limit") || "2000", 10);
+    const rawLimit = Number.parseInt(url.searchParams.get("limit") || "2000", 10);
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : 2000;
+    const bypassCache = url.searchParams.get("refresh") === "1";
 
-    // 4. Database Query
-    let query = supabaseAdmin
-      .from("registrations")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(limit);
-
-    if (college) {
-      query = query.eq("university", college);
-    }
-
-    if (membership === "ieee") {
-      query = query.eq("is_ieee_member", true);
-    } else if (membership === "non-ieee") {
-      query = query.eq("is_ieee_member", false);
-    } else if (membership === "ieee-cs") {
-      query = query.eq("is_ieee_cs_member", true);
-    }
-
-    const { data, error } = await query;
+    // 4. Cached Registrations Roster Read (filters applied in memory)
+    const { registrations: cachedRows, cacheSource, error } =
+      await getCachedAdminRegistrations(bypassCache);
 
     if (error) {
       console.error("[Admin API] Failed to fetch registrations:", error);
       return NextResponse.json(
-        { success: false, error: error.message },
+        { success: false, error },
         { status: 500 }
       );
     }
 
-    let results = data || [];
+    let results = cachedRows;
+
+    if (college) {
+      results = results.filter((r) => r.university === college);
+    }
+
+    if (membership === "ieee") {
+      results = results.filter((r) => Boolean(r.is_ieee_member));
+    } else if (membership === "non-ieee") {
+      results = results.filter((r) => !r.is_ieee_member);
+    } else if (membership === "ieee-cs") {
+      results = results.filter((r) => Boolean(r.is_ieee_cs_member));
+    }
 
     // Optional server-side text search across multiple fields
     if (search && results.length > 0) {
@@ -127,16 +132,26 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({
-      success: true,
-      admin: {
-        email: adminRecord.email,
-        fullName: adminRecord.full_name || userData.user.user_metadata?.full_name || "Organizer",
-        role: adminRecord.role || "organizer",
+    results = results.slice(0, limit);
+
+    return NextResponse.json(
+      {
+        success: true,
+        cacheSource,
+        admin: {
+          email: adminRecord.email,
+          fullName: adminRecord.full_name || userData.user.user_metadata?.full_name || "Organizer",
+          role: adminRecord.role || "organizer",
+        },
+        count: results.length,
+        registrations: results,
       },
-      count: results.length,
-      registrations: results,
-    });
+      {
+        headers: {
+          "Cache-Control": "private, no-store",
+        },
+      }
+    );
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Internal server error";
     console.error("[Admin API] Error in registrations handler:", err);

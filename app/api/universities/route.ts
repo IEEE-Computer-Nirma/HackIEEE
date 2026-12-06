@@ -5,17 +5,24 @@ import path from "node:path";
 
 // In-memory + file-persisted custom universities
 const CUSTOM_UNIV_FILE = path.join(process.cwd(), ".data", "custom-universities.json");
+let cachedCustomUniversities: University[] | null = null;
 
 function getCustomUniversities(): University[] {
+  if (cachedCustomUniversities !== null) {
+    return cachedCustomUniversities;
+  }
   try {
     if (fs.existsSync(CUSTOM_UNIV_FILE)) {
       const data = fs.readFileSync(CUSTOM_UNIV_FILE, "utf-8");
-      return JSON.parse(data);
+      const parsed = JSON.parse(data) as University[];
+      cachedCustomUniversities = Array.isArray(parsed) ? parsed : [];
+      return cachedCustomUniversities;
     }
   } catch (err) {
     console.error("Failed to read custom universities:", err);
   }
-  return [];
+  cachedCustomUniversities = [];
+  return cachedCustomUniversities;
 }
 
 function saveCustomUniversity(univ: University) {
@@ -24,13 +31,14 @@ function saveCustomUniversity(univ: University) {
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    const current = getCustomUniversities();
+    const current = [...getCustomUniversities()];
     // Check duplicate
     const exists = current.some(
       (u) => u.name.toLowerCase().trim() === univ.name.toLowerCase().trim()
     );
     if (!exists) {
       current.push(univ);
+      cachedCustomUniversities = current;
       fs.writeFileSync(CUSTOM_UNIV_FILE, JSON.stringify(current, null, 2), "utf-8");
     }
   } catch (err) {

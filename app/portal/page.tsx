@@ -162,6 +162,7 @@ export default function ParticipantPortalPage() {
 
     void hydratePortal();
 
+    let realtimeDebounce: ReturnType<typeof setTimeout> | null = null;
     const supabase = getSupabaseBrowserClient();
     const channel = supabase
       .channel("portal-team-invites")
@@ -173,7 +174,12 @@ export default function ParticipantPortalPage() {
           table: "team_invites",
         },
         () => {
-          void fetchPortalProfile();
+          if (realtimeDebounce) clearTimeout(realtimeDebounce);
+          realtimeDebounce = setTimeout(() => {
+            if (active) {
+              void fetchPortalProfile();
+            }
+          }, 250);
         }
       )
       .subscribe((status: string) => {
@@ -184,6 +190,7 @@ export default function ParticipantPortalPage() {
 
     return () => {
       active = false;
+      if (realtimeDebounce) clearTimeout(realtimeDebounce);
       supabase.removeChannel(channel);
     };
   }, [router, fetchPortalProfile]);
@@ -425,6 +432,7 @@ export default function ParticipantPortalPage() {
             <MyTeamPanel
               team={team}
               isLocked={isLocked}
+              flags={portalData.flags}
               onRefresh={refreshAll}
               onSwitchToDirectory={() => setActiveTab("directory")}
               onStatusMessage={setStatusBanner}

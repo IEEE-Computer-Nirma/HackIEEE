@@ -3,6 +3,10 @@ import { fullRegistrationSchema } from "@/app/lib/registration-schema";
 import fs from "node:fs";
 import path from "node:path";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
+import {
+  invalidateAdminRegistrationsCache,
+  invalidateRegistrationEmailCache,
+} from "@/app/lib/db-cache";
 import { sendRegistrationConfirmationEmail } from "@/services/email";
 import { isRegistrationOpen } from "@/app/flags";
 
@@ -285,6 +289,12 @@ export async function POST(req: NextRequest) {
           console.error("[Supabase Error] Failed to sync registration to database:", sbError.message, sbError.details);
         } else {
           console.log(`[Supabase Success] Synced registration ${registrationId} (${data.personalEmail}) to database`);
+
+          // Invalidate admin roster & email registration lookup caches immediately
+          await Promise.all([
+            invalidateAdminRegistrationsCache(),
+            invalidateRegistrationEmailCache([data.personalEmail, data.collegeEmail]),
+          ]);
 
           // Provision Supabase Auth JWT account when participant set a password during Step 1
           if (rawPassword.length >= 8) {

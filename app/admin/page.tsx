@@ -85,7 +85,11 @@ export default function AdminDashboardPage() {
 
       setCurrentUserEmail(session.user?.email || null);
 
-      const res = await fetch("/api/admin/registrations", {
+      const endpoint = isManual
+        ? "/api/admin/registrations?refresh=1"
+        : "/api/admin/registrations";
+
+      const res = await fetch(endpoint, {
         headers: {
           Authorization: `Bearer ${session.access_token}`,
           "Content-Type": "application/json",
@@ -165,10 +169,11 @@ export default function AdminDashboardPage() {
     };
   }, [fetchRegistrations]);
 
-  // Realtime subscription on public.registrations
+  // Realtime subscription on public.registrations (debounced to coalesce bursts)
   React.useEffect(() => {
     if (!adminProfile) return;
 
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     const supabase = getSupabaseBrowserClient();
     const channel = supabase
       .channel("admin-realtime-registrations")
@@ -180,12 +185,16 @@ export default function AdminDashboardPage() {
           table: "registrations",
         },
         () => {
-          fetchRegistrations(false);
+          if (debounceTimer) clearTimeout(debounceTimer);
+          debounceTimer = setTimeout(() => {
+            fetchRegistrations(false);
+          }, 250);
         }
       )
       .subscribe();
 
     return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
       supabase.removeChannel(channel);
     };
   }, [adminProfile, fetchRegistrations]);

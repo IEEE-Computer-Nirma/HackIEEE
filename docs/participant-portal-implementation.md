@@ -21,19 +21,27 @@ This document details every module implemented for the **Participant Login Porta
 
 ---
 
-## 2. Low-Latency Caching & Rate Limiting (`app/lib/redis.ts`)
+## 2. Low-Latency Caching & Rate Limiting (`app/lib/db-cache.ts`, `app/lib/redis.ts`)
 
-Designed for **400+ concurrent participants**:
+Designed for **400+ concurrent participants** with multi-tier read-through caching (Upstash Redis primary + Next.js `unstable_cache` fallback + single-flight stampede deduplication) and immediate `{ expire: 0 }` tag invalidation:
 - **Available Teams Directory Cache**:
-  - `getCachedAvailableTeams()` checks Upstash Redis (`hackieee:teams:directory:v1`, `TTL: 120s`) first, with automatic fallback to Next.js `unstable_cache` (`tag: "teams-directory"`).
-  - All mutations (`POST /api/teams`, `PATCH /api/teams/[id]`, `POST /api/teams/[id]/leave`, `POST /api/invites/[id]/respond`) immediately call `invalidateTeamsDirectoryCache()`, clearing Redis and calling `revalidateTag("teams-directory", "max")`.
+  - `getCachedAvailableTeams()` reads `hackieee:teams:directory:v1` (`TTL: 120s`, tag `"teams-directory"`).
+  - Mutations (`POST /api/teams`, `PATCH /api/teams/[id]`, `POST /api/teams/[id]/leave`, `POST /api/invites/[id]/respond`) call `invalidateTeamsDirectoryCache()`.
+- **Per-Team Bundle & Participant Portal Caches**:
+  - `getCachedTeamBundle(teamId)` (`hackieee:team:bundle:v1:<teamId>`, `TTL: 120s`, tag `"team:<teamId>"`) collapses `teams`, `team_members`, and pending `team_invites` queries into one cached read shared across all team members.
+  - `getCachedParticipantMembership(regId)` (`hackieee:member:v1:<regId>`, `TTL: 120s`) and `getCachedParticipantInvites(regId, emails)` (`hackieee:pinvites:v1:<regId>`, `TTL: 60s`) serve `/api/portal/me` with immediate invalidation on team/invite/join-request mutations.
+- **Verified Registration & Admin Dashboard Caches**:
+  - `getCachedRegistrationByEmail(email)` (`hackieee:reg:email:v1:<email>`, `TTL: 1800s` positive, `30s` negative on `/api/register/check-email`) reduces `public.registrations` lookups across `portal-auth.ts`, `forgot-password`, `dispatchTeamInvites`, and `check-email`, and is invalidated immediately on `POST /api/register`.
+  - `getCachedAdminUser(email)` (`TTL: 300s`) and `getCachedAdminRegistrations()` (`hackieee:admin:registrations:v1`, `TTL: 60s`, tag `"admin-registrations"`, bypassed via `?refresh=1`) prevent heavy `SELECT *` bursts across organizer browsers.
+  - `shouldRunThrottledTask()` throttles `participant_accounts.last_login_at` (`1h`) and `admin_users.last_login` (`15m`) background writes via Redis `SET NX EX`.
 - **Sliding-Window Rate Limiters (`@upstash/ratelimit` + local fallback)**:
   - `reset` (Forgot Password): max 10 requests / 15 min per IP, max 3 / 15 min per email.
   - `team-create`: max 5 requests / 15 min per participant.
   - `invite`: max 12 invites / hour per team (plus max 10 pending outgoing invites).
   - `join-request`: max 10 requests / hour per participant.
+  - `check-email`: max 30 requests / minute per IP.
 - **Zero-Polling Live Notifications**:
-  - `app/portal/page.tsx` subscribes to Supabase Realtime `postgres_changes` on `public.team_invites` instead of client-side interval polling.
+  - `app/portal/page.tsx` subscribes to Supabase Realtime `postgres_changes` on `public.team_invites` (debounced 250ms) instead of client-side interval polling.
 
 ---
 
