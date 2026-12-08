@@ -1,17 +1,25 @@
 import type { PublicTeamSummary } from "@/app/lib/team-schema";
 import type { PortalFeatureFlags } from "@/app/flags";
 
-export interface VerifiedParticipant {
+export interface ParticipantProfileSummary {
   id: number;
   registration_id: string;
-  email: string;
-  college_email: string | null;
   full_name: string;
+  city?: string | null;
+  state?: string | null;
   university: string;
   degree: string;
   branch: string;
   year_of_study: string;
   is_ieee_member: boolean;
+  is_ieee_cs_member?: boolean;
+  linkedin_url?: string | null;
+  github_url?: string | null;
+}
+
+export interface VerifiedParticipant extends ParticipantProfileSummary {
+  email: string;
+  college_email: string | null;
   is_ieee_cs_member: boolean;
 }
 
@@ -20,16 +28,7 @@ export interface TeamMemberRow {
   role: "leader" | "member";
   joined_at: string;
   registration_row_id: number;
-  registrations: {
-    id: number;
-    registration_id: string;
-    full_name: string;
-    university: string;
-    degree: string;
-    branch: string;
-    year_of_study: string;
-    is_ieee_member: boolean;
-  } | null;
+  registrations: ParticipantProfileSummary | null;
 }
 
 export interface OutgoingInviteRow {
@@ -41,14 +40,7 @@ export interface OutgoingInviteRow {
   status: string;
   message: string | null;
   created_at: string;
-  requester?: {
-    id: number;
-    registration_id: string;
-    full_name: string;
-    university: string;
-    degree: string;
-    branch: string;
-  } | null;
+  requester?: ParticipantProfileSummary | null;
 }
 
 export interface IncomingInviteRow {
@@ -63,6 +55,8 @@ export interface IncomingInviteRow {
     id: string;
     team_code: string;
     name: string;
+    title?: string | null;
+    avatar?: string | null;
     description: string;
     track_preference: string | null;
     leader_name: string;
@@ -76,6 +70,8 @@ export interface ActiveTeamDetails {
   id: string;
   team_code: string;
   name: string;
+  title?: string | null;
+  avatar?: string | null;
   description: string;
   track_preference: string | null;
   leader_registration_row_id: number;

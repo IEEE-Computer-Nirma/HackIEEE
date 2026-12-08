@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS public.teams (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   team_code TEXT UNIQUE NOT NULL,
   name TEXT NOT NULL,
+  title TEXT,
+  avatar TEXT NOT NULL DEFAULT 'sand-crest',
   description TEXT NOT NULL,
   track_preference TEXT,
   leader_registration_row_id BIGINT UNIQUE NOT NULL REFERENCES public.registrations(id) ON DELETE CASCADE,
@@ -36,6 +38,10 @@ CREATE TABLE IF NOT EXISTS public.teams (
   created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
+
+-- Idempotent column upgrades for existing deployments
+ALTER TABLE public.teams ADD COLUMN IF NOT EXISTS title TEXT;
+ALTER TABLE public.teams ADD COLUMN IF NOT EXISTS avatar TEXT NOT NULL DEFAULT 'sand-crest';
 
 -- Case-insensitive unique team names
 CREATE UNIQUE INDEX IF NOT EXISTS idx_teams_lower_name
@@ -108,6 +114,7 @@ FOR EACH ROW
 EXECUTE FUNCTION public.sync_team_member_count();
 
 -- 6. Atomic RPC: Create team and add leader in a single transaction
+DROP FUNCTION IF EXISTS public.create_team_with_leader(TEXT, TEXT, TEXT, TEXT, BIGINT, TEXT, TEXT, INT, BOOLEAN);
 CREATE OR REPLACE FUNCTION public.create_team_with_leader(
   p_team_code TEXT,
   p_name TEXT,
@@ -117,7 +124,9 @@ CREATE OR REPLACE FUNCTION public.create_team_with_leader(
   p_leader_name TEXT,
   p_leader_university TEXT,
   p_max_members INT DEFAULT 4,
-  p_is_recruiting BOOLEAN DEFAULT true
+  p_is_recruiting BOOLEAN DEFAULT true,
+  p_title TEXT DEFAULT NULL,
+  p_avatar TEXT DEFAULT 'sand-crest'
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -128,6 +137,10 @@ DECLARE
   v_team_id UUID;
   v_existing_team UUID;
 BEGIN
+  IF char_length(COALESCE(p_avatar, '')) > 16500 THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Team avatar payload is too large (max ~12 KB).');
+  END IF;
+
   SELECT team_id INTO v_existing_team
   FROM public.team_members
   WHERE registration_row_id = p_leader_reg_id
@@ -140,6 +153,8 @@ BEGIN
   INSERT INTO public.teams (
     team_code,
     name,
+    title,
+    avatar,
     description,
     track_preference,
     leader_registration_row_id,
@@ -152,6 +167,8 @@ BEGIN
   VALUES (
     p_team_code,
     trim(p_name),
+    NULLIF(trim(COALESCE(p_title, '')), ''),
+    COALESCE(NULLIF(trim(COALESCE(p_avatar, '')), ''), 'sand-crest'),
     trim(p_description),
     NULLIF(trim(COALESCE(p_track_preference, '')), ''),
     p_leader_reg_id,

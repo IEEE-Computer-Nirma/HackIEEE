@@ -55,6 +55,7 @@ export async function GET(req: NextRequest) {
     filtered = filtered.filter(
       (t) =>
         t.name.toLowerCase().includes(query) ||
+        (t.title || "").toLowerCase().includes(query) ||
         t.description.toLowerCase().includes(query) ||
         t.leader_name.toLowerCase().includes(query) ||
         t.leader_university.toLowerCase().includes(query) ||
@@ -151,7 +152,7 @@ export async function POST(req: NextRequest) {
     const teamCode = await generateUniqueTeamCode();
     const bounds = getTeamSizeBounds();
 
-    const { data: rpcResult, error: rpcErr } = await supabase.rpc(
+    let { data: rpcResult, error: rpcErr } = await supabase.rpc(
       "create_team_with_leader",
       {
         p_team_code: teamCode,
@@ -163,8 +164,30 @@ export async function POST(req: NextRequest) {
         p_leader_university: auth.registration.university,
         p_max_members: bounds.max,
         p_is_recruiting: parsed.data.isRecruiting,
+        p_title: parsed.data.title?.trim() || null,
+        p_avatar: parsed.data.avatar || "sand-crest",
       }
     );
+
+    // Fallback if Supabase still has the legacy 9-arg RPC signature before teams-schema.sql is re-run
+    if (
+      rpcErr &&
+      (rpcErr.code === "PGRST202" || rpcErr.message.includes("create_team_with_leader"))
+    ) {
+      const legacyRpc = await supabase.rpc("create_team_with_leader", {
+        p_team_code: teamCode,
+        p_name: parsed.data.name,
+        p_description: parsed.data.description,
+        p_track_preference: resolvedTrackPref,
+        p_leader_reg_id: auth.registration.id,
+        p_leader_name: auth.registration.full_name,
+        p_leader_university: auth.registration.university,
+        p_max_members: bounds.max,
+        p_is_recruiting: parsed.data.isRecruiting,
+      });
+      rpcResult = legacyRpc.data;
+      rpcErr = legacyRpc.error;
+    }
 
     if (rpcErr) {
       console.error("[Create Team RPC Error]", rpcErr.message);
@@ -195,6 +218,7 @@ export async function POST(req: NextRequest) {
         maxMembers: bounds.max,
         leader: auth.registration,
         emails: parsed.data.inviteEmails,
+        message: parsed.data.inviteMessage || undefined,
         origin,
       });
     }

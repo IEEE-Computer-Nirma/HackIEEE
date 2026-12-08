@@ -21,6 +21,7 @@ import { useAuthNav } from "@/app/components/AuthProvider";
 import InviteNotifications from "@/app/components/portal/InviteNotifications";
 import MyTeamPanel from "@/app/components/portal/MyTeamPanel";
 import AvailableTeamsDirectory from "@/app/components/portal/AvailableTeamsDirectory";
+import ParticipantProfileTab from "@/app/components/portal/ParticipantProfileTab";
 import type { PortalMePayload, PublicTeamSummary } from "@/app/components/portal/types";
 import {
   Card,
@@ -424,7 +425,7 @@ export default function ParticipantPortalPage() {
               className="data-[state=active]:bg-[#f8cf96] data-[state=active]:text-[#1d130a] text-[#f3e6cf]/75 font-semibold cursor-pointer"
             >
               <IdCard size={14} className="mr-2" />
-              My Hackathon Pass
+              Participant Profile
             </TabsTrigger>
           </TabsList>
 
@@ -433,6 +434,8 @@ export default function ParticipantPortalPage() {
               team={team}
               isLocked={isLocked}
               flags={portalData.flags}
+              availableTeamsCount={availableTeams.length}
+              pendingInvitesCount={incomingInvites.length}
               onRefresh={refreshAll}
               onSwitchToDirectory={() => setActiveTab("directory")}
               onStatusMessage={setStatusBanner}
@@ -454,45 +457,7 @@ export default function ParticipantPortalPage() {
           </TabsContent>
 
           <TabsContent value="pass">
-            <Card className="border-[rgba(248,207,150,0.18)] bg-[#140e0a] text-[#f3e6cf]">
-              <CardHeader>
-                <CardTitle className="text-xl text-[#f8cf96]">Verified Attendee Credentials</CardTitle>
-                <CardDescription className="text-[#f3e6cf]/65">
-                  Authenticated via JWT session linked to your HackIEEE 2027 registration record.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
-                <div className="rounded-xl border border-white/10 bg-[#0e0906] p-4">
-                  <p className="text-[11px] font-mono uppercase text-[#f3e6cf]/50">Confirmation ID</p>
-                  <p className="font-mono font-bold text-[#f8cf96] text-lg mt-1">{participant.registration_id}</p>
-                </div>
-                <div className="rounded-xl border border-white/10 bg-[#0e0906] p-4">
-                  <p className="text-[11px] font-mono uppercase text-[#f3e6cf]/50">Personal Email</p>
-                  <p className="font-medium text-white mt-1 truncate">{participant.email}</p>
-                </div>
-                <div className="rounded-xl border border-white/10 bg-[#0e0906] p-4">
-                  <p className="text-[11px] font-mono uppercase text-[#f3e6cf]/50">College Email</p>
-                  <p className="font-medium text-white mt-1 truncate">{participant.college_email || "—"}</p>
-                </div>
-                <div className="rounded-xl border border-white/10 bg-[#0e0906] p-4 sm:col-span-2">
-                  <p className="text-[11px] font-mono uppercase text-[#f3e6cf]/50">Institution</p>
-                  <p className="font-medium text-white mt-1">{participant.university}</p>
-                  <p className="text-xs text-[#f3e6cf]/65 mt-0.5">
-                    {participant.degree}, {participant.branch} &bull; {participant.year_of_study}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-white/10 bg-[#0e0906] p-4">
-                  <p className="text-[11px] font-mono uppercase text-[#f3e6cf]/50">IEEE Membership</p>
-                  <p className="font-medium text-white mt-1">
-                    {participant.is_ieee_cs_member
-                      ? "Active IEEE CS Member"
-                      : participant.is_ieee_member
-                        ? "Active IEEE Member"
-                        : "General Participant"}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
+            <ParticipantProfileTab participant={participant} team={team} />
           </TabsContent>
         </Tabs>
       </div>

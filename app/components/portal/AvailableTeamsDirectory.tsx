@@ -35,6 +35,7 @@ import {
   parseTeamTrackPreference,
   type PublicTeamSummary,
 } from "@/app/lib/team-schema";
+import TeamAvatarBadge from "./TeamAvatarBadge";
 
 interface AvailableTeamsDirectoryProps {
   teams: PublicTeamSummary[];
@@ -77,6 +78,7 @@ export default function AvailableTeamsDirectory({
       if (!q) return true;
       return (
         t.name.toLowerCase().includes(q) ||
+        (t.title || "").toLowerCase().includes(q) ||
         t.description.toLowerCase().includes(q) ||
         t.leader_name.toLowerCase().includes(q) ||
         t.leader_university.toLowerCase().includes(q) ||
@@ -216,12 +218,20 @@ export default function AvailableTeamsDirectory({
                   >
                     <div className="space-y-2.5">
                       <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <h3 className="font-bold text-base text-[#f8cf96]">{t.name}</h3>
-                          <p className="text-xs text-[#f3e6cf]/65 mt-0.5">
-                            Leader: <span className="text-white font-medium">{t.leader_name}</span> &bull;{" "}
-                            {t.leader_university}
-                          </p>
+                        <div className="flex items-start gap-3 min-w-0">
+                          <TeamAvatarBadge avatar={t.avatar} size="md" />
+                          <div className="min-w-0">
+                            <h3 className="font-bold text-base text-[#f8cf96] truncate">{t.name}</h3>
+                            {t.title && (
+                              <p className="text-xs font-medium text-[#ffa64d]/90 truncate">
+                                {t.title}
+                              </p>
+                            )}
+                            <p className="text-xs text-[#f3e6cf]/65 mt-0.5">
+                              Leader: <span className="text-white font-medium">{t.leader_name}</span> &bull;{" "}
+                              {t.leader_university}
+                            </p>
+                          </div>
                         </div>
                         <Badge variant="outline" className="font-mono text-[10px] border-white/15 text-[#a9d8de] shrink-0">
                           <Users size={11} className="mr-1" />
@@ -281,12 +291,14 @@ export default function AvailableTeamsDirectory({
           <form onSubmit={handleSendJoinRequest} className="space-y-4">
             <div className="space-y-2">
               <Label className="text-xs font-mono uppercase text-[#f8cf96]/85">
-                Short Intro / Skills Note (Optional)
+                Why do you want to join this team? *
               </Label>
               <Textarea
+                required
+                minLength={5}
                 rows={3}
                 maxLength={200}
-                placeholder="Hi! I build full-stack Next.js & ML pipelines and would love to contribute..."
+                placeholder="Share your skills, stack, and why you want to team up with them..."
                 value={requestNote}
                 onChange={(e) => setRequestNote(e.target.value)}
                 className="bg-white/5 border-white/15 text-white placeholder:text-white/35"

@@ -18,12 +18,16 @@ export interface VerifiedRegistration {
   email: string;
   college_email: string | null;
   full_name: string;
+  city?: string | null;
+  state?: string | null;
   university: string;
   degree: string;
   branch: string;
   year_of_study: string;
   is_ieee_member: boolean;
   is_ieee_cs_member: boolean;
+  linkedin_url?: string | null;
+  github_url?: string | null;
 }
 
 export type PortalAuthResult =

@@ -25,12 +25,12 @@ export function getRedisClient(): Redis | null {
 export type CacheSource = "redis" | "nextjs-cache" | "db";
 
 export const CACHE_KEYS = {
-  teamsDirectory: "hackieee:teams:directory:v1",
-  teamBundle: (teamId: string) => `hackieee:team:bundle:v1:${teamId}`,
+  teamsDirectory: "hackieee:teams:directory:v2",
+  teamBundle: (teamId: string) => `hackieee:team:bundle:v2:${teamId}`,
   participantMembership: (regId: number) => `hackieee:member:v1:${regId}`,
-  participantInvites: (regId: number) => `hackieee:pinvites:v1:${regId}`,
+  participantInvites: (regId: number) => `hackieee:pinvites:v2:${regId}`,
   registrationByEmail: (normalizedEmail: string) =>
-    `hackieee:reg:email:v1:${encodeURIComponent(normalizedEmail)}`,
+    `hackieee:reg:email:v2:${encodeURIComponent(normalizedEmail)}`,
   adminUser: (normalizedEmail: string) =>
     `hackieee:admin:user:v1:${encodeURIComponent(normalizedEmail)}`,
   adminRegistrations: "hackieee:admin:registrations:v1",
@@ -320,13 +320,30 @@ async function fetchAvailableTeamsFromSupabase(): Promise<PublicTeamSummary[]> {
   const { data, error } = await supabase
     .from("teams")
     .select(
-      "id, team_code, name, description, track_preference, leader_name, leader_university, member_count, max_members, is_recruiting, is_locked, created_at"
+      "id, team_code, name, title, avatar, description, track_preference, leader_name, leader_university, member_count, max_members, is_recruiting, is_locked, created_at"
     )
     .eq("is_recruiting", true)
     .eq("is_locked", false)
     .order("created_at", { ascending: false });
 
   if (error) {
+    // Graceful fallback if teams.title / teams.avatar migration hasn't been executed yet
+    if (error.message.includes("title") || error.message.includes("avatar")) {
+      const { data: legacyData, error: legacyErr } = await supabase
+        .from("teams")
+        .select(
+          "id, team_code, name, description, track_preference, leader_name, leader_university, member_count, max_members, is_recruiting, is_locked, created_at"
+        )
+        .eq("is_recruiting", true)
+        .eq("is_locked", false)
+        .order("created_at", { ascending: false });
+
+      if (legacyErr) {
+        console.error("[Teams Cache] Failed querying public.teams:", legacyErr.message);
+        return [];
+      }
+      return (legacyData || []) as PublicTeamSummary[];
+    }
     console.error("[Teams Cache] Failed querying public.teams:", error.message);
     return [];
   }
@@ -390,14 +407,14 @@ export async function getCachedTeamBundle(teamId: string): Promise<CachedTeamBun
         supabase
           .from("team_members")
           .select(
-            "id, role, joined_at, registration_row_id, registrations:registration_row_id(id, registration_id, full_name, university, degree, branch, year_of_study, is_ieee_member)"
+            "id, role, joined_at, registration_row_id, registrations:registration_row_id(id, registration_id, full_name, city, state, university, degree, branch, year_of_study, is_ieee_member, is_ieee_cs_member, linkedin_url, github_url)"
           )
           .eq("team_id", teamId)
           .order("joined_at", { ascending: true }),
         supabase
           .from("team_invites")
           .select(
-            "id, team_id, invitee_email, invitee_registration_row_id, direction, status, message, created_at, requester:invitee_registration_row_id(id, registration_id, full_name, university, degree, branch)"
+            "id, team_id, invitee_email, invitee_registration_row_id, direction, status, message, created_at, requester:invitee_registration_row_id(id, registration_id, full_name, city, state, university, degree, branch, year_of_study, is_ieee_member, is_ieee_cs_member, linkedin_url, github_url)"
           )
           .eq("team_id", teamId)
           .eq("status", "pending")
@@ -512,7 +529,7 @@ export async function getCachedParticipantInvites(
         supabase
           .from("team_invites")
           .select(
-            "id, team_id, invitee_email, direction, status, message, created_at, team:team_id(id, team_code, name, description, track_preference, leader_name, leader_university, member_count, max_members)"
+            "id, team_id, invitee_email, direction, status, message, created_at, team:team_id(id, team_code, name, title, avatar, description, track_preference, leader_name, leader_university, member_count, max_members)"
           )
           .eq("direction", "invite")
           .eq("status", "pending")
@@ -526,8 +543,26 @@ export async function getCachedParticipantInvites(
           .eq("invitee_registration_row_id", regId),
       ]);
 
+      let incomingData: unknown[] | null = incomingRes.data;
+      if (
+        incomingRes.error &&
+        (incomingRes.error.message.includes("title") ||
+          incomingRes.error.message.includes("avatar"))
+      ) {
+        const legacyIncoming = await supabase
+          .from("team_invites")
+          .select(
+            "id, team_id, invitee_email, direction, status, message, created_at, team:team_id(id, team_code, name, description, track_preference, leader_name, leader_university, member_count, max_members)"
+          )
+          .eq("direction", "invite")
+          .eq("status", "pending")
+          .or(incomingFilter)
+          .order("created_at", { ascending: false });
+        incomingData = legacyIncoming.data;
+      }
+
       return {
-        incomingInvites: (incomingRes.data || []) as Record<string, unknown>[],
+        incomingInvites: (incomingData || []) as Record<string, unknown>[],
         myJoinRequests: (sentRes.data || []) as Record<string, unknown>[],
       };
     },
@@ -578,7 +613,7 @@ export async function getCachedRegistrationByEmail(
       const { data: regRow, error: regErr } = await supabase
         .from("registrations")
         .select(
-          "id, registration_id, email, college_email, full_name, university, degree, branch, year_of_study, is_ieee_member, is_ieee_cs_member"
+          "id, registration_id, email, college_email, full_name, city, state, university, degree, branch, year_of_study, is_ieee_member, is_ieee_cs_member, linkedin_url, github_url"
         )
         .or(`email.ilike.${normalizedEmail},college_email.ilike.${normalizedEmail}`)
         .limit(1)

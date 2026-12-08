@@ -80,6 +80,8 @@ export async function PATCH(
     updated_at: new Date().toISOString(),
   };
   if (parsed.data.name !== undefined) updates.name = parsed.data.name;
+  if (parsed.data.title !== undefined) updates.title = parsed.data.title?.trim() || null;
+  if (parsed.data.avatar !== undefined) updates.avatar = parsed.data.avatar;
   if (parsed.data.description !== undefined) updates.description = parsed.data.description;
   if (parsed.data.track !== undefined || parsed.data.kaggleId !== undefined) {
     const currentParsed = parseTeamTrackPreference(team.track_preference);
@@ -87,6 +89,12 @@ export async function PATCH(
       parsed.data.track !== undefined ? parsed.data.track : currentParsed.track;
     const nextKaggle =
       parsed.data.kaggleId !== undefined ? parsed.data.kaggleId : currentParsed.kaggleId;
+    if (nextTrack === "ML" && !nextKaggle?.trim()) {
+      return NextResponse.json(
+        { success: false, error: "Kaggle ID is compulsory when selecting the ML track." },
+        { status: 400 }
+      );
+    }
     updates.track_preference = formatTeamTrackPreference(nextTrack, nextKaggle);
   } else if (parsed.data.trackPreference !== undefined) {
     updates.track_preference = parsed.data.trackPreference || null;
@@ -96,7 +104,19 @@ export async function PATCH(
       team.member_count >= team.max_members ? false : parsed.data.isRecruiting;
   }
 
-  const { error: updErr } = await supabase.from("teams").update(updates).eq("id", id);
+  let { error: updErr } = await supabase.from("teams").update(updates).eq("id", id);
+
+  // Graceful fallback if teams.title / teams.avatar haven't been migrated yet
+  if (
+    updErr &&
+    (updErr.message.includes("title") || updErr.message.includes("avatar"))
+  ) {
+    const fallbackUpdates = { ...updates };
+    delete fallbackUpdates.title;
+    delete fallbackUpdates.avatar;
+    const retry = await supabase.from("teams").update(fallbackUpdates).eq("id", id);
+    updErr = retry.error;
+  }
 
   if (updErr) {
     const isUnique = updErr.code === "23505";
