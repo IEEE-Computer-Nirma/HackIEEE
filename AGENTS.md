@@ -101,3 +101,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   Always run `npm run build` and ensure **0 errors / 0 warnings** before committing or pushing changes to `origin main`.
 - **Commit Convention:**
   Use Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`).
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

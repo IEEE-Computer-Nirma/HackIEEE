@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
       req.headers.get("x-real-ip") ||
       "unknown";
 
-    // Strict rate limiting on both IP and target email to protect SMTP quota & prevent abuse
+    // Strict rate limiting on both IP and target email to protect Resend API quota & prevent abuse
     const [ipRl, emailRl] = await Promise.all([
       checkRateLimit({ bucket: "reset", identifier: `ip:${clientIp}`, limit: 10, windowSeconds: 900 }),
       checkRateLimit({ bucket: "reset", identifier: `mail:${inputEmail}`, limit: 3, windowSeconds: 900 }),
@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
         // Already exists — expected for accounts provisioned with password or OAuth
       });
 
-    // 3. Generate single-use Supabase recovery token & send directly via Nodemailer SMTP
+    // 3. Generate single-use Supabase recovery token & send via Resend HTTPS API (zero SMTP)
     const origin = new URL(req.url).origin;
     const { data: linkData, error: linkErr } = await supabaseAdmin.auth.admin.generateLink({
       type: "recovery",

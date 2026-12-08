@@ -22,4 +22,4 @@ Building our own integrated platform matters for four concrete engineering and e
 3. **Security & Privacy First**  
    Cryptographic JWT sessions (`supabase.auth.getUser()`), rate-limited auth/invite endpoints via **Upstash Redis**, and zero PII leakage in the public team directory protect 400+ students' personal emails, college emails, and phone numbers.
 4. **Cost-Efficient High Performance (~400+ Participants at Near-\$0 Infra Cost)**  
-   By combining **Upstash Redis** directory caching, denormalized trigger-maintained member counts, **Supabase Realtime** WebSocket invite alerts (zero polling), and **Nodemailer SMTP** transport (bypassing restrictive 100/day email caps), the platform handles burst traffic reliably on serverless infrastructure.
+   By combining **Upstash Redis** directory caching, denormalized trigger-maintained member counts, **Supabase Realtime** WebSocket invite alerts (zero polling), and **Resend HTTPS API** email dispatch (zero SMTP), the platform handles burst traffic reliably on serverless infrastructure.

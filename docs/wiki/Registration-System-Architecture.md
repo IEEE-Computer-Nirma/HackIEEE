@@ -32,4 +32,4 @@ Implemented in `app/flags.ts` and `app/lib/timeline-config.ts`:
 ## 5. Automated Transactional Email Receipts
 Implemented in `services/email.ts` and `services/templates/registration-confirmation.ts`:
 - Sends Dune-themed obsidian/gold HTML confirmation receipts containing the participant's `HI27-...` Official Confirmation ID, verified details, and a 1-click Google Calendar invite link for the 48-hour online hackathon.
-- Upgraded to **Nodemailer SMTP** transport (with Resend fallback) to scale cleanly past 100 emails/day for 400+ participants.
+- Dispatched via the **Resend HTTPS API** (`services/email.ts`) with zero SMTP dependencies.

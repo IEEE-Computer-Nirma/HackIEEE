@@ -12,7 +12,7 @@ This page documents the architecture of the **Login, Password Recovery, and Team
   - Automatically matches verified OAuth `email` against **either** `public.registrations.email` or `public.registrations.college_email`. Unregistered OAuth users are blocked (`403`) from team actions.
 - **Forgot Password & Legacy Account Activation (`/forgot-password`, `/reset-password`)**:
   - Earlier registrants (before password persistence was wired into `auth.users`) and users who forget passwords enter their registered email on `/forgot-password`.
-  - Server checks `public.registrations`, ensures an `auth.users` identity exists via Admin API, generates a single-use Supabase recovery token (`generateLink({ type: 'recovery' })`), and dispatches a Dune-themed recovery email via **Nodemailer** (rate-limited via Upstash Redis to prevent spam/enumeration).
+  - Server checks `public.registrations`, ensures an `auth.users` identity exists via Admin API, generates a single-use Supabase recovery token (`generateLink({ type: 'recovery' })`), and dispatches a Dune-themed recovery email via **Resend HTTPS API** (rate-limited via Upstash Redis, zero SMTP). Participants can also sign in directly via **Google OAuth** on `/forgot-password` and update their password inside `/portal`.
   - Clicking the link verifies `token_hash` in `/auth/callback` and routes to `/reset-password` (`updateUser({ password })`).
 
 ## 2. Hackathon Team Formation (`/portal`)

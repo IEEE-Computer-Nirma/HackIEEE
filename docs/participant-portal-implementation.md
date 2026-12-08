@@ -17,7 +17,7 @@ This document details every module implemented for the **Participant Login Porta
   - Fixed `app/components/registration/Step1Personal.tsx` and `app/lib/registration-schema.ts` so the password field persists into `formData.password` (`8–72` chars).
   - `app/api/register/route.ts` strips `password` before storing `public.registrations.data` or `.data/registrations.json`, then provisions `auth.users` via `supabase.auth.admin.createUser({ email, password, email_confirm: true })`.
 - **Password Recovery (`app/api/auth/forgot-password/route.ts`, `/forgot-password`, `/reset-password`)**:
-  - Bridges legacy registrants (who registered before `auth.users` provisioning) by ensuring an `auth.users` row exists if their email matches `public.registrations`, generating a single-use recovery token (`admin.generateLink({ type: "recovery" })`), and sending it via Nodemailer. Always returns a generic `200 OK` response to prevent email enumeration.
+  - Bridges legacy registrants (who registered before `auth.users` provisioning) by ensuring an `auth.users` row exists if their email matches `public.registrations`, generating a single-use recovery token (`admin.generateLink({ type: "recovery" })`), and sending it via the Resend HTTPS API (zero SMTP). Participants can also sign in directly via Google OAuth and update their password inside `/portal`. Always returns a generic `200 OK` response to prevent email enumeration.
 
 ---
 
@@ -49,7 +49,7 @@ Designed for **400+ concurrent participants** with multi-tier read-through cachi
 
 Strictly leaves `public.registrations` untouched per `AGENTS.md`:
 - **`public.participant_accounts`**: Maps `auth.users.id` ↔ `public.registrations.id`.
-- **`public.teams`**: Non-PII public metadata (`name` case-insensitive unique, `team_code`, `description`, `track_preference`, denormalized `leader_name`, `leader_university`, trigger-maintained `member_count`, `max_members = 4`).
+- **`public.teams`**: Non-PII public metadata (`name` case-insensitive unique, `title`, `avatar`, `team_code`, `description`, `track_preference`, denormalized `leader_name`, `leader_university`, trigger-maintained `member_count`, `max_members = 4`).
 - **`public.team_members`**: `UNIQUE(registration_row_id)` prevents any participant from belonging to multiple teams.
 - **`public.team_invites`**: Supports both leader-sent `invite` rows and participant-sent join `request` rows, with a partial unique index preventing duplicate pending rows.
 - **Atomic RPCs**: `create_team_with_leader`, `accept_team_invite` (uses `SELECT ... FOR UPDATE` row locking to prevent exceeding 4 members under race conditions), and `leave_or_disband_team`.
@@ -58,8 +58,7 @@ Strictly leaves `public.registrations` untouched per `AGENTS.md`:
 
 ## 4. Transactional Email (`services/email.ts`)
 
-- Primary transport uses **Nodemailer** (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`) with short timeouts (`5s`) for Node.js serverless execution.
-- Automatically falls back to **Resend** if SMTP environment variables are not configured.
+- Primary and sole transport uses the **Resend HTTPS REST API** (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`, optional `RESEND_REPLY_TO`) — no SMTP or Nodemailer relays are used.
 - Templates: `services/templates/registration-confirmation.ts`, `services/templates/team-invite.ts`, `services/templates/password-recovery.ts`.
 
 ---
@@ -67,6 +66,7 @@ Strictly leaves `public.registrations` untouched per `AGENTS.md`:
 ## 5. `shadcn/ui` Portal Interface (`app/portal/`, `app/components/portal/`)
 
 Built with installed `shadcn` components (`Card`, `Tabs`, `Table`, `Dialog`, `Badge`, `Button`, `Input`, `Textarea`, `Select`, `Switch`, `Alert`, `Avatar`, `Label`, `Separator`, `Skeleton`):
-- `InviteNotifications.tsx`: Live `"You Have Been Invited"` cards with Accept/Decline actions.
-- `MyTeamPanel.tsx`: Create Team workflow, Verified Roster table, Email Invite form, Outgoing Invites revocation, Incoming Join Requests approval, Edit/Leave/Disband modals.
-- `AvailableTeamsDirectory.tsx`: Instant client-side search & track filtering over the cached directory with `"Request to Join"` workflow.
+- `InviteNotifications.tsx`: Live `"You Have Been Invited"` dashboard popup modal + persistent inbox cards with Accept/Decline actions.
+- `MyTeamPanel.tsx`: Two-path solo chooser (Join vs. Create Team), Create Team with avatar, name, title, description & compulsory Kaggle ID for ML track, Verified Roster table with clickable member profiles, Email Invite form with leader note, Outgoing Invites revocation, Incoming Join Requests approval, Edit/Leave/Disband modals.
+- `ParticipantProfileTab.tsx` & `ParticipantProfileDialog.tsx`: Dedicated Participant Profile tab (credentials, location, academic, GitHub/LinkedIn, team status) and non-PII profile inspection modal for teammates and join applicants.
+- `AvailableTeamsDirectory.tsx`: Instant client-side search & track filtering over the cached directory with `"Request to Join"` workflow requiring a short join reason.

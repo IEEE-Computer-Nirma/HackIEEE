@@ -40,7 +40,7 @@ Other codebase findings:
 | **Database** | **Supabase PostgreSQL** + **Row Level Security (RLS)** + **PL/pgSQL RPCs** | Relational data, triggers (`member_count`), atomic locks (`FOR UPDATE`) |
 | **Live Notifications** | **Supabase Realtime (WebSockets)** | Instant `"You have been invited"` updates without API polling |
 | **Distributed Cache & Rate Limiter** | **Upstash Redis** (`@upstash/redis`, `@upstash/ratelimit`) + **Next.js `unstable_cache`** | Shared cross-lambda directory cache + brute-force & invite spam protection |
-| **Transactional Email** | **Nodemailer** (via SMTP relay: **Google Workspace / Gmail SMTP**, **Brevo SMTP**, or **AWS SES SMTP**) + Supabase Custom SMTP | Registration receipts, Password Resets, and Team Invite emails |
+| **Transactional Email** | **Resend HTTPS REST API** (`resend`) | Registration receipts, Password Resets, and optional Team Invite emails (zero SMTP) |
 
 ### Cache Keys & Next.js Cache Tags Used
 - **Redis Keys**:
@@ -66,23 +66,13 @@ Other codebase findings:
    - Triggers on `team_members` auto-maintain `member_count` on `teams` (so listing teams requires **zero joins**).
    - **Supabase Realtime** pushes `"You have been invited"` notifications over WebSockets, eliminating expensive 5-second polling loops.
 
-### B. Transactional Email Architecture: Nodemailer + SMTP Relay
-Resend's Free Tier caps at **100 emails/day** (3,000/month), and **Supabase's built-in default SMTP caps at ~2–4 emails/hour**—both will bottleneck 400 participants during registration, password resets, and team invites.
+### B. Transactional Email Architecture: Resend HTTPS API + Google OAuth Recovery
+College domain and Google SMTP relays are disabled/prohibited, so all transactional email uses the **Resend HTTPS REST API** (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`, optional `RESEND_REPLY_TO`) with **zero SMTP** and **zero Nodemailer**.
 
-Using **Nodemailer** (`nodemailer` + `@types/nodemailer`) solves this cleanly with **$0 library cost** and zero vendor lock-in, as long as it is paired with an SMTP relay that supports your volume:
-
-| SMTP Relay Behind Nodemailer | Daily / Cost Limit | Trade-offs for 400 Participants |
-| :--- | :--- | :--- |
-| **Brevo SMTP (`smtp-relay.brevo.com:587`)** *(Recommended Free)* | **300 emails/day free** (9,000/month) | Custom domain (`noreply@ieeenirma.org`) via SPF/DKIM; zero Gmail burst-blocking risk; doubles as **Supabase Custom SMTP** for password resets. |
-| **Google Workspace SMTP (`smtp.gmail.com:465`)** | **Up to 2,000/day** (included if `@ieeenirma.org` has Workspace) | Great deliverability from official domain without extra signup. |
-| **Gmail SMTP (`smtp.gmail.com:465` + App Password)** | **500 emails/day** (free `@gmail.com`) | Easy to configure quickly, but `From` uses `@gmail.com` and sudden bursts of identical HTML invites can trigger temporary Gmail spam throttles. |
-| **AWS SES SMTP** | **$0.10 / 1,000 emails** (200/day in Sandbox; high limits in Prod) | Best high-burst scale (< $0.50 total for the hackathon) once Production access is approved. |
-
-**Vercel Serverless Safeguards for Nodemailer**:
-- **Node.js Runtime Only**: Nodemailer uses Node `net`/`tls` sockets, so routes calling `services/email.ts` must never set `runtime = "edge"`.
-- **Short Timeouts & No Long-Lived Pools**: Set `connectionTimeout: 5000` and `greetingTimeout: 5000` (no `pool: true` in ephemeral Vercel Lambdas) and keep **Resend** as an automatic fallback if SMTP env vars (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`) fail or are unset.
-- **Supabase Custom SMTP Sync**: Plug the exact same SMTP relay credentials into **Supabase Dashboard → Authentication → SMTP Settings** so Forgot Password emails bypass Supabase's 2–4/hour limit.
-- **Primary In-Portal Alerts**: Keep **Supabase Realtime** as the primary real-time invite alert inside `/portal`, saving SMTP quota for registrations, password resets, and key invite notifications.
+**Quota Safeguards for 400 Participants**:
+- **Primary In-Portal Alerts**: **Supabase Realtime** pushes live `"You Have Been Invited"` dashboard popups without sending emails unless the leader chooses to notify via email (`sendEmail` toggle).
+- **Zero-Email Password Recovery**: Participants can always click **Continue Directly with Google** on `/forgot-password` or `/login` and update their password inside `/portal` (`Change Password`) without consuming email quota.
+- **No Supabase Default SMTP Bottleneck**: `POST /api/auth/forgot-password` uses `supabaseAdmin.auth.admin.generateLink({ type: "recovery" })` and sends the email via Resend over HTTPS.
 
 ### C. Strict JWT Session & Anti-Spoofing Security Model
 To guarantee **no one can log into another account simply by entering an email/username**:
@@ -122,7 +112,7 @@ flowchart TD
     E[Participant visits /login] --> F{Method}
     F -->|Email + Password| G[signInWithPassword -> Verified JWT Cookie]
     F -->|Forgot / First-Time Password| H[POST /api/auth/forgot-password]
-    H --> I[Verify email exists in registrations -> Send Recovery Link via Custom SMTP]
+    H --> I[Verify email exists in registrations -> Send Recovery Link via Resend API]
     I --> J[/auth/callback -> /reset-password -> updateUser password]
     F -->|Google / GitHub OAuth| K[PKCE OAuth -> /auth/callback?next=/portal]
 
@@ -185,7 +175,7 @@ sequenceDiagram
 ### Phase 3: Redis Cache, Email Adapter & Auth Helpers
 - Create `app/lib/redis.ts` (Upstash Redis client + sliding-window rate limiters + `getCachedAvailableTeams()` / `invalidateTeamsDirectoryCache()`).
 - Create `app/lib/portal-auth.ts` calling `supabase.auth.getUser()` (strict JWT check) and resolving the verified `public.registrations` row.
-- Refactor `services/email.ts` to use **Nodemailer SMTP** (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`) with Resend fallback, and add `services/templates/team-invite.ts`.
+- Use `services/email.ts` via **Resend HTTPS API** (`RESEND_API_KEY`, `RESEND_FROM_EMAIL`) with zero SMTP, and add `services/templates/team-invite.ts`.
 - Update `app/lib/timeline-config.ts` & `app/flags.ts` with `isTeamFormationLocked()`.
 
 ### Phase 4: Team & Invite APIs (`app/api/`)
