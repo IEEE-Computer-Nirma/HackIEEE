@@ -2,46 +2,62 @@ import { z } from "zod";
 
 export type TeamTrackId = "ML" | "SWE";
 
+export interface DatabaseTrack {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  requires_kaggle: boolean;
+  is_active: boolean;
+  sort_order: number;
+}
+
+export interface PortalConfigData {
+  lock_at: string;
+  max_team_size: number;
+  max_pending_requests: number;
+}
+
 export const TEAM_AVATARS = [
   {
     id: "sand-crest",
     label: "Sand Crest",
-    ringClass: "border-[#f8cf96]/40 bg-[#2a1c10] text-[#f8cf96]",
+    ringClass: "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300",
   },
   {
     id: "spice-orb",
     label: "Spice Orb",
-    ringClass: "border-[#e2822f]/50 bg-[#2e1608] text-[#ffa64d]",
+    ringClass: "border-orange-500/40 bg-orange-500/10 text-orange-600 dark:text-orange-300",
   },
   {
     id: "crysknife",
     label: "Crysknife",
-    ringClass: "border-[#63cbe6]/45 bg-[#0c2026] text-[#a9d8de]",
+    ringClass: "border-cyan-500/40 bg-cyan-500/10 text-cyan-600 dark:text-cyan-300",
   },
   {
     id: "ornithopter",
     label: "Ornithopter",
-    ringClass: "border-[#e9cb8e]/45 bg-[#231d12] text-[#e9cb8e]",
+    ringClass: "border-yellow-500/40 bg-yellow-500/10 text-yellow-600 dark:text-yellow-300",
   },
   {
     id: "ibad-eye",
     label: "Ibad Signal",
-    ringClass: "border-[#3576ae]/55 bg-[#0d1c2b] text-[#68aec9]",
+    ringClass: "border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-300",
   },
   {
     id: "sietch-shield",
     label: "Sietch Shield",
-    ringClass: "border-emerald-400/40 bg-[#0d2218] text-emerald-300",
+    ringClass: "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300",
   },
   {
     id: "code-monolith",
     label: "Code Monolith",
-    ringClass: "border-amber-400/45 bg-[#1e150b] text-amber-300",
+    ringClass: "border-violet-500/40 bg-violet-500/10 text-violet-600 dark:text-violet-300",
   },
   {
     id: "neural-dune",
     label: "Neural Dune",
-    ringClass: "border-rose-400/45 bg-[#261116] text-rose-300",
+    ringClass: "border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-300",
   },
 ] as const;
 
@@ -84,10 +100,10 @@ export const TEAM_TRACKS: ReadonlyArray<{
 }> = [
   {
     id: "ML",
-    label: "ML — Machine Learning (Kaggle ID Required)",
+    label: "ML — Machine Learning (Kaggle ID Required per Member)",
     shortLabel: "ML",
     description:
-      "Compulsory Kaggle ID registration for ML track teams (live verification will be enabled later).",
+      "Every team member (leader included) must register their Kaggle username.",
   },
   {
     id: "SWE",
@@ -97,7 +113,18 @@ export const TEAM_TRACKS: ReadonlyArray<{
   },
 ];
 
-const KAGGLE_ID_REGEX = /^[A-Za-z0-9_-]{1,60}$/;
+export const KAGGLE_USERNAME_REGEX = /^[A-Za-z0-9_-]{1,60}$/;
+
+export const kaggleUsernameSchema = z.object({
+  kaggleUsername: z
+    .string()
+    .trim()
+    .max(60, "Kaggle username cannot exceed 60 characters")
+    .refine(
+      (val) => val === "" || KAGGLE_USERNAME_REGEX.test(val),
+      "Kaggle username may only contain letters, numbers, underscores, and hyphens"
+    ),
+});
 
 export function parseTeamTrackPreference(raw?: string | null): {
   track: TeamTrackId | null;
@@ -108,13 +135,13 @@ export function parseTeamTrackPreference(raw?: string | null): {
   if (!value) {
     return { track: null, kaggleId: null, displayLabel: null };
   }
-  if (value === "SWE" || value.toUpperCase() === "SWE") {
+  if (value.toUpperCase() === "SWE") {
     return { track: "SWE", kaggleId: null, displayLabel: "SWE" };
   }
-  if (value === "ML" || value.toUpperCase() === "ML") {
+  if (value.toUpperCase() === "ML") {
     return { track: "ML", kaggleId: null, displayLabel: "ML" };
   }
-  if (value.startsWith("ML:")) {
+  if (value.toUpperCase().startsWith("ML:")) {
     const kaggleId = value.slice(3).trim() || null;
     return { track: "ML", kaggleId, displayLabel: "ML" };
   }
@@ -131,126 +158,94 @@ export function formatTeamTrackPreference(
   return cleanKaggle ? `ML:${cleanKaggle}` : "ML";
 }
 
-export const createTeamSchema = z
-  .object({
-    name: z
-      .string()
-      .trim()
-      .min(2, "Team name must be at least 2 characters")
-      .max(50, "Team name cannot exceed 50 characters")
-      .regex(
-        /^[A-Za-z0-9\s\-_&.+]+$/,
-        "Team name may only contain letters, numbers, spaces, and - _ & . +"
-      ),
-    title: z
-      .string()
-      .trim()
-      .max(80, "Team title must be 80 characters or fewer")
-      .optional()
-      .nullable()
-      .or(z.literal("")),
-    avatar: teamAvatarSchema.optional().default("sand-crest"),
-    description: z
-      .string()
-      .trim()
-      .min(10, "Describe your project idea or skills needed (at least 10 characters)")
-      .max(350, "Description must be 350 characters or fewer"),
-    track: z.enum(["ML", "SWE"]).nullable().optional(),
-    kaggleId: z
-      .string()
-      .trim()
-      .max(60, "Kaggle ID cannot exceed 60 characters")
-      .optional()
-      .nullable()
-      .or(z.literal("")),
-    trackPreference: z.string().trim().max(100).optional().or(z.literal("")),
-    isRecruiting: z.boolean().default(true),
-    inviteEmails: z
-      .array(z.string().trim().email("Each invite must be a valid email address"))
-      .max(3, "You can send at most 3 initial invites when creating a 4-member team")
-      .optional()
-      .default([]),
-    inviteMessage: z
-      .string()
-      .trim()
-      .max(200, "Invite message must be 200 characters or fewer")
-      .optional()
-      .or(z.literal("")),
-  })
-  .superRefine((data, ctx) => {
-    const cleanKaggle = data.kaggleId?.trim() || "";
-    if (data.track === "ML") {
-      if (!cleanKaggle) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["kaggleId"],
-          message: "Kaggle ID is compulsory when selecting the ML track.",
-        });
-      } else if (!KAGGLE_ID_REGEX.test(cleanKaggle)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["kaggleId"],
-          message: "Kaggle ID may only contain letters, numbers, underscores, and hyphens.",
-        });
-      }
-    } else if (cleanKaggle && !KAGGLE_ID_REGEX.test(cleanKaggle)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["kaggleId"],
-        message: "Kaggle ID may only contain letters, numbers, underscores, and hyphens.",
-      });
-    }
-  });
+export const createTeamSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Team name must be at least 2 characters")
+    .max(50, "Team name cannot exceed 50 characters")
+    .regex(
+      /^[A-Za-z0-9\s\-_&.+]+$/,
+      "Team name may only contain letters, numbers, spaces, and - _ & . +"
+    ),
+  title: z
+    .string()
+    .trim()
+    .max(80, "Team title must be 80 characters or fewer")
+    .optional()
+    .nullable()
+    .or(z.literal("")),
+  avatar: teamAvatarSchema.optional().default("sand-crest"),
+  description: z
+    .string()
+    .trim()
+    .min(10, "Describe your project idea or skills needed (at least 10 characters)")
+    .max(350, "Description must be 350 characters or fewer"),
+  trackId: z.string().uuid("Invalid track identifier").nullable().optional(),
+  track: z.enum(["ML", "SWE"]).nullable().optional(),
+  kaggleId: z
+    .string()
+    .trim()
+    .max(60, "Kaggle username cannot exceed 60 characters")
+    .optional()
+    .nullable()
+    .or(z.literal("")),
+  trackPreference: z.string().trim().max(100).optional().or(z.literal("")),
+  isRecruiting: z.boolean().default(true),
+  inviteEmails: z
+    .array(z.string().trim().email("Each invite must be a valid email address"))
+    .max(3, "You can send at most 3 initial invites when creating a 4-member team")
+    .optional()
+    .default([]),
+  inviteMessage: z
+    .string()
+    .trim()
+    .max(300, "Invite message must be 300 characters or fewer")
+    .optional()
+    .or(z.literal("")),
+});
 
-export const updateTeamSchema = z
-  .object({
-    name: z
-      .string()
-      .trim()
-      .min(2, "Team name must be at least 2 characters")
-      .max(50, "Team name cannot exceed 50 characters")
-      .optional(),
-    title: z
-      .string()
-      .trim()
-      .max(80, "Team title must be 80 characters or fewer")
-      .optional()
-      .nullable()
-      .or(z.literal("")),
-    avatar: teamAvatarSchema.optional(),
-    description: z
-      .string()
-      .trim()
-      .min(10, "Description must be at least 10 characters")
-      .max(350, "Description must be 350 characters or fewer")
-      .optional(),
-    track: z.enum(["ML", "SWE"]).nullable().optional(),
-    kaggleId: z
-      .string()
-      .trim()
-      .max(60, "Kaggle ID cannot exceed 60 characters")
-      .optional()
-      .nullable()
-      .or(z.literal("")),
-    trackPreference: z.string().trim().max(100).optional().nullable(),
-    isRecruiting: z.boolean().optional(),
-  })
-  .superRefine((data, ctx) => {
-    const cleanKaggle = data.kaggleId?.trim() || "";
-    if (data.track === "ML" && !cleanKaggle) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["kaggleId"],
-        message: "Kaggle ID is compulsory when selecting the ML track.",
-      });
-    } else if (cleanKaggle && !KAGGLE_ID_REGEX.test(cleanKaggle)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["kaggleId"],
-        message: "Kaggle ID may only contain letters, numbers, underscores, and hyphens.",
-      });
-    }
-  });
+export const updateTeamSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Team name must be at least 2 characters")
+    .max(50, "Team name cannot exceed 50 characters")
+    .optional(),
+  title: z
+    .string()
+    .trim()
+    .max(80, "Team title must be 80 characters or fewer")
+    .optional()
+    .nullable()
+    .or(z.literal("")),
+  avatar: teamAvatarSchema.optional(),
+  description: z
+    .string()
+    .trim()
+    .min(10, "Description must be at least 10 characters")
+    .max(350, "Description must be 350 characters or fewer")
+    .optional(),
+  trackId: z.string().uuid("Invalid track identifier").nullable().optional(),
+  clearTrack: z.boolean().optional(),
+  track: z.enum(["ML", "SWE"]).nullable().optional(),
+  kaggleId: z
+    .string()
+    .trim()
+    .max(60, "Kaggle username cannot exceed 60 characters")
+    .optional()
+    .nullable()
+    .or(z.literal("")),
+  trackPreference: z.string().trim().max(100).optional().nullable(),
+  isRecruiting: z.boolean().optional(),
+});
+
+export const transferLeadershipSchema = z.object({
+  newLeaderRegistrationRowId: z
+    .number()
+    .int()
+    .positive("Select a valid teammate to transfer leadership to."),
+});
 
 export const sendInviteSchema = z.object({
   inviteeEmail: z
@@ -261,14 +256,14 @@ export const sendInviteSchema = z.object({
   message: z
     .string()
     .trim()
-    .max(200, "Message must be 200 characters or fewer")
+    .max(300, "Message must be 300 characters or fewer")
     .optional()
     .or(z.literal("")),
   sendEmail: z.boolean().optional().default(true),
 });
 
 export const respondInviteSchema = z.object({
-  action: z.enum(["accept", "decline", "revoke"]),
+  action: z.enum(["accept", "decline", "revoke", "withdraw"]),
 });
 
 export const joinRequestSchema = z.object({
@@ -276,29 +271,82 @@ export const joinRequestSchema = z.object({
     .string()
     .trim()
     .min(5, "Please include a short note (at least 5 characters) explaining why you want to join.")
-    .max(200, "Intro note must be 200 characters or fewer"),
+    .max(300, "Intro note must be 300 characters or fewer"),
 });
 
-export const forgotPasswordSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .email("Please enter a valid email address"),
-});
-
-export const resetPasswordSchema = z
+export const changePasswordSchema = z
   .object({
-    password: z
+    currentPassword: z
       .string()
-      .min(8, "Password must be at least 8 characters")
-      .max(72, "Password must be at most 72 characters"),
+      .max(72, "Current password must be at most 72 characters")
+      .optional()
+      .or(z.literal("")),
+    newPassword: z
+      .string()
+      .min(8, "New password must be at least 8 characters")
+      .max(72, "New password must be at most 72 characters"),
     confirmPassword: z.string(),
   })
-  .refine((d) => d.password === d.confirmPassword, {
-    message: "Passwords do not match",
+  .refine((d) => d.newPassword === d.confirmPassword, {
+    message: "New passwords do not match",
     path: ["confirmPassword"],
   });
+
+const optionalProfileUrlSchema = z
+  .string()
+  .trim()
+  .max(250, "URL must be 250 characters or fewer")
+  .refine(
+    (val) => !val || /^https?:\/\//i.test(val),
+    "Profile URL must start with http:// or https://"
+  )
+  .optional()
+  .nullable()
+  .or(z.literal(""));
+
+export const updateParticipantProfileSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(2, "Full name must be at least 2 characters")
+    .max(100, "Full name must be 100 characters or fewer"),
+  city: z
+    .string()
+    .trim()
+    .max(80, "City must be 80 characters or fewer")
+    .optional()
+    .nullable()
+    .or(z.literal("")),
+  state: z
+    .string()
+    .trim()
+    .max(80, "State must be 80 characters or fewer")
+    .optional()
+    .nullable()
+    .or(z.literal("")),
+  university: z
+    .string()
+    .trim()
+    .min(2, "University / College must be at least 2 characters")
+    .max(150, "University / College must be 150 characters or fewer"),
+  degree: z
+    .string()
+    .trim()
+    .min(1, "Degree is required")
+    .max(80, "Degree must be 80 characters or fewer"),
+  branch: z
+    .string()
+    .trim()
+    .min(1, "Branch / Department is required")
+    .max(100, "Branch must be 100 characters or fewer"),
+  yearOfStudy: z
+    .string()
+    .trim()
+    .min(1, "Year of study is required")
+    .max(40, "Year of study must be 40 characters or fewer"),
+  linkedinUrl: optionalProfileUrlSchema,
+  githubUrl: optionalProfileUrlSchema,
+});
 
 export interface PublicTeamSummary {
   id: string;
@@ -307,6 +355,7 @@ export interface PublicTeamSummary {
   title?: string | null;
   avatar?: string | null;
   description: string;
+  track_id?: string | null;
   track_preference: string | null;
   leader_name: string;
   leader_university: string;

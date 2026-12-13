@@ -1,17 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isLoginOpen } from "@/app/flags";
 import { requireVerifiedParticipant } from "@/app/lib/portal-auth";
-import { invalidateTeamsDirectoryCache } from "@/app/lib/db-cache";
 import {
-  formatTeamTrackPreference,
-  parseTeamTrackPreference,
-  updateTeamSchema,
-} from "@/app/lib/team-schema";
-import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
+  getCachedActiveTracks,
+  invalidateTeamsDirectoryCache,
+} from "@/app/lib/db-cache";
+import { updateTeamSchema } from "@/app/lib/team-schema";
 import {
   checkTeamLockGuard,
   checkTrackSelectionGuard,
 } from "@/app/lib/portal-api-helpers";
+import { callPortalRpc } from "@/src/dao/portal-dao";
 
 export const dynamic = "force-dynamic";
 
@@ -32,11 +31,6 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) {
-    return NextResponse.json({ success: false, error: "Database unavailable." }, { status: 500 });
-  }
-
   const body = await req.json();
   const parsed = updateTeamSchema.safeParse(body);
   if (!parsed.success) {
@@ -46,86 +40,56 @@ export async function PATCH(
     );
   }
 
-  if (
+  const isChangingTrack =
+    parsed.data.trackId !== undefined ||
+    parsed.data.clearTrack === true ||
     parsed.data.track !== undefined ||
-    parsed.data.kaggleId !== undefined ||
-    parsed.data.trackPreference !== undefined
-  ) {
+    parsed.data.trackPreference !== undefined;
+
+  if (isChangingTrack) {
     const trackResp = await checkTrackSelectionGuard();
     if (trackResp) return trackResp;
   }
 
-  const { data: team } = await supabase
-    .from("teams")
-    .select("id, leader_registration_row_id, is_locked, member_count, max_members, track_preference")
-    .eq("id", id)
-    .maybeSingle();
-
-  if (!team) {
-    return NextResponse.json({ success: false, error: "Team not found." }, { status: 404 });
-  }
-
-  if (team.leader_registration_row_id !== auth.registration.id) {
-    return NextResponse.json(
-      { success: false, error: "Only the team leader can update team details." },
-      { status: 403 }
+  let resolvedTrackId: string | null = parsed.data.trackId ?? null;
+  if (!resolvedTrackId && parsed.data.track) {
+    const tracks = await getCachedActiveTracks();
+    const matched = tracks.find(
+      (t) => t.slug.toLowerCase() === parsed.data.track?.toLowerCase()
     );
-  }
-
-  if (team.is_locked) {
-    return NextResponse.json({ success: false, error: "Team is locked." }, { status: 403 });
-  }
-
-  const updates: Record<string, unknown> = {
-    updated_at: new Date().toISOString(),
-  };
-  if (parsed.data.name !== undefined) updates.name = parsed.data.name;
-  if (parsed.data.title !== undefined) updates.title = parsed.data.title?.trim() || null;
-  if (parsed.data.avatar !== undefined) updates.avatar = parsed.data.avatar;
-  if (parsed.data.description !== undefined) updates.description = parsed.data.description;
-  if (parsed.data.track !== undefined || parsed.data.kaggleId !== undefined) {
-    const currentParsed = parseTeamTrackPreference(team.track_preference);
-    const nextTrack =
-      parsed.data.track !== undefined ? parsed.data.track : currentParsed.track;
-    const nextKaggle =
-      parsed.data.kaggleId !== undefined ? parsed.data.kaggleId : currentParsed.kaggleId;
-    if (nextTrack === "ML" && !nextKaggle?.trim()) {
-      return NextResponse.json(
-        { success: false, error: "Kaggle ID is compulsory when selecting the ML track." },
-        { status: 400 }
-      );
+    if (matched && !matched.id.startsWith("fallback-")) {
+      resolvedTrackId = matched.id;
     }
-    updates.track_preference = formatTeamTrackPreference(nextTrack, nextKaggle);
-  } else if (parsed.data.trackPreference !== undefined) {
-    updates.track_preference = parsed.data.trackPreference || null;
-  }
-  if (parsed.data.isRecruiting !== undefined) {
-    updates.is_recruiting =
-      team.member_count >= team.max_members ? false : parsed.data.isRecruiting;
   }
 
-  let { error: updErr } = await supabase.from("teams").update(updates).eq("id", id);
+  const clearTrack =
+    parsed.data.clearTrack === true ||
+    (parsed.data.trackId === null && parsed.data.track === null);
 
-  // Graceful fallback if teams.title / teams.avatar haven't been migrated yet
-  if (
-    updErr &&
-    (updErr.message.includes("title") || updErr.message.includes("avatar"))
-  ) {
-    const fallbackUpdates = { ...updates };
-    delete fallbackUpdates.title;
-    delete fallbackUpdates.avatar;
-    const retry = await supabase.from("teams").update(fallbackUpdates).eq("id", id);
-    updErr = retry.error;
+  const { data: rpcRes, error: rpcErr } = await callPortalRpc(
+    "update_team_details_and_track",
+    {
+      p_team_id: id,
+      p_leader_reg_id: auth.registration.id,
+      p_name: parsed.data.name ?? null,
+      p_title: parsed.data.title !== undefined ? parsed.data.title?.trim() ?? "" : null,
+      p_avatar: parsed.data.avatar ?? null,
+      p_description: parsed.data.description ?? null,
+      p_is_recruiting:
+        parsed.data.isRecruiting !== undefined ? parsed.data.isRecruiting : null,
+      p_track_id: resolvedTrackId,
+      p_clear_track: clearTrack,
+    }
+  );
+
+  if (rpcErr) {
+    return NextResponse.json({ success: false, error: rpcErr.message }, { status: 500 });
   }
 
-  if (updErr) {
-    const isUnique = updErr.code === "23505";
+  if (!rpcRes?.success) {
     return NextResponse.json(
-      {
-        success: false,
-        error: isUnique ? "Another team already uses that name." : updErr.message,
-      },
-      { status: isUnique ? 409 : 500 }
+      { success: false, error: rpcRes?.error || "Could not update team." },
+      { status: rpcRes?.error?.includes("name") ? 409 : 403 }
     );
   }
 

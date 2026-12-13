@@ -39,7 +39,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Must be leader of an active team
   const { data: team } = await supabase
     .from("teams")
     .select("id, name, team_code, member_count, max_members, is_locked")
@@ -88,7 +87,7 @@ export async function POST(req: NextRequest) {
   const outcome = results[0];
   if (outcome?.status === "skipped") {
     return NextResponse.json(
-      { success: false, error: outcome.reason || "Could not send invite." },
+      { success: false, error: outcome.reason || "Could not process invitation." },
       { status: 409 }
     );
   }
@@ -98,14 +97,12 @@ export async function POST(req: NextRequest) {
     invalidateParticipantInvitesCache([outcome?.targetRegistrationRowId]),
   ]);
 
+  // Identical non-enumerating response whether the email is registered or not
   return NextResponse.json(
     {
       success: true,
-      invite: {
-        email: outcome.email,
-        status: outcome.status,
-        ...(outcome.reason ? { reason: outcome.reason } : {}),
-      },
+      message:
+        "If that email belongs to an eligible HackIEEE participant, an invitation has been queued.",
     },
     { status: 201 }
   );

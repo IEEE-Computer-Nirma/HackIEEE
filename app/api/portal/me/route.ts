@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPortalFeatureFlags, isLoginOpen } from "@/app/flags";
 import {
+  getCachedActiveTracks,
   getCachedParticipantInvites,
   getCachedParticipantMembership,
+  getCachedPortalConfig,
   getCachedTeamBundle,
 } from "@/app/lib/db-cache";
 import { requireVerifiedParticipant } from "@/app/lib/portal-auth";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
-import {
-  getTeamLockDate,
-  getTeamSizeBounds,
-} from "@/app/lib/timeline-config";
+import { evaluateTeamChecklist, isPortalDeadlinePassed } from "@/src/services/portal-rules";
+import type { DatabaseTrack } from "@/app/lib/team-schema";
 
 export const dynamic = "force-dynamic";
 
@@ -37,11 +37,12 @@ export async function GET(req: NextRequest) {
     .filter(Boolean)
     .map((e) => e!.toLowerCase().trim());
 
-  // 1. Fetch cached membership, cached invites, and modular Vercel Flags in parallel
-  const [myMembership, invitesData, portalFlags] = await Promise.all([
+  const [myMembership, invitesData, portalFlags, portalConfig, tracks] = await Promise.all([
     getCachedParticipantMembership(reg.id),
     getCachedParticipantInvites(reg.id, emailCandidates),
     getPortalFeatureFlags(),
+    getCachedPortalConfig(),
+    getCachedActiveTracks(),
   ]);
 
   let currentTeam: Record<string, unknown> | null = null;
@@ -59,14 +60,67 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  const deadlinePassed = isPortalDeadlinePassed(portalConfig.lock_at);
+  const teamFormationLocked =
+    portalFlags.teamLocked || deadlinePassed || Boolean(currentTeam?.is_locked);
+
+  let resolvedTrack: DatabaseTrack | null = null;
+  let checklist = null;
+
+  if (currentTeam) {
+    const teamTrackId = currentTeam.track_id as string | null | undefined;
+    const teamTrackPref = currentTeam.track_preference as string | null | undefined;
+
+    if (teamTrackId) {
+      resolvedTrack = tracks.find((t) => t.id === teamTrackId) ?? null;
+    }
+    if (!resolvedTrack && teamTrackPref) {
+      const slugMatch = teamTrackPref.split(":")[0]?.toLowerCase().trim();
+      resolvedTrack = tracks.find((t) => t.slug.toLowerCase() === slugMatch) ?? null;
+    }
+
+    checklist = evaluateTeamChecklist({
+      track: resolvedTrack,
+      trackPreference: teamTrackPref,
+      members: teamMembers.map((m) => {
+        const regRow = m.registrations as Record<string, unknown> | null;
+        return {
+          registrationRowId: Number(m.registration_row_id),
+          fullName: String(regRow?.full_name || "Participant"),
+          role: m.role === "leader" ? "leader" : "member",
+          kaggleUsername: (m.kaggle_username as string | null | undefined) ?? null,
+        };
+      }),
+    });
+  }
+
+  const providers = Array.isArray(auth.user.app_metadata?.providers)
+    ? (auth.user.app_metadata.providers as string[])
+    : [];
+  const identities = Array.isArray(auth.user.identities) ? auth.user.identities : [];
+  const hasPassword =
+    providers.includes("email") || identities.some((id) => id.provider === "email");
+
   return NextResponse.json(
     {
       success: true,
       participant: reg,
+      authSecurity: {
+        hasPassword,
+        providers,
+      },
+      tracks,
+      portalConfig: {
+        lockAt: portalConfig.lock_at,
+        maxTeamSize: portalConfig.max_team_size,
+        maxPendingRequests: portalConfig.max_pending_requests,
+      },
       team: currentTeam
         ? {
             ...currentTeam,
             myRole: myMembership?.role || "member",
+            track: resolvedTrack,
+            checklist,
             members: teamMembers,
             outgoingInvites,
             incomingJoinRequests,
@@ -75,9 +129,9 @@ export async function GET(req: NextRequest) {
       incomingInvites: invitesData.incomingInvites,
       myJoinRequests: invitesData.myJoinRequests,
       timeline: {
-        teamFormationLocked: portalFlags.teamLocked,
-        teamLockDate: getTeamLockDate().toISOString(),
-        teamBounds: getTeamSizeBounds(),
+        teamFormationLocked,
+        teamLockDate: portalConfig.lock_at,
+        teamBounds: { min: 1, max: portalConfig.max_team_size },
       },
       flags: portalFlags,
     },

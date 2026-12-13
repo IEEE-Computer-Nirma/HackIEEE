@@ -58,22 +58,22 @@ export default function ParticipantProfileDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-[#140e0a] border-[rgba(248,207,150,0.24)] text-[#f3e6cf] sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <div className="flex items-center gap-3.5">
-            <Avatar className="h-12 w-12 border border-[#f8cf96]/35">
-              <AvatarFallback className="bg-[#241910] text-[#f8cf96] text-sm font-bold">
+            <Avatar className="h-12 w-12 border">
+              <AvatarFallback className="text-sm font-semibold">
                 {getInitials(participant.full_name)}
               </AvatarFallback>
             </Avatar>
             <div className="min-w-0">
-              <DialogTitle className="text-xl text-[#f8cf96] truncate">
+              <DialogTitle className="text-lg truncate">
                 {participant.full_name}
               </DialogTitle>
-              <DialogDescription className="flex items-center gap-2 flex-wrap mt-1 text-xs text-[#f3e6cf]/65">
-                <span className="font-mono text-[#a9d8de]">{participant.registration_id}</span>
+              <DialogDescription className="flex items-center gap-2 flex-wrap mt-1">
+                <span className="font-mono text-xs">{participant.registration_id}</span>
                 {roleLabel && (
-                  <Badge variant="outline" className="border-white/15 text-[#f8cf96] text-[10px]">
+                  <Badge variant="outline" className="text-[10px]">
                     {roleLabel}
                   </Badge>
                 )}
@@ -83,35 +83,35 @@ export default function ParticipantProfileDialog({
         </DialogHeader>
 
         <div className="space-y-3 pt-2 text-sm">
-          <div className="rounded-xl border border-white/10 bg-[#0e0906] p-3.5 space-y-1">
-            <p className="text-[11px] font-mono uppercase text-[#f3e6cf]/50 flex items-center gap-1.5">
-              <GraduationCap size={12} className="text-[#e2822f]" />
+          <div className="rounded-lg border bg-muted/30 p-3.5 space-y-1">
+            <p className="text-[11px] font-mono uppercase text-muted-foreground flex items-center gap-1.5">
+              <GraduationCap className="h-3.5 w-3.5" />
               Academic Profile
             </p>
-            <p className="font-medium text-white">{participant.university}</p>
-            <p className="text-xs text-[#f3e6cf]/75">
+            <p className="font-medium">{participant.university}</p>
+            <p className="text-xs text-muted-foreground">
               {participant.degree} &bull; {participant.branch} &bull; {participant.year_of_study}
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="rounded-xl border border-white/10 bg-[#0e0906] p-3.5 space-y-1">
-              <p className="text-[11px] font-mono uppercase text-[#f3e6cf]/50 flex items-center gap-1.5">
-                <MapPin size={12} className="text-[#e2822f]" />
+            <div className="rounded-lg border bg-muted/30 p-3.5 space-y-1">
+              <p className="text-[11px] font-mono uppercase text-muted-foreground flex items-center gap-1.5">
+                <MapPin className="h-3.5 w-3.5" />
                 Location
               </p>
-              <p className="text-xs font-medium text-white">
+              <p className="text-xs font-medium">
                 {locationText || "Not specified"}
               </p>
             </div>
 
-            <div className="rounded-xl border border-white/10 bg-[#0e0906] p-3.5 space-y-1">
-              <p className="text-[11px] font-mono uppercase text-[#f3e6cf]/50 flex items-center gap-1.5">
-                <Award size={12} className="text-emerald-400" />
+            <div className="rounded-lg border bg-muted/30 p-3.5 space-y-1">
+              <p className="text-[11px] font-mono uppercase text-muted-foreground flex items-center gap-1.5">
+                <Award className="h-3.5 w-3.5" />
                 IEEE Status
               </p>
-              <p className="text-xs font-medium text-white flex items-center gap-1.5">
-                <ShieldCheck size={13} className="text-emerald-400" />
+              <p className="text-xs font-medium flex items-center gap-1.5">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
                 {participant.is_ieee_cs_member
                   ? "IEEE CS Member"
                   : participant.is_ieee_member
@@ -128,10 +128,10 @@ export default function ParticipantProfileDialog({
                   href={githubHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-[#f8cf96] hover:bg-white/10 transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-md border bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent"
                 >
                   GitHub Profile
-                  <ExternalLink size={12} />
+                  <ExternalLink className="h-3 w-3" />
                 </a>
               )}
               {linkedinHref && (
@@ -139,10 +139,10 @@ export default function ParticipantProfileDialog({
                   href={linkedinHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-[#a9d8de] hover:bg-white/10 transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-md border bg-background px-3 py-1.5 text-xs font-medium hover:bg-accent"
                 >
                   LinkedIn Profile
-                  <ExternalLink size={12} />
+                  <ExternalLink className="h-3 w-3" />
                 </a>
               )}
             </div>

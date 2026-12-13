@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { isLoginOpen } from "@/app/flags";
 import { requireVerifiedParticipant } from "@/app/lib/portal-auth";
 import {
+  getCachedActiveTracks,
   getCachedAvailableTeams,
+  getCachedPortalConfig,
   invalidateParticipantInvitesCache,
   invalidateParticipantMembershipCache,
   invalidateTeamsDirectoryCache,
@@ -21,7 +23,6 @@ import {
   dispatchTeamInvites,
   generateUniqueTeamCode,
 } from "@/app/lib/portal-api-helpers";
-import { getTeamSizeBounds } from "@/app/lib/timeline-config";
 
 export const dynamic = "force-dynamic";
 
@@ -38,18 +39,33 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const { teams, cacheSource } = await getCachedAvailableTeams();
+  const [{ teams, cacheSource }, tracks] = await Promise.all([
+    getCachedAvailableTeams(),
+    getCachedActiveTracks(),
+  ]);
+
+  const trackById = new Map(tracks.map((t) => [t.id, t]));
+  const trackBySlug = new Map(tracks.map((t) => [t.slug.toLowerCase(), t]));
 
   const url = new URL(req.url);
   const query = url.searchParams.get("q")?.trim().toLowerCase();
-  const track = url.searchParams.get("track")?.trim().toLowerCase();
+  const trackFilter = url.searchParams.get("track")?.trim().toLowerCase();
 
   let filtered = teams
     .filter((t) => t.member_count < t.max_members)
-    .map((t) => ({
-      ...t,
-      remaining_slots: Math.max(0, t.max_members - t.member_count),
-    }));
+    .map((t) => {
+      const matchedTrack =
+        (t.track_id ? trackById.get(t.track_id) : undefined) ||
+        (t.track_preference
+          ? trackBySlug.get(t.track_preference.split(":")[0].toLowerCase().trim())
+          : undefined);
+      return {
+        ...t,
+        track_name: matchedTrack?.name ?? parseTeamTrackPreference(t.track_preference).displayLabel,
+        track_slug: matchedTrack?.slug ?? null,
+        remaining_slots: Math.max(0, t.max_members - t.member_count),
+      };
+    });
 
   if (query) {
     filtered = filtered.filter(
@@ -63,12 +79,13 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  if (track && track !== "all") {
+  if (trackFilter && trackFilter !== "all") {
     filtered = filtered.filter((t) => {
       const parsed = parseTeamTrackPreference(t.track_preference);
       return (
-        (parsed.track || "").toLowerCase() === track ||
-        (t.track_preference || "").toLowerCase() === track
+        t.track_id === trackFilter ||
+        (t.track_slug || "").toLowerCase() === trackFilter ||
+        (parsed.track || "").toLowerCase() === trackFilter
       );
     });
   }
@@ -139,18 +156,46 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Database unavailable." }, { status: 500 });
     }
 
-    const resolvedTrackPref =
-      parsed.data.track !== undefined
-        ? formatTeamTrackPreference(parsed.data.track, parsed.data.kaggleId) || ""
-        : parsed.data.trackPreference || "";
+    const [tracks, portalConfig] = await Promise.all([
+      getCachedActiveTracks(),
+      getCachedPortalConfig(),
+    ]);
 
-    if (resolvedTrackPref) {
+    let resolvedTrackId: string | null = null;
+    let resolvedTrackPref = "";
+
+    if (parsed.data.trackId) {
+      const matched = tracks.find((t) => t.id === parsed.data.trackId);
+      if (!matched) {
+        return NextResponse.json(
+          { success: false, error: "Selected track is invalid or inactive." },
+          { status: 400 }
+        );
+      }
+      if (!matched.id.startsWith("fallback-")) {
+        resolvedTrackId = matched.id;
+      }
+      resolvedTrackPref = matched.slug.toUpperCase();
+    } else if (parsed.data.track) {
+      const matched = tracks.find(
+        (t) => t.slug.toLowerCase() === parsed.data.track?.toLowerCase()
+      );
+      if (matched && !matched.id.startsWith("fallback-")) {
+        resolvedTrackId = matched.id;
+      }
+      resolvedTrackPref =
+        formatTeamTrackPreference(parsed.data.track, parsed.data.kaggleId) || "";
+    } else if (parsed.data.trackPreference) {
+      resolvedTrackPref = parsed.data.trackPreference;
+    }
+
+    if (resolvedTrackPref || resolvedTrackId) {
       const trackResp = await checkTrackSelectionGuard();
       if (trackResp) return trackResp;
     }
 
     const teamCode = await generateUniqueTeamCode();
-    const bounds = getTeamSizeBounds();
+    const maxMembers = portalConfig.max_team_size || 4;
 
     let { data: rpcResult, error: rpcErr } = await supabase.rpc(
       "create_team_with_leader",
@@ -162,14 +207,16 @@ export async function POST(req: NextRequest) {
         p_leader_reg_id: auth.registration.id,
         p_leader_name: auth.registration.full_name,
         p_leader_university: auth.registration.university,
-        p_max_members: bounds.max,
+        p_max_members: maxMembers,
         p_is_recruiting: parsed.data.isRecruiting,
         p_title: parsed.data.title?.trim() || null,
         p_avatar: parsed.data.avatar || "sand-crest",
+        p_track_id: resolvedTrackId,
+        p_leader_email: auth.registration.email,
+        p_leader_college_email: auth.registration.college_email,
       }
     );
 
-    // Fallback if Supabase still has the legacy 9-arg RPC signature before teams-schema.sql is re-run
     if (
       rpcErr &&
       (rpcErr.code === "PGRST202" || rpcErr.message.includes("create_team_with_leader"))
@@ -182,7 +229,7 @@ export async function POST(req: NextRequest) {
         p_leader_reg_id: auth.registration.id,
         p_leader_name: auth.registration.full_name,
         p_leader_university: auth.registration.university,
-        p_max_members: bounds.max,
+        p_max_members: maxMembers,
         p_is_recruiting: parsed.data.isRecruiting,
       });
       rpcResult = legacyRpc.data;
@@ -206,7 +253,6 @@ export async function POST(req: NextRequest) {
 
     const teamId = rpcResult.team_id as string;
 
-    // Optional initial member invites sent at team creation
     let inviteResults: Awaited<ReturnType<typeof dispatchTeamInvites>> = [];
     if (parsed.data.inviteEmails && parsed.data.inviteEmails.length > 0) {
       const origin = new URL(req.url).origin;
@@ -215,7 +261,7 @@ export async function POST(req: NextRequest) {
         teamName: parsed.data.name,
         teamCode,
         memberCount: 1,
-        maxMembers: bounds.max,
+        maxMembers,
         leader: auth.registration,
         emails: parsed.data.inviteEmails,
         message: parsed.data.inviteMessage || undefined,
@@ -238,11 +284,6 @@ export async function POST(req: NextRequest) {
         success: true,
         teamId,
         teamCode,
-        inviteResults: inviteResults.map((r) => ({
-          email: r.email,
-          status: r.status,
-          ...(r.reason ? { reason: r.reason } : {}),
-        })),
       },
       { status: 201 }
     );

@@ -1,0 +1,454 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { toast } from "sonner";
+import { Search, Users, UserPlus, RefreshCw, Undo2 } from "lucide-react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { joinRequestSchema } from "@/app/lib/team-schema";
+import { usePortal } from "@/app/components/portal/PortalProvider";
+import TeamAvatarBadge from "@/app/components/portal/TeamAvatarBadge";
+import InviteNotifications from "@/app/components/portal/InviteNotifications";
+import type { DirectoryTeamSummary } from "@/app/components/portal/types";
+
+type JoinRequestValues = z.infer<typeof joinRequestSchema>;
+
+export default function JoinTeamPage() {
+  const {
+    portalData,
+    availableTeams,
+    teamsLoading,
+    refreshTeams,
+    refreshAll,
+    respondToInvite,
+  } = usePortal();
+
+  const [query, setQuery] = useState("");
+  const [trackFilter, setTrackFilter] = useState("all");
+  const [refreshing, setRefreshing] = useState(false);
+
+  const [selectedTeam, setSelectedTeam] = useState<DirectoryTeamSummary | null>(null);
+  const [withdrawTargetId, setWithdrawTargetId] = useState<string | null>(null);
+
+  const form = useForm<JoinRequestValues>({
+    resolver: zodResolver(joinRequestSchema),
+    defaultValues: { message: "" },
+  });
+
+  const filteredTeams = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return availableTeams.filter((t) => {
+      if (trackFilter !== "all") {
+        const matchesTrack =
+          t.track_id === trackFilter ||
+          (t.track_slug || "").toLowerCase() === trackFilter.toLowerCase() ||
+          (t.track_preference || "").toLowerCase().startsWith(trackFilter.toLowerCase());
+        if (!matchesTrack) return false;
+      }
+      if (!q) return true;
+      return (
+        t.name.toLowerCase().includes(q) ||
+        (t.title || "").toLowerCase().includes(q) ||
+        t.description.toLowerCase().includes(q) ||
+        t.leader_name.toLowerCase().includes(q) ||
+        t.leader_university.toLowerCase().includes(q) ||
+        t.team_code.toLowerCase().includes(q)
+      );
+    });
+  }, [availableTeams, query, trackFilter]);
+
+  if (!portalData) return null;
+
+  const { team, tracks, incomingInvites, myJoinRequests, portalConfig, timeline } = portalData;
+  const hasTeam = Boolean(team);
+  const isLocked = timeline.teamFormationLocked;
+  const maxRequests = portalConfig.maxPendingRequests;
+  const atRequestLimit = myJoinRequests.length >= maxRequests;
+
+  const sentRequestTeamIds = new Set(myJoinRequests.map((r) => r.team_id));
+
+  const handleManualRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await refreshTeams(true);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const handleOpenRequest = (target: DirectoryTeamSummary) => {
+    form.reset({ message: "" });
+    setSelectedTeam(target);
+  };
+
+  const handleSubmitJoinRequest = async (values: JoinRequestValues) => {
+    if (!selectedTeam) return;
+    try {
+      const res = await fetch(`/api/teams/${selectedTeam.id}/join-request`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: values.message }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Could not submit join request.");
+      }
+
+      toast.success(`Join request sent to ${selectedTeam.name}.`);
+      setSelectedTeam(null);
+      await refreshAll();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to send join request.");
+    }
+  };
+
+  const handleConfirmWithdraw = async () => {
+    if (!withdrawTargetId) return;
+    const id = withdrawTargetId;
+    setWithdrawTargetId(null);
+    await respondToInvite(id, "withdraw");
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Join a Team</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Search open teams, send a request (max {maxRequests} pending), or answer an invite.
+          </p>
+        </div>
+
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={refreshing}
+          onClick={handleManualRefresh}
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          {refreshing ? "Refreshing..." : "Refresh Directory"}
+        </Button>
+      </div>
+
+      {/* Incoming Team Invites */}
+      <InviteNotifications
+        invites={incomingInvites}
+        hasTeam={hasTeam}
+        isLocked={isLocked}
+        onRespond={respondToInvite}
+        showInlineCard
+      />
+
+      {/* My Pending Join Requests */}
+      {!hasTeam && (
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <CardTitle className="text-base">My Pending Join Requests</CardTitle>
+                <CardDescription className="text-xs">
+                  {myJoinRequests.length} of {maxRequests} pending requests used
+                </CardDescription>
+              </div>
+              <Badge variant={atRequestLimit ? "warning" : "secondary"}>
+                {myJoinRequests.length}/{maxRequests} Pending
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {myJoinRequests.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                You have no pending join requests right now.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {myJoinRequests.map((req) => (
+                  <div
+                    key={req.id}
+                    className="rounded-lg border bg-muted/30 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="flex items-start gap-3 min-w-0">
+                      <TeamAvatarBadge avatar={req.team?.avatar} size="sm" />
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-medium text-sm">
+                            {req.team?.name || "Team"}
+                          </span>
+                          {req.team?.team_code && (
+                            <Badge variant="outline" className="font-mono text-[10px]">
+                              {req.team.team_code}
+                            </Badge>
+                          )}
+                          <Badge variant="warning" className="text-[10px]">
+                            Pending Leader Review
+                          </Badge>
+                        </div>
+                        {req.message && (
+                          <p className="text-xs text-muted-foreground italic truncate">
+                            &ldquo;{req.message}&rdquo;
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setWithdrawTargetId(req.id)}
+                    >
+                      <Undo2 className="h-3.5 w-3.5" />
+                      Withdraw
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Searchable Open Teams Directory */}
+      <Card>
+        <CardHeader className="pb-4">
+          <CardTitle className="text-lg">Open Teams Directory</CardTitle>
+          <CardDescription>
+            Contact emails and Kaggle usernames remain private until you join a team.
+          </CardDescription>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3">
+            <div className="sm:col-span-2 relative">
+              <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+              <Input
+                placeholder="Search by team name, description, leader, college, or code..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+
+            <Select value={trackFilter} onValueChange={setTrackFilter}>
+              <SelectTrigger>
+                <SelectValue placeholder="All Tracks" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Tracks</SelectItem>
+                {tracks.map((t) => (
+                  <SelectItem key={t.id} value={t.id}>
+                    {t.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </CardHeader>
+
+        <CardContent>
+          {teamsLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {[1, 2, 3, 4].map((idx) => (
+                <Skeleton key={idx} className="h-44 rounded-lg" />
+              ))}
+            </div>
+          ) : filteredTeams.length === 0 ? (
+            <div className="rounded-lg border bg-muted/20 p-10 text-center space-y-1.5">
+              <p className="text-sm font-medium">No matching open teams right now</p>
+              <p className="text-xs text-muted-foreground">
+                Try clearing your filters or create your own team.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filteredTeams.map((t) => {
+                const alreadyRequested = sentRequestTeamIds.has(t.id);
+                const seatsLeft = t.remaining_slots ?? Math.max(0, t.max_members - t.member_count);
+                const disabledReason = hasTeam
+                  ? "Leave your current team before requesting to join another."
+                  : isLocked
+                    ? "Team formation is locked."
+                    : alreadyRequested
+                      ? "You already have a pending request for this team."
+                      : atRequestLimit
+                        ? `You already have ${maxRequests} pending requests. Withdraw one first.`
+                        : null;
+
+                return (
+                  <Card key={t.id} className="flex flex-col justify-between bg-muted/20">
+                    <CardHeader className="pb-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <TeamAvatarBadge avatar={t.avatar} size="md" />
+                          <div className="min-w-0">
+                            <CardTitle className="text-base truncate">{t.name}</CardTitle>
+                            {t.title && (
+                              <p className="text-xs text-muted-foreground truncate">{t.title}</p>
+                            )}
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                              Leader: <span className="font-medium text-foreground">{t.leader_name}</span> &bull;{" "}
+                              {t.leader_university}
+                            </p>
+                          </div>
+                        </div>
+                        <Badge variant="outline" className="font-mono text-[10px] shrink-0 gap-1">
+                          <Users className="h-3 w-3" />
+                          {seatsLeft} {seatsLeft === 1 ? "seat" : "seats"} left
+                        </Badge>
+                      </div>
+                    </CardHeader>
+
+                    <CardContent className="space-y-3 pt-0">
+                      {t.track_name && <Badge variant="secondary">{t.track_name}</Badge>}
+                      <p className="text-xs text-muted-foreground leading-relaxed line-clamp-3">
+                        {t.description}
+                      </p>
+
+                      <div className="pt-3 border-t flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-mono text-muted-foreground">
+                          {t.member_count}/{t.max_members} members &bull; {t.team_code}
+                        </span>
+
+                        <Button
+                          size="sm"
+                          disabled={Boolean(disabledReason)}
+                          title={disabledReason || undefined}
+                          onClick={() => handleOpenRequest(t)}
+                        >
+                          <UserPlus className="h-3.5 w-3.5" />
+                          {alreadyRequested
+                            ? "Request Sent"
+                            : hasTeam
+                              ? "In a Team"
+                              : "Request to Join"}
+                        </Button>
+                      </div>
+                      {disabledReason && !hasTeam && !alreadyRequested && (
+                        <p className="text-[11px] text-muted-foreground">{disabledReason}</p>
+                      )}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Request to Join Dialog (Required up to 300 chars) */}
+      <Dialog open={Boolean(selectedTeam)} onOpenChange={(o) => !o && setSelectedTeam(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Request to Join {selectedTeam?.name}</DialogTitle>
+            <DialogDescription>
+              Explain to {selectedTeam?.leader_name} why you&apos;d like to join their team (required, up to 300 characters).
+            </DialogDescription>
+          </DialogHeader>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(handleSubmitJoinRequest)} className="space-y-4">
+              <FormField
+                control={form.control}
+                name="message"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Message to Team Leader *</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        rows={4}
+                        maxLength={300}
+                        placeholder="Hi! I work with PyTorch/Next.js and would love to help build..."
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormDescription className="flex justify-between text-xs">
+                      <span>Minimum 5 characters</span>
+                      <span className="font-mono">{field.value.length}/300</span>
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setSelectedTeam(null)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={form.formState.isSubmitting}>
+                  {form.formState.isSubmitting ? "Sending..." : "Send Request"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Withdraw Confirmation AlertDialog */}
+      <AlertDialog
+        open={Boolean(withdrawTargetId)}
+        onOpenChange={(open) => !open && setWithdrawTargetId(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Withdraw Join Request?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This cancels your pending request and frees up one of your {maxRequests} request slots.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep Request</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmWithdraw}>
+              Withdraw Request
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

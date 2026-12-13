@@ -9,6 +9,7 @@ import {
 import { joinRequestSchema } from "@/app/lib/team-schema";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
 import { checkTeamLockGuard } from "@/app/lib/portal-api-helpers";
+import { callPortalRpc } from "@/src/dao/portal-dao";
 
 export const dynamic = "force-dynamic";
 
@@ -42,10 +43,6 @@ export async function POST(
   }
 
   const { id: teamId } = await context.params;
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) {
-    return NextResponse.json({ success: false, error: "Database unavailable." }, { status: 500 });
-  }
 
   let body: unknown = {};
   try {
@@ -62,62 +59,39 @@ export async function POST(
     );
   }
 
-  // Ensure requester is not already in a team
-  const { data: existingMembership } = await supabase
-    .from("team_members")
-    .select("id")
-    .eq("registration_row_id", auth.registration.id)
-    .limit(1)
-    .maybeSingle();
-
-  if (existingMembership) {
-    return NextResponse.json(
-      { success: false, error: "You already belong to a team." },
-      { status: 409 }
-    );
-  }
-
-  const { data: team } = await supabase
-    .from("teams")
-    .select("id, is_recruiting, is_locked, member_count, max_members")
-    .eq("id", teamId)
-    .maybeSingle();
-
-  if (!team) {
-    return NextResponse.json({ success: false, error: "Team not found." }, { status: 404 });
-  }
-
-  if (team.is_locked || !team.is_recruiting || team.member_count >= team.max_members) {
-    return NextResponse.json(
-      { success: false, error: "This team is no longer accepting join requests." },
-      { status: 409 }
-    );
-  }
-
-  const { error: insertErr } = await supabase.from("team_invites").insert({
-    team_id: teamId,
-    inviter_registration_row_id: auth.registration.id,
-    invitee_email: auth.registration.email.toLowerCase().trim(),
-    invitee_registration_row_id: auth.registration.id,
-    direction: "request",
-    status: "pending",
-    message: parsed.data.message || null,
+  const { data: rpcRes, error: rpcErr } = await callPortalRpc("request_to_join_team", {
+    p_team_id: teamId,
+    p_actor_reg_id: auth.registration.id,
+    p_actor_email: auth.registration.email,
+    p_message: parsed.data.message,
   });
 
-  if (insertErr) {
-    const isDup = insertErr.code === "23505";
+  if (rpcErr) {
+    return NextResponse.json({ success: false, error: rpcErr.message }, { status: 500 });
+  }
+
+  if (!rpcRes?.success) {
     return NextResponse.json(
-      {
-        success: false,
-        error: isDup ? "You already have a pending join request for this team." : insertErr.message,
-      },
-      { status: isDup ? 409 : 500 }
+      { success: false, error: rpcRes?.error || "Could not submit join request." },
+      { status: 409 }
     );
   }
+
+  const supabase = getSupabaseAdminClient();
+  const { data: teamLeader } = supabase
+    ? await supabase
+        .from("teams")
+        .select("leader_registration_row_id")
+        .eq("id", teamId)
+        .maybeSingle()
+    : { data: null };
 
   await Promise.all([
     invalidateTeamBundleCache(teamId),
-    invalidateParticipantInvitesCache([auth.registration.id]),
+    invalidateParticipantInvitesCache([
+      auth.registration.id,
+      teamLeader?.leader_registration_row_id,
+    ]),
   ]);
 
   return NextResponse.json({ success: true }, { status: 201 });

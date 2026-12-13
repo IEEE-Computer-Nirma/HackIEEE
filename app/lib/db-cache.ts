@@ -1,8 +1,17 @@
 import { Redis } from "@upstash/redis";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
-import type { PublicTeamSummary } from "@/app/lib/team-schema";
+import type {
+  DatabaseTrack,
+  PortalConfigData,
+  PublicTeamSummary,
+} from "@/app/lib/team-schema";
 import type { VerifiedRegistration } from "@/app/lib/portal-auth";
+import {
+  DEFAULT_MAX_PENDING_REQUESTS,
+  DEFAULT_MAX_TEAM_SIZE,
+  DEFAULT_PORTAL_LOCK_AT,
+} from "@/src/services/portal-rules";
 
 // Lazily initialized Upstash Redis client (null when env vars are not set locally)
 let redisClient: Redis | null | undefined;
@@ -25,10 +34,12 @@ export function getRedisClient(): Redis | null {
 export type CacheSource = "redis" | "nextjs-cache" | "db";
 
 export const CACHE_KEYS = {
-  teamsDirectory: "hackieee:teams:directory:v2",
-  teamBundle: (teamId: string) => `hackieee:team:bundle:v2:${teamId}`,
+  portalConfig: "hackieee:portal:config:v1",
+  tracks: "hackieee:portal:tracks:v1",
+  teamsDirectory: "hackieee:teams:directory:v3",
+  teamBundle: (teamId: string) => `hackieee:team:bundle:v3:${teamId}`,
   participantMembership: (regId: number) => `hackieee:member:v1:${regId}`,
-  participantInvites: (regId: number) => `hackieee:pinvites:v2:${regId}`,
+  participantInvites: (regId: number) => `hackieee:pinvites:v3:${regId}`,
   registrationByEmail: (normalizedEmail: string) =>
     `hackieee:reg:email:v2:${encodeURIComponent(normalizedEmail)}`,
   adminUser: (normalizedEmail: string) =>
@@ -40,6 +51,8 @@ export const CACHE_KEYS = {
 } as const;
 
 export const CACHE_TAGS = {
+  portalConfig: "portal-config",
+  tracks: "portal-tracks",
   teamsDirectory: "teams-directory",
   team: (teamId: string) => `team:${teamId}`,
   participantMembership: (regId: number) => `member:${regId}`,
@@ -52,6 +65,8 @@ export const CACHE_TAGS = {
 } as const;
 
 export const CACHE_TTLS = {
+  portalConfigSeconds: 60,
+  tracksSeconds: 300,
   teamsDirectorySeconds: 120,
   teamBundleSeconds: 120,
   participantMembershipSeconds: 120,
@@ -311,6 +326,87 @@ export async function shouldRunThrottledTask(
   return true;
 }
 
+// ── 0. Portal Config & Tracks Cache ──
+
+const DEFAULT_PORTAL_CONFIG: PortalConfigData = {
+  lock_at: DEFAULT_PORTAL_LOCK_AT,
+  max_team_size: DEFAULT_MAX_TEAM_SIZE,
+  max_pending_requests: DEFAULT_MAX_PENDING_REQUESTS,
+};
+
+const FALLBACK_TRACKS: DatabaseTrack[] = [
+  {
+    id: "fallback-ml",
+    slug: "ml",
+    name: "ML — Machine Learning",
+    description:
+      "Build predictive models, neural systems, or data pipelines. Every team member (leader included) must register a Kaggle username.",
+    requires_kaggle: true,
+    is_active: true,
+    sort_order: 1,
+  },
+  {
+    id: "fallback-swe",
+    slug: "swe",
+    name: "SWE — Software Engineering",
+    description:
+      "Build full-stack products, developer platforms, or distributed systems following scheduled submission windows.",
+    requires_kaggle: false,
+    is_active: true,
+    sort_order: 2,
+  },
+];
+
+export async function getCachedPortalConfig(): Promise<PortalConfigData> {
+  const supabase = getSupabaseAdminClient();
+  if (!supabase) return DEFAULT_PORTAL_CONFIG;
+
+  const res = await readThroughCache<PortalConfigData>({
+    key: CACHE_KEYS.portalConfig,
+    tag: CACHE_TAGS.portalConfig,
+    ttlSeconds: CACHE_TTLS.portalConfigSeconds,
+    fetcher: async () => {
+      const { data, error } = await supabase
+        .from("portal_config")
+        .select("lock_at, max_team_size, max_pending_requests")
+        .eq("id", 1)
+        .maybeSingle();
+
+      if (error || !data) {
+        return DEFAULT_PORTAL_CONFIG;
+      }
+      return data as PortalConfigData;
+    },
+  });
+
+  return res.data;
+}
+
+export async function getCachedActiveTracks(): Promise<DatabaseTrack[]> {
+  const supabase = getSupabaseAdminClient();
+  if (!supabase) return FALLBACK_TRACKS;
+
+  const res = await readThroughCache<DatabaseTrack[]>({
+    key: CACHE_KEYS.tracks,
+    tag: CACHE_TAGS.tracks,
+    ttlSeconds: CACHE_TTLS.tracksSeconds,
+    fetcher: async () => {
+      const { data, error } = await supabase
+        .from("tracks")
+        .select("id, slug, name, description, requires_kaggle, is_active, sort_order")
+        .eq("is_active", true)
+        .order("sort_order", { ascending: true });
+
+      if (error || !data || data.length === 0) {
+        return FALLBACK_TRACKS;
+      }
+      return data as DatabaseTrack[];
+    },
+  });
+
+  return res.data;
+}
+
 // ── 1. Available Teams Directory Cache ──
 
 async function fetchAvailableTeamsFromSupabase(): Promise<PublicTeamSummary[]> {
@@ -320,15 +416,19 @@ async function fetchAvailableTeamsFromSupabase(): Promise<PublicTeamSummary[]> {
   const { data, error } = await supabase
     .from("teams")
     .select(
-      "id, team_code, name, title, avatar, description, track_preference, leader_name, leader_university, member_count, max_members, is_recruiting, is_locked, created_at"
+      "id, team_code, name, title, avatar, description, track_id, track_preference, leader_name, leader_university, member_count, max_members, is_recruiting, is_locked, created_at"
     )
     .eq("is_recruiting", true)
     .eq("is_locked", false)
     .order("created_at", { ascending: false });
 
   if (error) {
-    // Graceful fallback if teams.title / teams.avatar migration hasn't been executed yet
-    if (error.message.includes("title") || error.message.includes("avatar")) {
+    // Graceful fallback if migration columns haven't been executed yet
+    if (
+      error.message.includes("title") ||
+      error.message.includes("avatar") ||
+      error.message.includes("track_id")
+    ) {
       const { data: legacyData, error: legacyErr } = await supabase
         .from("teams")
         .select(
@@ -407,7 +507,7 @@ export async function getCachedTeamBundle(teamId: string): Promise<CachedTeamBun
         supabase
           .from("team_members")
           .select(
-            "id, role, joined_at, registration_row_id, registrations:registration_row_id(id, registration_id, full_name, city, state, university, degree, branch, year_of_study, is_ieee_member, is_ieee_cs_member, linkedin_url, github_url)"
+            "id, role, joined_at, registration_row_id, kaggle_username, registrations:registration_row_id(id, registration_id, full_name, city, state, university, degree, branch, year_of_study, is_ieee_member, is_ieee_cs_member, linkedin_url, github_url)"
           )
           .eq("team_id", teamId)
           .order("joined_at", { ascending: true }),
@@ -425,10 +525,22 @@ export async function getCachedTeamBundle(teamId: string): Promise<CachedTeamBun
         return null;
       }
 
+      let membersData = membersRes.data as Record<string, unknown>[] | null;
+      if (membersRes.error?.message.includes("kaggle_username")) {
+        const legacyMembers = await supabase
+          .from("team_members")
+          .select(
+            "id, role, joined_at, registration_row_id, registrations:registration_row_id(id, registration_id, full_name, city, state, university, degree, branch, year_of_study, is_ieee_member, is_ieee_cs_member, linkedin_url, github_url)"
+          )
+          .eq("team_id", teamId)
+          .order("joined_at", { ascending: true });
+        membersData = (legacyMembers.data || []) as Record<string, unknown>[];
+      }
+
       const pendingRows = (teamInvitesRes.data || []) as Record<string, unknown>[];
       return {
         team: teamRes.data as Record<string, unknown>,
-        members: (membersRes.data || []) as Record<string, unknown>[],
+        members: membersData || [],
         outgoingInvites: pendingRows.filter((row) => row.direction === "invite"),
         incomingJoinRequests: pendingRows.filter((row) => row.direction === "request"),
       };
@@ -537,10 +649,13 @@ export async function getCachedParticipantInvites(
           .order("created_at", { ascending: false }),
         supabase
           .from("team_invites")
-          .select("id, team_id, status, created_at")
+          .select(
+            "id, team_id, status, message, created_at, team:team_id(id, team_code, name, title, avatar, track_preference, leader_name, leader_university, member_count, max_members)"
+          )
           .eq("direction", "request")
           .eq("status", "pending")
-          .eq("invitee_registration_row_id", regId),
+          .eq("invitee_registration_row_id", regId)
+          .order("created_at", { ascending: false }),
       ]);
 
       let incomingData: unknown[] | null = incomingRes.data;

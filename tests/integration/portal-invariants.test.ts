@@ -1,0 +1,265 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+
+const mockState = vi.hoisted(() => ({
+  lockAt: "2027-01-02T23:59:00+05:30",
+  memberCount: 3,
+  maxMembers: 4,
+  actorRegId: 101,
+  actorInTeam: false,
+  rpcCalls: [] as Array<{ fn: string; args: Record<string, unknown> }>,
+}));
+
+vi.mock("@/app/flags", () => ({
+  isLoginOpen: vi.fn(async () => true),
+  isTeamCreationOpen: vi.fn(async () => true),
+  isTeamLockActive: vi.fn(async () => false),
+  isTrackSelectionOpen: vi.fn(async () => true),
+  getPortalFeatureFlags: vi.fn(async () => ({
+    teamCreationOpen: true,
+    teamLocked: false,
+    trackSelectionOpen: true,
+    submissionWindowOpen: true,
+  })),
+}));
+
+vi.mock("@/app/lib/portal-auth", () => ({
+  requireVerifiedParticipant: vi.fn(async () => ({
+    ok: true,
+    user: { id: "auth-1", email: "leader@nirmauni.ac.in" },
+    registration: {
+      id: mockState.actorRegId,
+      registration_id: "HI27-PP03-ABCD",
+      email: "leader@nirmauni.ac.in",
+      college_email: "leader@nirmauni.ac.in",
+      full_name: "Leader User",
+      university: "Nirma University",
+      degree: "B.Tech",
+      branch: "CSE",
+      year_of_study: "3rd Year",
+      is_ieee_member: true,
+      is_ieee_cs_member: true,
+    },
+  })),
+}));
+
+vi.mock("@/app/lib/redis", () => ({
+  checkRateLimit: vi.fn(async () => ({ allowed: true, remaining: 10, retryAfterSeconds: 60 })),
+}));
+
+vi.mock("@/app/lib/db-cache", () => ({
+  getCachedPortalConfig: vi.fn(async () => ({
+    lock_at: mockState.lockAt,
+    max_team_size: mockState.maxMembers,
+    max_pending_requests: 3,
+  })),
+  getCachedActiveTracks: vi.fn(async () => [
+    {
+      id: "11111111-1111-1111-1111-111111111111",
+      slug: "ml",
+      name: "ML — Machine Learning",
+      description: "ML",
+      requires_kaggle: true,
+      is_active: true,
+      sort_order: 1,
+    },
+  ]),
+  getCachedAvailableTeams: vi.fn(async () => ({
+    cacheSource: "redis" as const,
+    teams: [
+      {
+        id: "team-1",
+        team_code: "TM-1234",
+        name: "Sandwalkers",
+        title: "AI Squad",
+        avatar: "sand-crest",
+        description: "Open team looking for ML devs",
+        track_id: "11111111-1111-1111-1111-111111111111",
+        track_preference: "ML",
+        leader_name: "Leader User",
+        leader_university: "Nirma University",
+        member_count: mockState.memberCount,
+        max_members: mockState.maxMembers,
+        is_recruiting: true,
+        is_locked: false,
+        created_at: "2026-12-13T00:00:00Z",
+      },
+    ],
+  })),
+  getCachedParticipantMembership: vi.fn(async () =>
+    mockState.actorInTeam
+      ? { team_id: "team-1", role: "member" as const, joined_at: "2026-12-13T00:00:00Z" }
+      : null
+  ),
+  invalidateTeamsDirectoryCache: vi.fn(async () => {}),
+  invalidateTeamBundleCache: vi.fn(async () => {}),
+  invalidateParticipantMembershipCache: vi.fn(async () => {}),
+  invalidateParticipantInvitesCache: vi.fn(async () => {}),
+}));
+
+vi.mock("@/app/lib/supabase/server", () => ({
+  getSupabaseAdminClient: vi.fn(() => ({
+    from: (table: string) => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () =>
+            table === "teams"
+              ? {
+                  data: {
+                    id: "team-1",
+                    name: "Sandwalkers",
+                    team_code: "TM-1234",
+                    member_count: mockState.memberCount,
+                    max_members: mockState.maxMembers,
+                    is_locked: false,
+                  },
+                }
+              : { data: null },
+        }),
+      }),
+    }),
+  })),
+}));
+
+vi.mock("@/src/dao/portal-dao", () => ({
+  callPortalRpc: vi.fn(async (fnName: string, args: Record<string, unknown>) => {
+    mockState.rpcCalls.push({ fn: fnName, args });
+
+    if (fnName === "respond_team_invite" && args.p_action === "accept") {
+      if (mockState.actorInTeam) {
+        return {
+          data: { success: false, error: "Participant already belongs to an active team." },
+          error: null,
+        };
+      }
+      if (mockState.memberCount >= mockState.maxMembers) {
+        return {
+          data: {
+            success: false,
+            error: "This team has already reached the maximum of 4 members.",
+          },
+          error: null,
+        };
+      }
+      mockState.memberCount += 1;
+      return {
+        data: {
+          success: true,
+          team_id: "team-1",
+          member_count: mockState.memberCount,
+          target_reg_id: mockState.actorRegId,
+        },
+        error: null,
+      };
+    }
+
+    if (fnName === "send_team_invite") {
+      // Simulates non-enumerating success regardless of registration status
+      return {
+        data: {
+          success: true,
+          delivered: args.p_invitee_email === "registered@nirmauni.ac.in",
+          target_reg_id: args.p_invitee_email === "registered@nirmauni.ac.in" ? 202 : null,
+        },
+        error: null,
+      };
+    }
+
+    return { data: { success: true }, error: null };
+  }),
+}));
+
+vi.mock("@/services/email", () => ({
+  sendTeamInviteEmail: vi.fn(async () => ({ success: true })),
+}));
+
+import { GET as getTeams } from "@/app/api/teams/route";
+import { POST as respondInvite } from "@/app/api/invites/[id]/respond/route";
+import { POST as sendInvite } from "@/app/api/invites/route";
+import { PATCH as updateKaggle } from "@/app/api/portal/kaggle/route";
+import { PATCH as updateTeam } from "@/app/api/teams/[id]/route";
+
+describe("Portal Integration & Security Invariants", () => {
+  beforeEach(() => {
+    mockState.lockAt = "2027-01-02T23:59:00+05:30";
+    mockState.memberCount = 3;
+    mockState.maxMembers = 4;
+    mockState.actorInTeam = false;
+    mockState.rpcCalls = [];
+  });
+
+  it("never allows a 5th member when two concurrent accepts race for the 4th slot", async () => {
+    const makeReq = () =>
+      new NextRequest("http://localhost:3000/api/invites/inv-1/respond", {
+        method: "POST",
+        body: JSON.stringify({ action: "accept" }),
+      });
+
+    const [res1, res2] = await Promise.all([
+      respondInvite(makeReq(), { params: Promise.resolve({ id: "inv-1" }) }),
+      respondInvite(makeReq(), { params: Promise.resolve({ id: "inv-2" }) }),
+    ]);
+
+    const statuses = [res1.status, res2.status].sort();
+    expect(statuses).toEqual([200, 409]);
+    expect(mockState.memberCount).toBe(4);
+  });
+
+  it("prevents joining a second team once already in a team", async () => {
+    mockState.actorInTeam = true;
+    const req = new NextRequest("http://localhost:3000/api/invites/inv-3/respond", {
+      method: "POST",
+      body: JSON.stringify({ action: "accept" }),
+    });
+    const res = await respondInvite(req, { params: Promise.resolve({ id: "inv-3" }) });
+    expect(res.status).toBe(409);
+  });
+
+  it("blocks team updates, track changes, Kaggle updates, and accepts after deadline", async () => {
+    mockState.lockAt = "2020-01-01T00:00:00Z";
+
+    const kaggleReq = new NextRequest("http://localhost:3000/api/portal/kaggle", {
+      method: "PATCH",
+      body: JSON.stringify({ kaggleUsername: "late_user" }),
+    });
+    expect((await updateKaggle(kaggleReq)).status).toBe(403);
+
+    const teamReq = new NextRequest("http://localhost:3000/api/teams/team-1", {
+      method: "PATCH",
+      body: JSON.stringify({ trackId: "11111111-1111-1111-1111-111111111111" }),
+    });
+    expect((await updateTeam(teamReq, { params: Promise.resolve({ id: "team-1" }) })).status).toBe(403);
+
+    const acceptReq = new NextRequest("http://localhost:3000/api/invites/inv-4/respond", {
+      method: "POST",
+      body: JSON.stringify({ action: "accept" }),
+    });
+    expect((await respondInvite(acceptReq, { params: Promise.resolve({ id: "inv-4" }) })).status).toBe(403);
+  });
+
+  it("returns identical invite response whether or not target email is registered", async () => {
+    const reqRegistered = new NextRequest("http://localhost:3000/api/invites", {
+      method: "POST",
+      body: JSON.stringify({ inviteeEmail: "registered@nirmauni.ac.in", sendEmail: false }),
+    });
+    const reqUnregistered = new NextRequest("http://localhost:3000/api/invites", {
+      method: "POST",
+      body: JSON.stringify({ inviteeEmail: "nobody@example.com", sendEmail: false }),
+    });
+
+    const [r1, r2] = await Promise.all([sendInvite(reqRegistered), sendInvite(reqUnregistered)]);
+    expect(r1.status).toBe(201);
+    expect(r2.status).toBe(201);
+    expect(await r1.json()).toEqual(await r2.json());
+  });
+
+  it("does not expose member emails or Kaggle usernames in the public teams directory", async () => {
+    const req = new NextRequest("http://localhost:3000/api/teams");
+    const res = await getTeams(req);
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    const serialized = JSON.stringify(json);
+    expect(serialized).not.toContain("email");
+    expect(serialized).not.toContain("kaggle_username");
+  });
+});

@@ -3,23 +3,23 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-zinc-400 focus:ring-offset-2",
+  "inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
   {
     variants: {
       variant: {
         default:
-          "border-transparent bg-zinc-100 text-zinc-900 shadow hover:bg-zinc-200",
+          "border-transparent bg-primary text-primary-foreground shadow hover:bg-primary/80",
         secondary:
-          "border-zinc-800 bg-zinc-800/80 text-zinc-200 hover:bg-zinc-700",
+          "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
         destructive:
-          "border-transparent bg-red-950/80 text-red-300 border border-red-800/50 hover:bg-red-900",
-        outline: "border-zinc-800 text-zinc-300 hover:border-zinc-700",
+          "border-destructive/40 bg-destructive/15 text-destructive dark:text-red-300",
+        outline: "border-border text-foreground",
         success:
-          "border-emerald-800/60 bg-emerald-950/50 text-emerald-300",
+          "border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
         warning:
-          "border-amber-800/60 bg-amber-950/50 text-amber-300",
+          "border-amber-500/35 bg-amber-500/15 text-amber-700 dark:text-amber-300",
         info:
-          "border-sky-800/60 bg-sky-950/50 text-sky-300",
+          "border-sky-500/30 bg-sky-500/15 text-sky-700 dark:text-sky-300",
       },
     },
     defaultVariants: {

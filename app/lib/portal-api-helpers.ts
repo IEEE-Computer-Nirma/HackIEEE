@@ -1,52 +1,18 @@
-import { NextResponse } from "next/server";
-import {
-  isTeamCreationOpen,
-  isTeamLockActive,
-  isTrackSelectionOpen,
-} from "@/app/flags";
-import { getCachedRegistrationByEmail } from "@/app/lib/db-cache";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
 import type { VerifiedRegistration } from "@/app/lib/portal-auth";
 import { sendTeamInviteEmail } from "@/services/email";
+import {
+  checkPortalDeadlineGuard,
+  checkTeamCreationGuard,
+  checkTrackSelectionGuard,
+} from "@/src/middleware/portal-guards";
+import { callPortalRpc } from "@/src/dao/portal-dao";
 
-export async function checkTeamLockGuard() {
-  if (await isTeamLockActive()) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: "Team formation and roster changes are now locked for HackIEEE 2027.",
-      },
-      { status: 403 }
-    );
-  }
-  return null;
-}
-
-export async function checkTeamCreationGuard() {
-  if (!(await isTeamCreationOpen())) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: "Team creation is currently closed.",
-      },
-      { status: 403 }
-    );
-  }
-  return null;
-}
-
-export async function checkTrackSelectionGuard() {
-  if (!(await isTrackSelectionOpen())) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: "Track selection is currently closed.",
-      },
-      { status: 403 }
-    );
-  }
-  return null;
-}
+export {
+  checkPortalDeadlineGuard as checkTeamLockGuard,
+  checkTeamCreationGuard,
+  checkTrackSelectionGuard,
+};
 
 export async function generateUniqueTeamCode(): Promise<string> {
   const supabase = getSupabaseAdminClient();
@@ -76,11 +42,16 @@ export async function generateUniqueTeamCode(): Promise<string> {
 
 export interface InviteDispatchSummary {
   email: string;
-  status: "sent" | "skipped";
+  status: "processed" | "skipped";
   reason?: string;
   targetRegistrationRowId?: number;
 }
 
+/**
+ * Dispatches team invitations atomically via `send_team_invite` Postgres RPC.
+ * Security rule: returns the exact same response whether or not the target email
+ * is registered (preventing email enumeration).
+ */
 export async function dispatchTeamInvites(params: {
   teamId: string;
   teamName: string;
@@ -93,9 +64,6 @@ export async function dispatchTeamInvites(params: {
   origin: string;
   sendEmail?: boolean;
 }): Promise<InviteDispatchSummary[]> {
-  const supabase = getSupabaseAdminClient();
-  if (!supabase) return [];
-
   const {
     teamId,
     teamName,
@@ -119,15 +87,6 @@ export async function dispatchTeamInvites(params: {
     }));
   }
 
-  const { count: activePendingCount } = await supabase
-    .from("team_invites")
-    .select("id", { count: "exact", head: true })
-    .eq("team_id", teamId)
-    .eq("direction", "invite")
-    .eq("status", "pending");
-
-  let currentPending = activePendingCount || 0;
-
   const leaderEmails = new Set(
     [leader.email, leader.college_email]
       .filter(Boolean)
@@ -140,89 +99,50 @@ export async function dispatchTeamInvites(params: {
 
   for (const targetEmail of uniqueEmails) {
     if (leaderEmails.has(targetEmail)) {
-      results.push({ email: targetEmail, status: "skipped", reason: "You cannot invite yourself." });
-      continue;
-    }
-
-    if (currentPending >= 10) {
       results.push({
         email: targetEmail,
         status: "skipped",
-        reason: "Maximum of 10 active pending invites reached for this team.",
+        reason: "You cannot invite yourself.",
       });
       continue;
     }
 
-    // Look up whether invitee is already registered in public.registrations (cached)
-    const { registration: targetReg } = await getCachedRegistrationByEmail(targetEmail);
-
-    if (targetReg?.id) {
-      const { data: existingMembership } = await supabase
-        .from("team_members")
-        .select("team_id")
-        .eq("registration_row_id", targetReg.id)
-        .limit(1)
-        .maybeSingle();
-
-      if (existingMembership?.team_id === teamId) {
-        results.push({
-          email: targetEmail,
-          status: "skipped",
-          reason: "This participant is already in your team.",
-        });
-        continue;
-      }
-
-      if (existingMembership?.team_id) {
-        results.push({
-          email: targetEmail,
-          status: "skipped",
-          reason: "This participant is already a member of another team.",
-        });
-        continue;
-      }
-    }
-
-    const normalizedInviteeEmail = targetReg?.email?.toLowerCase().trim() || targetEmail;
-
-    const { error: insertErr } = await supabase.from("team_invites").insert({
-      team_id: teamId,
-      inviter_registration_row_id: leader.id,
-      invitee_email: normalizedInviteeEmail,
-      invitee_registration_row_id: targetReg?.id ?? null,
-      direction: "invite",
-      status: "pending",
-      message: message?.trim() || null,
+    const { data: rpcRes, error: rpcErr } = await callPortalRpc("send_team_invite", {
+      p_team_id: teamId,
+      p_leader_reg_id: leader.id,
+      p_invitee_email: targetEmail,
+      p_message: message?.trim() || null,
     });
 
-    if (insertErr) {
-      const isDuplicate = insertErr.code === "23505";
+    if (rpcErr || !rpcRes?.success) {
       results.push({
         email: targetEmail,
         status: "skipped",
-        reason: isDuplicate ? "An active invite is already pending for this email." : insertErr.message,
+        reason: rpcRes?.error || rpcErr?.message || "Unable to send invitation right now.",
       });
       continue;
     }
 
-    currentPending += 1;
+    const targetRegId =
+      typeof rpcRes.target_reg_id === "number" ? rpcRes.target_reg_id : undefined;
+
+    // Identical non-enumerating outcome whether registered or not
     results.push({
-      email: normalizedInviteeEmail,
-      status: "sent",
-      reason: targetReg ? undefined : "Invite queued (teammate must register with this email to accept).",
-      targetRegistrationRowId: targetReg?.id,
+      email: targetEmail,
+      status: "processed",
+      targetRegistrationRowId: targetRegId,
     });
 
-    // Dispatch email notification optionally and non-fatally (in-portal Realtime is mandatory)
-    if (sendEmail) {
+    // Only dispatch email if target is an eligible registered participant (never leaks externally)
+    if (sendEmail && rpcRes.delivered === true) {
       sendTeamInviteEmail({
-        inviteeEmail: normalizedInviteeEmail,
+        inviteeEmail: targetEmail,
         teamName,
         teamCode,
         leaderName: leader.full_name,
         leaderUniversity: leader.university,
         message: message?.trim() || undefined,
-        portalUrl: `${origin}/portal`,
+        portalUrl: `${origin}/portal/join`,
       }).catch((err) => console.warn("[Team Invite Email Warning]", err));
     }
   }

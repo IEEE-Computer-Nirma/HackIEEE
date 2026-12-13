@@ -1,4 +1,4 @@
-import type { PublicTeamSummary } from "@/app/lib/team-schema";
+import type { DatabaseTrack, PublicTeamSummary } from "@/app/lib/team-schema";
 import type { PortalFeatureFlags } from "@/app/flags";
 
 export interface ParticipantProfileSummary {
@@ -28,6 +28,7 @@ export interface TeamMemberRow {
   role: "leader" | "member";
   joined_at: string;
   registration_row_id: number;
+  kaggle_username?: string | null;
   registrations: ParticipantProfileSummary | null;
 }
 
@@ -58,12 +59,46 @@ export interface IncomingInviteRow {
     title?: string | null;
     avatar?: string | null;
     description: string;
+    track_id?: string | null;
     track_preference: string | null;
     leader_name: string;
     leader_university: string;
     member_count: number;
     max_members: number;
   } | null;
+}
+
+export interface MyJoinRequestRow {
+  id: string;
+  team_id: string;
+  status: string;
+  message?: string | null;
+  created_at: string;
+  team?: {
+    id: string;
+    team_code: string;
+    name: string;
+    title?: string | null;
+    avatar?: string | null;
+    track_preference: string | null;
+    leader_name: string;
+    leader_university: string;
+    member_count: number;
+    max_members: number;
+  } | null;
+}
+
+export interface TeamChecklist {
+  isComplete: boolean;
+  statusLabel: "Complete" | "Incomplete";
+  hasTrack: boolean;
+  requiresKaggle: boolean;
+  missingKaggleMembers: Array<{
+    registrationRowId: number;
+    fullName: string;
+    role: "leader" | "member";
+  }>;
+  missingItems: string[];
 }
 
 export interface ActiveTeamDetails {
@@ -73,7 +108,10 @@ export interface ActiveTeamDetails {
   title?: string | null;
   avatar?: string | null;
   description: string;
+  track_id?: string | null;
   track_preference: string | null;
+  track?: DatabaseTrack | null;
+  checklist?: TeamChecklist | null;
   leader_registration_row_id: number;
   leader_name: string;
   leader_university: string;
@@ -88,12 +126,26 @@ export interface ActiveTeamDetails {
   incomingJoinRequests: OutgoingInviteRow[];
 }
 
+export interface PortalConfigInfo {
+  lockAt: string;
+  maxTeamSize: number;
+  maxPendingRequests: number;
+}
+
+export interface PortalAuthSecurity {
+  hasPassword: boolean;
+  providers: string[];
+}
+
 export interface PortalMePayload {
   success: boolean;
   participant: VerifiedParticipant;
+  authSecurity?: PortalAuthSecurity;
+  tracks: DatabaseTrack[];
+  portalConfig: PortalConfigInfo;
   team: ActiveTeamDetails | null;
   incomingInvites: IncomingInviteRow[];
-  myJoinRequests: { id: string; team_id: string; status: string; created_at: string }[];
+  myJoinRequests: MyJoinRequestRow[];
   timeline: {
     teamFormationLocked: boolean;
     teamLockDate: string;
@@ -102,4 +154,9 @@ export interface PortalMePayload {
   flags?: PortalFeatureFlags;
 }
 
-export type { PublicTeamSummary };
+export interface DirectoryTeamSummary extends PublicTeamSummary {
+  track_name?: string | null;
+  track_slug?: string | null;
+}
+
+export type { DatabaseTrack, PublicTeamSummary };

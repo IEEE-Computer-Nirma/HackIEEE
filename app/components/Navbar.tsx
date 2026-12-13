@@ -31,14 +31,18 @@ export default function Navbar({
   // Resolve mode: default to registration_only (or none if registration is explicitly false)
   const mode: AuthNavMode =
     authNavMode ?? (isRegistrationActive ? "registration_only" : "none");
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const pathname = usePathname();
+  const [mobileMenuState, setMobileMenuState] = useState<{
+    open: boolean;
+    path: string | null;
+  }>({ open: false, path: null });
+  const isMobileMenuOpen = mobileMenuState.open && mobileMenuState.path === pathname;
+  const setIsMobileMenuOpen = (open: boolean) =>
+    setMobileMenuState({ open, path: open ? pathname : null });
   const isHome = pathname === "/";
   const isAuthPage =
     pathname === "/register" ||
     pathname === "/login" ||
-    pathname === "/forgot-password" ||
-    pathname === "/reset-password" ||
     pathname?.startsWith("/portal");
 
   const [active, setActive] = useState<string | null>(null);
@@ -46,11 +50,6 @@ export default function Navbar({
   const [onHero, setOnHero] = useState(isHome);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Close mobile menu when pathname changes
-  useEffect(() => {
-    setIsMobileMenuOpen(false);
-  }, [pathname]);
 
   /* Top bar: hide while scrolling down, return on scroll up. */
   useEffect(() => {
