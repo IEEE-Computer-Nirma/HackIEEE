@@ -38,7 +38,15 @@ function getUpstashLimiter(prefix: string, maxRequests: number, windowSec: numbe
 }
 
 export async function checkRateLimit(params: {
-  bucket: "login" | "reset" | "invite" | "join-request" | "team-create" | "check-email";
+  bucket:
+    | "login"
+    | "reset"
+    | "invite"
+    | "join-request"
+    | "team-create"
+    | "check-email"
+    | "submission-ping"
+    | "submission-save";
   identifier: string;
   limit: number;
   windowSeconds: number;

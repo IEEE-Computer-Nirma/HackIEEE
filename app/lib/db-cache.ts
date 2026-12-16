@@ -34,10 +34,10 @@ export function getRedisClient(): Redis | null {
 export type CacheSource = "redis" | "nextjs-cache" | "db";
 
 export const CACHE_KEYS = {
-  portalConfig: "hackieee:portal:config:v1",
+  portalConfig: "hackieee:portal:config:v2",
   tracks: "hackieee:portal:tracks:v1",
   teamsDirectory: "hackieee:teams:directory:v3",
-  teamBundle: (teamId: string) => `hackieee:team:bundle:v3:${teamId}`,
+  teamBundle: (teamId: string) => `hackieee:team:bundle:v4:${teamId}`,
   participantMembership: (regId: number) => `hackieee:member:v1:${regId}`,
   participantInvites: (regId: number) => `hackieee:pinvites:v3:${regId}`,
   registrationByEmail: (normalizedEmail: string) =>
@@ -340,7 +340,7 @@ const FALLBACK_TRACKS: DatabaseTrack[] = [
     slug: "ml",
     name: "ML — Machine Learning",
     description:
-      "Build predictive models, neural systems, or data pipelines. Every team member (leader included) must register a Kaggle username.",
+      "Build predictive models, neural systems, or data pipelines. Leader Kaggle ID is compulsory (teammates optional).",
     requires_kaggle: true,
     is_active: true,
     sort_order: 1,
@@ -490,6 +490,7 @@ export interface CachedTeamBundle {
   members: Record<string, unknown>[];
   outgoingInvites: Record<string, unknown>[];
   incomingJoinRequests: Record<string, unknown>[];
+  submission?: Record<string, unknown> | null;
 }
 
 export async function getCachedTeamBundle(teamId: string): Promise<CachedTeamBundle | null> {
@@ -502,7 +503,7 @@ export async function getCachedTeamBundle(teamId: string): Promise<CachedTeamBun
     ttlSeconds: CACHE_TTLS.teamBundleSeconds,
     cacheNullTtlSeconds: CACHE_TTLS.teamBundleSeconds,
     fetcher: async () => {
-      const [teamRes, membersRes, teamInvitesRes] = await Promise.all([
+      const [teamRes, membersRes, teamInvitesRes, submissionRes] = await Promise.all([
         supabase.from("teams").select("*").eq("id", teamId).maybeSingle(),
         supabase
           .from("team_members")
@@ -519,6 +520,7 @@ export async function getCachedTeamBundle(teamId: string): Promise<CachedTeamBun
           .eq("team_id", teamId)
           .eq("status", "pending")
           .order("created_at", { ascending: false }),
+        supabase.from("project_submissions").select("*").eq("team_id", teamId).maybeSingle(),
       ]);
 
       if (!teamRes.data) {
@@ -538,11 +540,17 @@ export async function getCachedTeamBundle(teamId: string): Promise<CachedTeamBun
       }
 
       const pendingRows = (teamInvitesRes.data || []) as Record<string, unknown>[];
+      const submissionData =
+        submissionRes.error || !submissionRes.data
+          ? null
+          : (submissionRes.data as Record<string, unknown>);
+
       return {
         team: teamRes.data as Record<string, unknown>,
         members: membersData || [],
         outgoingInvites: pendingRows.filter((row) => row.direction === "invite"),
         incomingJoinRequests: pendingRows.filter((row) => row.direction === "request"),
+        submission: submissionData,
       };
     },
   });

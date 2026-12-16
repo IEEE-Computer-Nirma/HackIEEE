@@ -3,14 +3,18 @@ import type { VerifiedRegistration } from "@/app/lib/portal-auth";
 import { sendTeamInviteEmail } from "@/services/email";
 import {
   checkPortalDeadlineGuard,
+  checkSubmissionWindowGuard,
   checkTeamCreationGuard,
+  checkTeamJoiningGuard,
   checkTrackSelectionGuard,
 } from "@/src/middleware/portal-guards";
 import { callPortalRpc } from "@/src/dao/portal-dao";
 
 export {
   checkPortalDeadlineGuard as checkTeamLockGuard,
+  checkSubmissionWindowGuard,
   checkTeamCreationGuard,
+  checkTeamJoiningGuard,
   checkTrackSelectionGuard,
 };
 

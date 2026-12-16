@@ -36,7 +36,7 @@ VALUES
   (
     'ml',
     'ML — Machine Learning',
-    'Build predictive models, neural systems, or data pipelines. Every team member (leader included) must register a Kaggle username.',
+    'Build predictive models, neural systems, or data pipelines. Leader Kaggle ID is compulsory (teammates optional).',
     true,
     true,
     1
@@ -174,6 +174,31 @@ CREATE INDEX IF NOT EXISTS idx_team_invites_invitee_email
 
 CREATE INDEX IF NOT EXISTS idx_team_invites_team_status
   ON public.team_invites (team_id, status);
+
+-- 4b. Project Submissions Table (1 submission row per team: GitHub repo + YouTube demo + ping telemetry)
+CREATE TABLE IF NOT EXISTS public.project_submissions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  team_id UUID UNIQUE NOT NULL REFERENCES public.teams(id) ON DELETE CASCADE,
+  track_id UUID REFERENCES public.tracks(id) ON DELETE SET NULL,
+  track_slug TEXT,
+  project_title TEXT NOT NULL,
+  tagline TEXT,
+  description TEXT NOT NULL,
+  tech_stack TEXT NOT NULL DEFAULT '',
+  github_url TEXT NOT NULL,
+  youtube_url TEXT NOT NULL,
+  live_demo_url TEXT,
+  kaggle_submission_url TEXT,
+  ping_results JSONB NOT NULL DEFAULT '{}'::jsonb,
+  last_verified_at TIMESTAMPTZ,
+  submitted_by_reg_id BIGINT REFERENCES public.registrations(id) ON DELETE SET NULL,
+  submitted_by_name TEXT,
+  submitted_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_project_submissions_track_id
+  ON public.project_submissions (track_id);
 
 -- 5. Helper: Check DB-stored deadline
 CREATE OR REPLACE FUNCTION public.is_portal_deadline_passed()
@@ -968,11 +993,13 @@ EXCEPTION
 END;
 $$;
 
--- 13. Atomic RPC: Set or update a team member's own Kaggle username
+-- 13. Atomic RPC: Set or update a team member's Kaggle username (own handle, or leader updating a teammate)
+DROP FUNCTION IF EXISTS public.set_member_kaggle_username(UUID, BIGINT, TEXT);
 CREATE OR REPLACE FUNCTION public.set_member_kaggle_username(
   p_team_id UUID,
   p_actor_reg_id BIGINT,
-  p_kaggle_username TEXT
+  p_kaggle_username TEXT,
+  p_target_reg_id BIGINT DEFAULT NULL
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -982,6 +1009,7 @@ AS $$
 DECLARE
   v_team public.teams%ROWTYPE;
   v_clean TEXT;
+  v_target BIGINT;
 BEGIN
   IF public.is_portal_deadline_passed() THEN
     RETURN jsonb_build_object('success', false, 'error', 'The team and track lock deadline has passed.');
@@ -1000,6 +1028,11 @@ BEGIN
     RETURN jsonb_build_object('success', false, 'error', 'Team is locked.');
   END IF;
 
+  v_target := COALESCE(p_target_reg_id, p_actor_reg_id);
+  IF v_target <> p_actor_reg_id AND v_team.leader_registration_row_id <> p_actor_reg_id THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Only the team leader can update a teammate''s Kaggle ID.');
+  END IF;
+
   v_clean := NULLIF(trim(COALESCE(p_kaggle_username, '')), '');
   IF v_clean IS NOT NULL AND v_clean !~ '^[A-Za-z0-9_-]{1,60}$' THEN
     RETURN jsonb_build_object('success', false, 'error', 'Kaggle username may only contain letters, numbers, underscores, and hyphens.');
@@ -1008,13 +1041,13 @@ BEGIN
   UPDATE public.team_members
   SET kaggle_username = v_clean
   WHERE team_id = p_team_id
-    AND registration_row_id = p_actor_reg_id;
+    AND registration_row_id = v_target;
 
   IF NOT FOUND THEN
-    RETURN jsonb_build_object('success', false, 'error', 'You are not a member of this team.');
+    RETURN jsonb_build_object('success', false, 'error', 'Participant is not a member of this team.');
   END IF;
 
-  RETURN jsonb_build_object('success', true, 'kaggle_username', v_clean);
+  RETURN jsonb_build_object('success', true, 'kaggle_username', v_clean, 'registration_row_id', v_target);
 END;
 $$;
 
@@ -1042,6 +1075,7 @@ ALTER TABLE public.participant_accounts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.teams ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.team_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.team_invites ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.project_submissions ENABLE ROW LEVEL SECURITY;
 
 -- Service Role full access
 DROP POLICY IF EXISTS "Service role full access on portal_config" ON public.portal_config;
@@ -1067,6 +1101,10 @@ CREATE POLICY "Service role full access on team_members"
 DROP POLICY IF EXISTS "Service role full access on team_invites" ON public.team_invites;
 CREATE POLICY "Service role full access on team_invites"
   ON public.team_invites FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Service role full access on project_submissions" ON public.project_submissions;
+CREATE POLICY "Service role full access on project_submissions"
+  ON public.project_submissions FOR ALL TO service_role USING (true) WITH CHECK (true);
 
 -- Authenticated user read policies (zero anon policies)
 DROP POLICY IF EXISTS "Authenticated users read portal_config" ON public.portal_config;
@@ -1115,6 +1153,17 @@ CREATE POLICY "Users read own or team invites"
       SELECT 1 FROM public.participant_accounts pa
       JOIN public.teams t ON t.leader_registration_row_id = pa.registration_row_id
       WHERE pa.auth_user_id = auth.uid() AND t.id = team_invites.team_id
+    )
+  );
+
+DROP POLICY IF EXISTS "Users read own team project submissions" ON public.project_submissions;
+CREATE POLICY "Users read own team project submissions"
+  ON public.project_submissions FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.participant_accounts pa
+      JOIN public.team_members my_tm ON my_tm.registration_row_id = pa.registration_row_id
+      WHERE pa.auth_user_id = auth.uid() AND my_tm.team_id = project_submissions.team_id
     )
   );
 

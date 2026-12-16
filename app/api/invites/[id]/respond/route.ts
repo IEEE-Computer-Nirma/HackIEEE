@@ -8,7 +8,7 @@ import {
   invalidateTeamsDirectoryCache,
 } from "@/app/lib/db-cache";
 import { respondInviteSchema } from "@/app/lib/team-schema";
-import { checkTeamLockGuard } from "@/app/lib/portal-api-helpers";
+import { checkTeamJoiningGuard, checkTeamLockGuard } from "@/app/lib/portal-api-helpers";
 import { callPortalRpc } from "@/src/dao/portal-dao";
 
 export const dynamic = "force-dynamic";
@@ -37,8 +37,12 @@ export async function POST(
   const action = parsed.data.action;
 
   if (action === "accept") {
-    const lockResp = await checkTeamLockGuard();
+    const [lockResp, joinResp] = await Promise.all([
+      checkTeamLockGuard(),
+      checkTeamJoiningGuard(),
+    ]);
     if (lockResp) return lockResp;
+    if (joinResp) return joinResp;
   }
 
   const { data: rpcRes, error: rpcErr } = await callPortalRpc("respond_team_invite", {

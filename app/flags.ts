@@ -1,6 +1,10 @@
 import { flag } from "flags/next";
 import { vercelAdapter } from "@flags-sdk/vercel";
-import { isRegistrationExpiredByDeadline } from "@/app/lib/timeline-config";
+import {
+  isRegistrationExpiredByDeadline,
+  resolveSubmissionWindowState,
+  type SubmissionWindowState,
+} from "@/app/lib/timeline-config";
 
 export type AuthNavMode = "registration_only" | "both" | "login_only" | "none";
 
@@ -160,38 +164,129 @@ export const showKiroInNav = flag<boolean>({
   defaultValue: getFallbackShowKiroInNav(),
 });
 
-// ── Modular Portal Feature Flags (Future Time-Based Controls via Vercel Flags) ──
-// Note: Time-based restrictions are intentionally NOT enforced yet; all default to open/unlocked.
+// ── Modular Portal Feature Flags (Managed via Vercel Flags & Environment Variables) ──
+// Full organizer guide & logic reference: docs/wiki/Feature-Flags-and-Lifecycle-Playbook.md
+// State matrix (strictly internal developer/organizer controls — never rendered as UI debug telemetry):
+//   - Flag OFF (false)        -> Hidden from sidebar + server route returns 404 Not Found.
+//   - Staged / Schedule future-> Hidden from sidebar + 404 route until start timestamp.
+//   - Flag ON                 -> Interactive workspace unlocked.
+//   - Lock Active / Past End  -> Read-only Locked state (existing My Team / Tracks / Submission Receipts stay viewable).
+
+function parseEnvBool(value: string | undefined, defaultValue: boolean): boolean {
+  const normalized = value?.trim().toLowerCase();
+  if (!normalized) return defaultValue;
+  if (normalized === "true" || normalized === "1" || normalized === "yes") return true;
+  if (normalized === "false" || normalized === "0" || normalized === "no") return false;
+  return defaultValue;
+}
+
+const BOOLEAN_OPEN_OPTIONS = [
+  { value: true, label: "Open / Enabled" },
+  { value: false, label: "Closed / Disabled" },
+];
+
+const BOOLEAN_LOCK_OPTIONS = [
+  { value: false, label: "Unlocked (Editable)" },
+  { value: true, label: "Locked (Frozen)" },
+];
+
+export function getFallbackTeamCreationOpen(): boolean {
+  return parseEnvBool(process.env.TEAM_CREATION_OPEN, true);
+}
+
+export function getFallbackTeamJoiningOpen(): boolean {
+  return parseEnvBool(process.env.TEAM_JOINING_OPEN, true);
+}
+
+export function getFallbackTeamLockActive(): boolean {
+  return parseEnvBool(process.env.TEAM_LOCK_ACTIVE, false);
+}
+
+export function getFallbackTrackSelectionOpen(): boolean {
+  return parseEnvBool(process.env.TRACK_SELECTION_OPEN, true);
+}
+
+export function getFallbackSubmissionWindowOpen(): boolean {
+  return parseEnvBool(process.env.SUBMISSION_WINDOW_OPEN, false);
+}
+
+export function getFallbackSubmissionLockActive(): boolean {
+  return parseEnvBool(process.env.SUBMISSION_LOCK_ACTIVE, false);
+}
+
+export function getFallbackSubmissionScheduleEnabled(): boolean {
+  return parseEnvBool(process.env.SUBMISSION_SCHEDULE_ENABLED, false);
+}
 
 export const teamCreationOpenFlag = flag<boolean>({
   key: "TEAM_CREATION_OPEN",
   adapter: vercelAdapter(),
-  defaultValue: process.env.TEAM_CREATION_OPEN !== "false",
+  description: "Controls whether participants can create new teams.",
+  options: BOOLEAN_OPEN_OPTIONS,
+  defaultValue: getFallbackTeamCreationOpen(),
+});
+
+export const teamJoiningOpenFlag = flag<boolean>({
+  key: "TEAM_JOINING_OPEN",
+  adapter: vercelAdapter(),
+  description: "Controls whether participants can request to join teams or accept team invites.",
+  options: BOOLEAN_OPEN_OPTIONS,
+  defaultValue: getFallbackTeamJoiningOpen(),
 });
 
 export const teamLockActiveFlag = flag<boolean>({
   key: "TEAM_LOCK_ACTIVE",
   adapter: vercelAdapter(),
-  defaultValue: process.env.TEAM_LOCK_ACTIVE === "true",
+  description: "Locks all team rosters, invites, creation, edits, and track changes.",
+  options: BOOLEAN_LOCK_OPTIONS,
+  defaultValue: getFallbackTeamLockActive(),
 });
 
 export const trackSelectionOpenFlag = flag<boolean>({
   key: "TRACK_SELECTION_OPEN",
   adapter: vercelAdapter(),
-  defaultValue: process.env.TRACK_SELECTION_OPEN !== "false",
+  description: "Controls whether team leaders can select or switch tracks (ML / SWE).",
+  options: BOOLEAN_OPEN_OPTIONS,
+  defaultValue: getFallbackTrackSelectionOpen(),
 });
 
 export const submissionWindowOpenFlag = flag<boolean>({
   key: "SUBMISSION_WINDOW_OPEN",
   adapter: vercelAdapter(),
-  defaultValue: process.env.SUBMISSION_WINDOW_OPEN !== "false",
+  description: "Master manual toggle for the team project submission window (default false).",
+  options: BOOLEAN_OPEN_OPTIONS,
+  defaultValue: getFallbackSubmissionWindowOpen(),
+});
+
+export const submissionLockActiveFlag = flag<boolean>({
+  key: "SUBMISSION_LOCK_ACTIVE",
+  adapter: vercelAdapter(),
+  description: "Freezes project submissions read-only while preserving submitted links.",
+  options: BOOLEAN_LOCK_OPTIONS,
+  defaultValue: getFallbackSubmissionLockActive(),
+});
+
+export const submissionScheduleEnabledFlag = flag<boolean>({
+  key: "SUBMISSION_SCHEDULE_ENABLED",
+  adapter: vercelAdapter(),
+  description: "When true, enforces SUBMISSION_WINDOW_START..SUBMISSION_WINDOW_END (Jan 2-3 IST).",
+  options: BOOLEAN_OPEN_OPTIONS,
+  defaultValue: getFallbackSubmissionScheduleEnabled(),
 });
 
 export async function isTeamCreationOpen(): Promise<boolean> {
   try {
     return await teamCreationOpenFlag();
   } catch {
-    return process.env.TEAM_CREATION_OPEN !== "false";
+    return getFallbackTeamCreationOpen();
+  }
+}
+
+export async function isTeamJoiningOpen(): Promise<boolean> {
+  try {
+    return await teamJoiningOpenFlag();
+  } catch {
+    return getFallbackTeamJoiningOpen();
   }
 }
 
@@ -199,7 +294,7 @@ export async function isTeamLockActive(): Promise<boolean> {
   try {
     return await teamLockActiveFlag();
   } catch {
-    return process.env.TEAM_LOCK_ACTIVE === "true";
+    return getFallbackTeamLockActive();
   }
 }
 
@@ -207,38 +302,85 @@ export async function isTrackSelectionOpen(): Promise<boolean> {
   try {
     return await trackSelectionOpenFlag();
   } catch {
-    return process.env.TRACK_SELECTION_OPEN !== "false";
+    return getFallbackTrackSelectionOpen();
   }
 }
 
-export async function isSubmissionWindowOpen(): Promise<boolean> {
+export async function isSubmissionWindowManualOpen(): Promise<boolean> {
   try {
     return await submissionWindowOpenFlag();
   } catch {
-    return process.env.SUBMISSION_WINDOW_OPEN !== "false";
+    return getFallbackSubmissionWindowOpen();
   }
+}
+
+export async function isSubmissionLockActive(): Promise<boolean> {
+  try {
+    return await submissionLockActiveFlag();
+  } catch {
+    return getFallbackSubmissionLockActive();
+  }
+}
+
+export async function isSubmissionScheduleEnabled(): Promise<boolean> {
+  try {
+    return await submissionScheduleEnabledFlag();
+  } catch {
+    return getFallbackSubmissionScheduleEnabled();
+  }
+}
+
+export async function getResolvedSubmissionWindow(): Promise<SubmissionWindowState> {
+  const [manualOpen, manualLock, scheduleEnabled] = await Promise.all([
+    isSubmissionWindowManualOpen(),
+    isSubmissionLockActive(),
+    isSubmissionScheduleEnabled(),
+  ]);
+
+  return resolveSubmissionWindowState({
+    manualOpen,
+    manualLock,
+    scheduleEnabled,
+  });
+}
+
+export async function isSubmissionWindowOpen(): Promise<boolean> {
+  const state = await getResolvedSubmissionWindow();
+  return state.open;
 }
 
 export interface PortalFeatureFlags {
   teamCreationOpen: boolean;
+  teamJoiningOpen: boolean;
   teamLocked: boolean;
   trackSelectionOpen: boolean;
   submissionWindowOpen: boolean;
+  submissionLocked: boolean;
+  submissionScheduleEnabled: boolean;
 }
 
 export async function getPortalFeatureFlags(): Promise<PortalFeatureFlags> {
-  const [teamCreationOpen, teamLocked, trackSelectionOpen, submissionWindowOpen] =
-    await Promise.all([
-      isTeamCreationOpen(),
-      isTeamLockActive(),
-      isTrackSelectionOpen(),
-      isSubmissionWindowOpen(),
-    ]);
+  const [
+    teamCreationOpen,
+    teamJoiningOpen,
+    teamLocked,
+    trackSelectionOpen,
+    submissionState,
+  ] = await Promise.all([
+    isTeamCreationOpen(),
+    isTeamJoiningOpen(),
+    isTeamLockActive(),
+    isTrackSelectionOpen(),
+    getResolvedSubmissionWindow(),
+  ]);
 
   return {
     teamCreationOpen,
+    teamJoiningOpen,
     teamLocked,
     trackSelectionOpen,
-    submissionWindowOpen,
+    submissionWindowOpen: submissionState.open,
+    submissionLocked: submissionState.locked,
+    submissionScheduleEnabled: submissionState.scheduleEnabled,
   };
 }

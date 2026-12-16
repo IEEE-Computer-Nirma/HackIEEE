@@ -16,7 +16,13 @@ export interface TeamChecklistResult {
   statusLabel: "Complete" | "Incomplete";
   hasTrack: boolean;
   requiresKaggle: boolean;
+  leaderMissingKaggle: boolean;
   missingKaggleMembers: Array<{
+    registrationRowId: number;
+    fullName: string;
+    role: "leader" | "member";
+  }>;
+  optionalMissingTeammates: Array<{
     registrationRowId: number;
     fullName: string;
     role: "leader" | "member";
@@ -33,13 +39,14 @@ export function isPortalDeadlinePassed(lockAtIso: string, nowMs = Date.now()): b
 export function evaluateTeamChecklist(params: {
   track: DatabaseTrack | null;
   trackPreference?: string | null;
+  trackSelectionOpen?: boolean;
   members: MemberCompletionInput[];
 }): TeamChecklistResult {
-  const { track, trackPreference, members } = params;
+  const { track, trackPreference, trackSelectionOpen = true, members } = params;
   const missingItems: string[] = [];
 
   const hasTrack = Boolean(track || (trackPreference && trackPreference.trim()));
-  if (!hasTrack) {
+  if (!hasTrack && trackSelectionOpen) {
     missingItems.push("Choose a hackathon track for your team.");
   }
 
@@ -57,9 +64,21 @@ export function evaluateTeamChecklist(params: {
         }))
     : [];
 
-  if (requiresKaggle && missingKaggleMembers.length > 0) {
-    const names = missingKaggleMembers.map((m) => m.fullName).join(", ");
-    missingItems.push(`Missing Kaggle username for: ${names}.`);
+  const leaderMember = members.find((m) => m.role === "leader") ?? members[0];
+  const leaderMissingKaggle = Boolean(
+    requiresKaggle &&
+      leaderMember &&
+      (!leaderMember.kaggleUsername || leaderMember.kaggleUsername.trim() === "")
+  );
+
+  const optionalMissingTeammates = requiresKaggle
+    ? missingKaggleMembers.filter((m) => m.role !== "leader")
+    : [];
+
+  if (leaderMissingKaggle && leaderMember) {
+    missingItems.push(
+      `Team Leader (${leaderMember.fullName}) must provide a Kaggle ID for this track.`
+    );
   }
 
   const isComplete = missingItems.length === 0;
@@ -68,7 +87,9 @@ export function evaluateTeamChecklist(params: {
     statusLabel: isComplete ? "Complete" : "Incomplete",
     hasTrack,
     requiresKaggle,
+    leaderMissingKaggle,
     missingKaggleMembers,
+    optionalMissingTeammates,
     missingItems,
   };
 }

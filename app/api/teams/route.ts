@@ -163,6 +163,7 @@ export async function POST(req: NextRequest) {
 
     let resolvedTrackId: string | null = null;
     let resolvedTrackPref = "";
+    let matchedTrackRequiresKaggle = false;
 
     if (parsed.data.trackId) {
       const matched = tracks.find((t) => t.id === parsed.data.trackId);
@@ -176,6 +177,7 @@ export async function POST(req: NextRequest) {
         resolvedTrackId = matched.id;
       }
       resolvedTrackPref = matched.slug.toUpperCase();
+      matchedTrackRequiresKaggle = matched.requires_kaggle;
     } else if (parsed.data.track) {
       const matched = tracks.find(
         (t) => t.slug.toLowerCase() === parsed.data.track?.toLowerCase()
@@ -183,10 +185,25 @@ export async function POST(req: NextRequest) {
       if (matched && !matched.id.startsWith("fallback-")) {
         resolvedTrackId = matched.id;
       }
+      matchedTrackRequiresKaggle = Boolean(
+        matched?.requires_kaggle || parsed.data.track === "ML"
+      );
       resolvedTrackPref =
         formatTeamTrackPreference(parsed.data.track, parsed.data.kaggleId) || "";
     } else if (parsed.data.trackPreference) {
       resolvedTrackPref = parsed.data.trackPreference;
+      matchedTrackRequiresKaggle = resolvedTrackPref.toUpperCase().startsWith("ML");
+    }
+
+    const cleanLeaderKaggle = (parsed.data.leaderKaggleId ?? parsed.data.kaggleId ?? "").trim();
+    if (matchedTrackRequiresKaggle && !cleanLeaderKaggle) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Team Leader Kaggle ID is compulsory for the selected track.",
+        },
+        { status: 400 }
+      );
     }
 
     if (resolvedTrackPref || resolvedTrackId) {
@@ -221,7 +238,8 @@ export async function POST(req: NextRequest) {
       rpcErr &&
       (rpcErr.code === "PGRST202" || rpcErr.message.includes("create_team_with_leader"))
     ) {
-      const legacyRpc = await supabase.rpc("create_team_with_leader", {
+      // Try 11-argument overload (with p_title, p_avatar) before 9-argument legacy overload
+      const v11Rpc = await supabase.rpc("create_team_with_leader", {
         p_team_code: teamCode,
         p_name: parsed.data.name,
         p_description: parsed.data.description,
@@ -231,15 +249,43 @@ export async function POST(req: NextRequest) {
         p_leader_university: auth.registration.university,
         p_max_members: maxMembers,
         p_is_recruiting: parsed.data.isRecruiting,
+        p_title: parsed.data.title?.trim() || null,
+        p_avatar: parsed.data.avatar || "sand-crest",
       });
-      rpcResult = legacyRpc.data;
-      rpcErr = legacyRpc.error;
+      rpcResult = v11Rpc.data;
+      rpcErr = v11Rpc.error;
+
+      if (
+        rpcErr &&
+        (rpcErr.code === "PGRST202" || rpcErr.message.includes("create_team_with_leader"))
+      ) {
+        const legacyRpc = await supabase.rpc("create_team_with_leader", {
+          p_team_code: teamCode,
+          p_name: parsed.data.name,
+          p_description: parsed.data.description,
+          p_track_preference: resolvedTrackPref,
+          p_leader_reg_id: auth.registration.id,
+          p_leader_name: auth.registration.full_name,
+          p_leader_university: auth.registration.university,
+          p_max_members: maxMembers,
+          p_is_recruiting: parsed.data.isRecruiting,
+        });
+        rpcResult = legacyRpc.data;
+        rpcErr = legacyRpc.error;
+      }
     }
 
     if (rpcErr) {
       console.error("[Create Team RPC Error]", rpcErr.message);
+      const schemaMissing =
+        rpcErr.code === "PGRST202" || rpcErr.code === "42P01" || rpcErr.code === "42883";
       return NextResponse.json(
-        { success: false, error: rpcErr.message || "Could not create team." },
+        {
+          success: false,
+          error: schemaMissing
+            ? "Database setup incomplete: please execute supabase/teams-schema.sql in Supabase SQL Editor."
+            : rpcErr.message || "Could not create team.",
+        },
         { status: 500 }
       );
     }
@@ -252,6 +298,14 @@ export async function POST(req: NextRequest) {
     }
 
     const teamId = rpcResult.team_id as string;
+
+    if (cleanLeaderKaggle) {
+      await supabase
+        .from("team_members")
+        .update({ kaggle_username: cleanLeaderKaggle })
+        .eq("team_id", teamId)
+        .eq("registration_row_id", auth.registration.id);
+    }
 
     let inviteResults: Awaited<ReturnType<typeof dispatchTeamInvites>> = [];
     if (parsed.data.inviteEmails && parsed.data.inviteEmails.length > 0) {

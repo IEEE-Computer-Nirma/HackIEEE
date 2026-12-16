@@ -1,4 +1,9 @@
-import type { DatabaseTrack, PublicTeamSummary } from "@/app/lib/team-schema";
+import type {
+  DatabaseTrack,
+  ProjectSubmissionRecord,
+  PublicTeamSummary,
+} from "@/app/lib/team-schema";
+import type { SubmissionWindowState } from "@/app/lib/timeline-config";
 import type { PortalFeatureFlags } from "@/app/flags";
 
 export interface ParticipantProfileSummary {
@@ -93,7 +98,13 @@ export interface TeamChecklist {
   statusLabel: "Complete" | "Incomplete";
   hasTrack: boolean;
   requiresKaggle: boolean;
+  leaderMissingKaggle: boolean;
   missingKaggleMembers: Array<{
+    registrationRowId: number;
+    fullName: string;
+    role: "leader" | "member";
+  }>;
+  optionalMissingTeammates: Array<{
     registrationRowId: number;
     fullName: string;
     role: "leader" | "member";
@@ -124,6 +135,7 @@ export interface ActiveTeamDetails {
   members: TeamMemberRow[];
   outgoingInvites: OutgoingInviteRow[];
   incomingJoinRequests: OutgoingInviteRow[];
+  submission?: ProjectSubmissionRecord | null;
 }
 
 export interface PortalConfigInfo {
@@ -152,6 +164,7 @@ export interface PortalMePayload {
     teamBounds: { min: number; max: number };
   };
   flags?: PortalFeatureFlags;
+  submissionWindow?: SubmissionWindowState;
 }
 
 export interface DirectoryTeamSummary extends PublicTeamSummary {

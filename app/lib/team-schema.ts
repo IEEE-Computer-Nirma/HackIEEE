@@ -158,6 +158,42 @@ export function formatTeamTrackPreference(
   return cleanKaggle ? `ML:${cleanKaggle}` : "ML";
 }
 
+const trackIdSchema = z
+  .string()
+  .trim()
+  .refine(
+    (val) =>
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(val) ||
+      val.startsWith("fallback-"),
+    "Invalid track identifier"
+  )
+  .nullable()
+  .optional();
+
+const optionalKaggleFieldSchema = z
+  .string()
+  .trim()
+  .max(60, "Kaggle username cannot exceed 60 characters")
+  .refine(
+    (val) => val === "" || /^[A-Za-z0-9_-]{1,60}$/.test(val),
+    "Kaggle username may only contain letters, numbers, underscores, and hyphens."
+  )
+  .optional()
+  .nullable()
+  .or(z.literal(""));
+
+export const memberKaggleEntrySchema = z.object({
+  registrationRowId: z.number().int().positive(),
+  kaggleUsername: z
+    .string()
+    .trim()
+    .max(60, "Kaggle username cannot exceed 60 characters")
+    .refine(
+      (val) => val === "" || /^[A-Za-z0-9_-]{1,60}$/.test(val),
+      "Kaggle username may only contain letters, numbers, underscores, and hyphens."
+    ),
+});
+
 export const createTeamSchema = z.object({
   name: z
     .string()
@@ -181,15 +217,10 @@ export const createTeamSchema = z.object({
     .trim()
     .min(10, "Describe your project idea or skills needed (at least 10 characters)")
     .max(350, "Description must be 350 characters or fewer"),
-  trackId: z.string().uuid("Invalid track identifier").nullable().optional(),
+  trackId: trackIdSchema,
   track: z.enum(["ML", "SWE"]).nullable().optional(),
-  kaggleId: z
-    .string()
-    .trim()
-    .max(60, "Kaggle username cannot exceed 60 characters")
-    .optional()
-    .nullable()
-    .or(z.literal("")),
+  kaggleId: optionalKaggleFieldSchema,
+  leaderKaggleId: optionalKaggleFieldSchema,
   trackPreference: z.string().trim().max(100).optional().or(z.literal("")),
   isRecruiting: z.boolean().default(true),
   inviteEmails: z
@@ -226,16 +257,12 @@ export const updateTeamSchema = z.object({
     .min(10, "Description must be at least 10 characters")
     .max(350, "Description must be 350 characters or fewer")
     .optional(),
-  trackId: z.string().uuid("Invalid track identifier").nullable().optional(),
+  trackId: trackIdSchema,
   clearTrack: z.boolean().optional(),
   track: z.enum(["ML", "SWE"]).nullable().optional(),
-  kaggleId: z
-    .string()
-    .trim()
-    .max(60, "Kaggle username cannot exceed 60 characters")
-    .optional()
-    .nullable()
-    .or(z.literal("")),
+  kaggleId: optionalKaggleFieldSchema,
+  leaderKaggleId: optionalKaggleFieldSchema,
+  memberKaggleIds: z.array(memberKaggleEntrySchema).max(4).optional(),
   trackPreference: z.string().trim().max(100).optional().nullable(),
   isRecruiting: z.boolean().optional(),
 });
@@ -366,3 +393,188 @@ export interface PublicTeamSummary {
   is_locked: boolean;
   created_at: string;
 }
+
+export interface SubmissionLinkPingStatus {
+  ok: boolean;
+  status: number | null;
+  message: string;
+  latencyMs: number;
+  checkedAt: string;
+}
+
+export interface SubmissionPingResults {
+  github?: SubmissionLinkPingStatus;
+  youtube?: SubmissionLinkPingStatus;
+  liveDemo?: SubmissionLinkPingStatus;
+}
+
+export interface ProjectSubmissionRecord {
+  id: string;
+  team_id: string;
+  track_id: string | null;
+  track_slug: string | null;
+  project_title: string;
+  tagline: string | null;
+  description: string;
+  tech_stack: string;
+  github_url: string;
+  youtube_url: string;
+  live_demo_url: string | null;
+  kaggle_submission_url: string | null;
+  ping_results: SubmissionPingResults;
+  last_verified_at: string | null;
+  submitted_by_reg_id: number | null;
+  submitted_by_name: string | null;
+  submitted_at: string;
+  updated_at: string;
+}
+
+export function isValidGitHubRepoOrFolderUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    if (host !== "github.com" && host !== "www.github.com") return false;
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    return parts.length >= 2 && Boolean(parts[0]) && Boolean(parts[1]);
+  } catch {
+    return false;
+  }
+}
+
+export function isValidYouTubeVideoUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
+    const host = parsed.hostname.toLowerCase();
+    if (host === "youtu.be") {
+      return parsed.pathname.split("/").filter(Boolean).length >= 1;
+    }
+    if (
+      host === "youtube.com" ||
+      host === "www.youtube.com" ||
+      host === "m.youtube.com"
+    ) {
+      if (parsed.pathname === "/watch" && parsed.searchParams.get("v")) return true;
+      return /^\/(shorts|live|embed)\/[A-Za-z0-9_-]{5,}/.test(parsed.pathname);
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export function isValidPublicWebUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      !host ||
+      host === "localhost" ||
+      host.endsWith(".local") ||
+      host.startsWith("127.") ||
+      host.startsWith("10.") ||
+      host.startsWith("192.168.") ||
+      host === "0.0.0.0" ||
+      host.startsWith("169.254.")
+    ) {
+      return false;
+    }
+    return host.includes(".");
+  } catch {
+    return false;
+  }
+}
+
+export const projectSubmissionSchema = z.object({
+  projectTitle: z
+    .string()
+    .trim()
+    .min(3, "Project title must be at least 3 characters.")
+    .max(100, "Project title cannot exceed 100 characters."),
+  tagline: z
+    .string()
+    .trim()
+    .max(140, "Tagline cannot exceed 140 characters.")
+    .optional()
+    .nullable()
+    .or(z.literal("")),
+  description: z
+    .string()
+    .trim()
+    .min(30, "Description must be at least 30 characters explaining your project.")
+    .max(3000, "Description cannot exceed 3000 characters."),
+  techStack: z
+    .string()
+    .trim()
+    .min(2, "List the primary technologies used (e.g. Next.js, PyTorch, Supabase).")
+    .max(250, "Tech stack summary cannot exceed 250 characters."),
+  githubUrl: z
+    .string()
+    .trim()
+    .max(350, "GitHub URL cannot exceed 350 characters.")
+    .refine(
+      isValidGitHubRepoOrFolderUrl,
+      "Enter a valid public GitHub repository or folder URL (https://github.com/owner/repo)."
+    ),
+  youtubeUrl: z
+    .string()
+    .trim()
+    .max(350, "YouTube URL cannot exceed 350 characters.")
+    .refine(
+      isValidYouTubeVideoUrl,
+      "Enter a valid YouTube video URL (youtube.com/watch?v=... or youtu.be/...)."
+    ),
+  liveDemoUrl: z
+    .string()
+    .trim()
+    .max(350, "Live demo URL cannot exceed 350 characters.")
+    .refine(
+      (val) => !val || isValidPublicWebUrl(val),
+      "Enter a valid public https:// or http:// deployment URL."
+    )
+    .optional()
+    .nullable()
+    .or(z.literal("")),
+  kaggleSubmissionUrl: z
+    .string()
+    .trim()
+    .max(350, "Kaggle link cannot exceed 350 characters.")
+    .refine((val) => {
+      if (!val) return true;
+      try {
+        const parsed = new URL(val);
+        return (
+          (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+          parsed.hostname.toLowerCase().endsWith("kaggle.com")
+        );
+      } catch {
+        return false;
+      }
+    }, "Enter a valid kaggle.com URL.")
+    .optional()
+    .nullable()
+    .or(z.literal("")),
+});
+
+export const submissionPingSchema = z.object({
+  githubUrl: z
+    .string()
+    .trim()
+    .max(350)
+    .refine(isValidGitHubRepoOrFolderUrl, "Enter a valid https://github.com/owner/repo URL."),
+  youtubeUrl: z
+    .string()
+    .trim()
+    .max(350)
+    .refine(isValidYouTubeVideoUrl, "Enter a valid YouTube demo video URL."),
+  liveDemoUrl: z
+    .string()
+    .trim()
+    .max(350)
+    .refine((val) => !val || isValidPublicWebUrl(val), "Enter a valid public deployment URL.")
+    .optional()
+    .nullable()
+    .or(z.literal("")),
+});

@@ -5,7 +5,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
-import { Search, Users, UserPlus, RefreshCw, Undo2 } from "lucide-react";
+import { Search, UserPlus, RefreshCw, Undo2, Lock } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Card,
   CardContent,
@@ -106,9 +107,12 @@ export default function JoinTeamPage() {
 
   if (!portalData) return null;
 
-  const { team, tracks, incomingInvites, myJoinRequests, portalConfig, timeline } = portalData;
+  const { team, tracks, incomingInvites, myJoinRequests, portalConfig, timeline, flags } =
+    portalData;
   const hasTeam = Boolean(team);
   const isLocked = timeline.teamFormationLocked;
+  const teamJoiningOpen = flags?.teamJoiningOpen ?? true;
+  const joiningBlocked = isLocked || !teamJoiningOpen;
   const maxRequests = portalConfig.maxPendingRequests;
   const atRequestLimit = myJoinRequests.length >= maxRequests;
 
@@ -177,11 +181,25 @@ export default function JoinTeamPage() {
         </Button>
       </div>
 
+      {joiningBlocked && (
+        <Alert variant="destructive">
+          <Lock className="h-4 w-4" />
+          <AlertTitle>
+            {isLocked ? "Team Joining Locked" : "Team Joining Closed Right Now"}
+          </AlertTitle>
+          <AlertDescription>
+            {isLocked
+              ? "Team joining is locked for now."
+              : "Team joining is currently closed."}
+          </AlertDescription>
+        </Alert>
+      )}
+
       {/* Incoming Team Invites */}
       <InviteNotifications
         invites={incomingInvites}
         hasTeam={hasTeam}
-        isLocked={isLocked}
+        isLocked={joiningBlocked}
         onRespond={respondToInvite}
         showInlineCard
       />
@@ -259,7 +277,7 @@ export default function JoinTeamPage() {
         <CardHeader className="pb-4">
           <CardTitle className="text-lg">Open Teams Directory</CardTitle>
           <CardDescription>
-            Contact emails and Kaggle usernames remain private until you join a team.
+            Member emails remain private until you join a team.
           </CardDescription>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3">
@@ -312,43 +330,50 @@ export default function JoinTeamPage() {
                   ? "Leave your current team before requesting to join another."
                   : isLocked
                     ? "Team formation is locked."
-                    : alreadyRequested
-                      ? "You already have a pending request for this team."
-                      : atRequestLimit
-                        ? `You already have ${maxRequests} pending requests. Withdraw one first.`
-                        : null;
+                    : !teamJoiningOpen
+                      ? "Team joining is currently closed."
+                      : alreadyRequested
+                        ? "You already have a pending request for this team."
+                        : atRequestLimit
+                          ? `You already have ${maxRequests} pending requests. Withdraw one first.`
+                          : null;
 
                 return (
-                  <Card key={t.id} className="flex flex-col justify-between bg-muted/20">
-                    <CardHeader className="pb-3">
+                  <div
+                    key={t.id}
+                    className="flex flex-col justify-between rounded-xl border border-border bg-background/60 p-4 space-y-3"
+                  >
+                    <div className="space-y-2.5">
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-start gap-3 min-w-0">
                           <TeamAvatarBadge avatar={t.avatar} size="md" />
                           <div className="min-w-0">
-                            <CardTitle className="text-base truncate">{t.name}</CardTitle>
+                            <h3 className="text-base font-semibold truncate">{t.name}</h3>
                             {t.title && (
                               <p className="text-xs text-muted-foreground truncate">{t.title}</p>
                             )}
                             <p className="text-xs text-muted-foreground mt-0.5">
-                              Leader: <span className="font-medium text-foreground">{t.leader_name}</span> &bull;{" "}
-                              {t.leader_university}
+                              Leader:{" "}
+                              <span className="font-medium text-foreground">{t.leader_name}</span>{" "}
+                              &bull; {t.leader_university}
                             </p>
                           </div>
                         </div>
-                        <Badge variant="outline" className="font-mono text-[10px] shrink-0 gap-1">
-                          <Users className="h-3 w-3" />
+                        <span className="font-mono text-[11px] text-muted-foreground shrink-0">
                           {seatsLeft} {seatsLeft === 1 ? "seat" : "seats"} left
-                        </Badge>
+                        </span>
                       </div>
-                    </CardHeader>
 
-                    <CardContent className="space-y-3 pt-0">
-                      {t.track_name && <Badge variant="secondary">{t.track_name}</Badge>}
+                      {t.track_name && (
+                        <p className="font-mono text-[11px] text-[#e2822f]">{t.track_name}</p>
+                      )}
                       <p className="text-xs text-muted-foreground leading-relaxed line-clamp-3">
                         {t.description}
                       </p>
+                    </div>
 
-                      <div className="pt-3 border-t flex items-center justify-between gap-2">
+                    <div className="pt-3 border-t border-border space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[11px] font-mono text-muted-foreground">
                           {t.member_count}/{t.max_members} members &bull; {t.team_code}
                         </span>
@@ -370,8 +395,8 @@ export default function JoinTeamPage() {
                       {disabledReason && !hasTeam && !alreadyRequested && (
                         <p className="text-[11px] text-muted-foreground">{disabledReason}</p>
                       )}
-                    </CardContent>
-                  </Card>
+                    </div>
+                  </div>
                 );
               })}
             </div>

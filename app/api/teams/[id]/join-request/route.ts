@@ -8,7 +8,7 @@ import {
 } from "@/app/lib/db-cache";
 import { joinRequestSchema } from "@/app/lib/team-schema";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
-import { checkTeamLockGuard } from "@/app/lib/portal-api-helpers";
+import { checkTeamJoiningGuard, checkTeamLockGuard } from "@/app/lib/portal-api-helpers";
 import { callPortalRpc } from "@/src/dao/portal-dao";
 
 export const dynamic = "force-dynamic";
@@ -21,8 +21,12 @@ export async function POST(
     return NextResponse.json({ success: false, error: "Portal is closed." }, { status: 404 });
   }
 
-  const lockResp = await checkTeamLockGuard();
+  const [lockResp, joinResp] = await Promise.all([
+    checkTeamLockGuard(),
+    checkTeamJoiningGuard(),
+  ]);
   if (lockResp) return lockResp;
+  if (joinResp) return joinResp;
 
   const auth = await requireVerifiedParticipant(req);
   if (!auth.ok) {

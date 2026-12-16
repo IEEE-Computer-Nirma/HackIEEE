@@ -9,6 +9,7 @@ import {
   PlusCircle,
   Search,
   Compass,
+  FolderGit2,
   Crown,
   IdCard,
   HelpCircle,
@@ -60,7 +61,8 @@ import InviteNotifications from "./InviteNotifications";
 const ROUTE_TITLES: Record<string, string> = {
   "/portal": "Overview",
   "/portal/team": "My Team",
-  "/portal/tracks": "Tracks & Kaggle",
+  "/portal/tracks": "Tracks",
+  "/portal/submissions": "Submissions",
   "/portal/join": "Join a Team",
   "/portal/create": "Create Team",
   "/portal/leader": "Leader Console",
@@ -180,11 +182,31 @@ export default function PortalShell({ children }: { children: React.ReactNode })
     );
   }
 
-  const { participant, team, incomingInvites, timeline } = portalData;
+  const { participant, team, incomingInvites, timeline, flags, submissionWindow } = portalData;
   const isLeader = team?.myRole === "leader";
   const isLocked = timeline.teamFormationLocked;
+  const teamCreationOpen = flags?.teamCreationOpen ?? true;
+  const teamJoiningOpen = flags?.teamJoiningOpen ?? true;
+  const trackSelectionOpen = flags?.trackSelectionOpen ?? true;
+  const showTracksNav = trackSelectionOpen || isLocked;
+  const showSubmissionsNav = Boolean(
+    submissionWindow?.open || submissionWindow?.locked || team?.submission
+  );
   const pageTitle = ROUTE_TITLES[pathname] || "Portal";
-  const isTeamIncomplete = Boolean(team && team.checklist && !team.checklist.isComplete);
+  const isTrackActionNeeded = Boolean(
+    team &&
+      trackSelectionOpen &&
+      !isLocked &&
+      (!team.checklist?.hasTrack || team.checklist?.leaderMissingKaggle)
+  );
+  const trackBadge = isLocked ? "Locked" : isTrackActionNeeded ? "!" : undefined;
+  const submissionBadge = submissionWindow?.locked
+    ? "Locked"
+    : team?.submission
+      ? "Saved"
+      : submissionWindow?.open
+        ? "Open"
+        : undefined;
   const leaderPendingCount = team?.incomingJoinRequests?.length ?? 0;
 
   const navGroups: Array<{
@@ -210,29 +232,39 @@ export default function PortalShell({ children }: { children: React.ReactNode })
           href: "/portal/team",
           label: "My Team",
           icon: Users,
-          badge: team ? `${team.member_count}/${team.max_members}` : undefined,
-        },
-        {
-          href: "/portal/tracks",
-          label: "Tracks & Kaggle",
-          icon: Compass,
-          badge: isTeamIncomplete ? "!" : undefined,
-        },
-      ],
-    },
-    {
-      label: "Team Formation",
-      items: [
-        {
-          href: "/portal/join",
-          label: "Join a Team",
-          icon: Search,
-          badge: !team && availableTeams.length > 0 ? availableTeams.length : undefined,
+          badge: team
+            ? isLocked
+              ? "Locked"
+              : `${team.member_count}/${team.max_members}`
+            : undefined,
+          show: Boolean(team),
         },
         {
           href: "/portal/create",
           label: "Create a Team",
           icon: PlusCircle,
+          show: !team && teamCreationOpen && !isLocked,
+        },
+        {
+          href: "/portal/join",
+          label: "Join a Team",
+          icon: Search,
+          badge: !team && availableTeams.length > 0 ? availableTeams.length : undefined,
+          show: !team && teamJoiningOpen && !isLocked,
+        },
+        {
+          href: "/portal/tracks",
+          label: "Tracks",
+          icon: Compass,
+          badge: trackBadge,
+          show: showTracksNav,
+        },
+        {
+          href: "/portal/submissions",
+          label: "Submissions",
+          icon: FolderGit2,
+          badge: submissionBadge,
+          show: showSubmissionsNav,
         },
         {
           href: "/portal/leader",
@@ -312,25 +344,22 @@ export default function PortalShell({ children }: { children: React.ReactNode })
           );
         })}
 
-        <div className="space-y-1.5">
-          <p className="px-2.5 text-[11px] font-mono uppercase tracking-[0.14em] text-[#f3e6cf]/45">
-            Reference
-          </p>
+        <div className="pt-4 border-t border-[#f8cf96]/10 space-y-1">
           <button
             type="button"
             onClick={() => {
               onNavigate?.();
               openTutorial();
             }}
-            className="w-full flex items-center gap-2.5 rounded-lg border border-transparent px-2.5 py-2 text-sm text-[#f3e6cf]/75 hover:bg-[#16100a] hover:text-[#f3e6cf] text-left cursor-pointer"
+            className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-[#f3e6cf]/65 hover:bg-[#16100a] hover:text-[#f3e6cf] text-left cursor-pointer"
           >
-            <HelpCircle className="h-4 w-4 shrink-0 text-[#f3e6cf]/55" />
+            <HelpCircle className="h-4 w-4 shrink-0 text-[#f3e6cf]/50" />
             <span>Portal Guide</span>
           </button>
           <Link
             href="/"
             onClick={onNavigate}
-            className="flex items-center justify-between rounded-lg border border-transparent px-2.5 py-2 text-sm text-[#f3e6cf]/75 hover:bg-[#16100a] hover:text-[#f3e6cf]"
+            className="flex items-center justify-between rounded-lg px-2.5 py-2 text-sm text-[#f3e6cf]/65 hover:bg-[#16100a] hover:text-[#f3e6cf]"
           >
             <span>Main Event Site</span>
             <ArrowUpRight className="h-3.5 w-3.5 text-[#f3e6cf]/45" />
@@ -424,7 +453,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
 
       {/* Main Content Workspace */}
       <div className="flex-1 min-w-0 flex flex-col bg-background">
-        <header className="sticky top-0 z-20 h-14 shrink-0 border-b border-[#f8cf96]/14 bg-[#0e0a07]/95 px-4 lg:px-6 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-20 h-14 shrink-0 border-b border-[#f8cf96]/14 bg-[#0e0a07] px-4 lg:px-8 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             {/* Mobile Drawer Trigger */}
             <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
@@ -510,7 +539,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-6 lg:px-8 lg:py-8 space-y-6">
+        <main className="flex-1 w-full max-w-5xl mx-auto px-4 py-5 sm:px-6 lg:px-8 lg:py-7 pb-24 sm:pb-10 space-y-6">
           {/* Global Popup Dialog for incoming invitations */}
           <InviteNotifications
             invites={incomingInvites}

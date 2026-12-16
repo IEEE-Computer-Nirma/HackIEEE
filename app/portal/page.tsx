@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   PlusCircle,
   Search,
-  Users,
   Compass,
   CheckCircle2,
   AlertTriangle,
@@ -13,7 +12,6 @@ import {
   Crown,
   Lock,
 } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -28,25 +26,44 @@ export default function PortalOverviewPage() {
 
   if (!portalData) return null;
 
-  const { participant, team, incomingInvites, myJoinRequests, portalConfig, timeline, flags } =
-    portalData;
+  const {
+    participant,
+    team,
+    incomingInvites,
+    myJoinRequests,
+    portalConfig,
+    timeline,
+    flags,
+    submissionWindow,
+  } = portalData;
   const isLocked = timeline.teamFormationLocked;
   const teamCreationOpen = flags?.teamCreationOpen ?? true;
+  const teamJoiningOpen = flags?.teamJoiningOpen ?? true;
+  const trackSelectionOpen = flags?.trackSelectionOpen ?? true;
+  const submissionOpen = Boolean(submissionWindow?.open);
+  const submissionLocked = Boolean(submissionWindow?.locked);
+  const showTracksRoute = trackSelectionOpen || isLocked;
+  const showSubmissionsRoute = Boolean(
+    submissionOpen || submissionLocked || team?.submission
+  );
 
   // ── Solo Onboarding View ──
   if (!team) {
     return (
-      <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="space-y-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">
               Welcome, {participant.full_name}
             </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Choose whether to create your own squad or join an open team before the lock deadline.
+            <p className="text-sm text-muted-foreground mt-1 max-w-[60ch]">
+              Create a new team (solo or up to {portalConfig.maxTeamSize} members) or send a join
+              request to an open squad before the lock deadline.
             </p>
           </div>
-          <DeadlineCountdown lockAt={timeline.teamLockDate} isLocked={isLocked} />
+          <div className="sm:hidden">
+            <DeadlineCountdown lockAt={timeline.teamLockDate} isLocked={isLocked} compact />
+          </div>
         </div>
 
         {isLocked && (
@@ -62,136 +79,129 @@ export default function PortalOverviewPage() {
         <InviteNotifications
           invites={incomingInvites}
           hasTeam={false}
-          isLocked={isLocked}
+          isLocked={isLocked || !teamJoiningOpen}
           onRespond={respondToInvite}
           showInlineCard
         />
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <Card className="flex flex-col justify-between">
-            <CardHeader>
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <Badge variant="secondary">Path 1</Badge>
-                <span className="text-xs font-mono text-muted-foreground">1–4 Members</span>
-              </div>
-              <CardTitle className="text-xl flex items-center gap-2">
-                <PlusCircle className="h-5 w-5" />
-                Create a Team
-              </CardTitle>
-              <CardDescription className="leading-relaxed">
-                Start a new team with a unique name, short description, and track.{" "}
-                <strong className="text-foreground">
-                  Going solo means creating a team of 1.
-                </strong>{" "}
-                You can also invite teammates by registration email.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="pt-2">
-              {isLocked || !teamCreationOpen ? (
+        {/* Visible Action Cards (only when the corresponding feature flag is active) */}
+        {(teamCreationOpen || teamJoiningOpen) && !isLocked ? (
+          <div
+            className={`grid grid-cols-1 ${
+              teamCreationOpen && teamJoiningOpen ? "md:grid-cols-2" : ""
+            } gap-5 pt-2`}
+          >
+            {teamCreationOpen && (
+              <div className="rounded-xl border border-[#f8cf96]/22 bg-[#16100b] p-6 flex flex-col justify-between gap-6">
                 <div className="space-y-2">
-                  <Button className="w-full" disabled>
-                    Create a Team
-                  </Button>
-                  <p className="text-xs text-muted-foreground">
-                    {isLocked
-                      ? "Disabled because the team formation deadline has passed."
-                      : "Disabled because team creation is currently closed."}
+                  <div className="flex items-center justify-between text-xs font-mono text-muted-foreground">
+                    <span className="uppercase tracking-wider text-[#e2822f]">New Squad</span>
+                    <span>1–{portalConfig.maxTeamSize} Members</span>
+                  </div>
+                  <h2 className="text-lg font-semibold flex items-center gap-2 text-foreground">
+                    <PlusCircle className="h-4 w-4 text-[#f8cf96]" />
+                    <span>Create a Team</span>
+                  </h2>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    Pick a team name and description. Going solo means creating a 1-member team.
+                    You can invite teammates anytime.
                   </p>
                 </div>
-              ) : (
-                <Button asChild className="w-full">
-                  <Link href="/portal/create">
-                    Create a Team
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </Button>
-              )}
-            </CardContent>
-          </Card>
 
-          <Card className="flex flex-col justify-between">
-            <CardHeader>
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <Badge variant="outline">Path 2</Badge>
-                <span className="text-xs font-mono text-muted-foreground">
-                  {availableTeams.length} open {availableTeams.length === 1 ? "team" : "teams"}
-                </span>
+                <div>
+                  <Button asChild size="sm">
+                    <Link href="/portal/create">
+                      Create a Team
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </Button>
+                </div>
               </div>
-              <CardTitle className="text-xl flex items-center gap-2">
-                <Search className="h-5 w-5" />
-                Join a Team
-              </CardTitle>
-              <CardDescription className="leading-relaxed">
-                Browse open recruiting teams, inspect their track and seats remaining, and send a
-                join request with a short message. You can have up to{" "}
-                {portalConfig.maxPendingRequests} pending requests at a time.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3 pt-2">
-              {myJoinRequests.length > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  Active join requests:{" "}
-                  <strong className="text-foreground">
-                    {myJoinRequests.length} of {portalConfig.maxPendingRequests}
-                  </strong>
-                </p>
-              )}
-              <Button asChild variant="outline" className="w-full">
-                <Link href="/portal/join">
-                  Browse Open Teams
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
+            )}
+
+            {teamJoiningOpen && (
+              <div className="rounded-xl border border-border bg-card p-6 flex flex-col justify-between gap-6">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs font-mono text-muted-foreground">
+                    <span className="uppercase tracking-wider text-[#e2822f]">Open Directory</span>
+                    <span>{availableTeams.length} open</span>
+                  </div>
+                  <h2 className="text-lg font-semibold flex items-center gap-2 text-foreground">
+                    <Search className="h-4 w-4 text-[#f8cf96]" />
+                    <span>Join a Team</span>
+                  </h2>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    Browse recruiting squads and send up to {portalConfig.maxPendingRequests} pending
+                    join requests with a brief introduction.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <Button asChild variant="outline" size="sm">
+                    <Link href="/portal/join">
+                      Browse Open Teams
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </Button>
+                  {myJoinRequests.length > 0 && (
+                    <span className="text-xs font-mono text-muted-foreground">
+                      {myJoinRequests.length}/{portalConfig.maxPendingRequests} pending
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="border-t border-border pt-4 text-sm text-muted-foreground">
+            {isLocked
+              ? "Team formation is locked. You can still inspect your profile details or incoming notices."
+              : "Team formation is currently closed."}
+          </div>
+        )}
       </div>
     );
   }
 
-  // ── Active Team Dashboard View ──
+  // ── Active Team Workspace Overview ──
   const checklist = team.checklist;
   const isComplete = checklist?.isComplete ?? false;
   const slotProgress = Math.min(100, (team.member_count / team.max_members) * 100);
   const isLeader = team.myRole === "leader";
+  const showTrackMetric = showTracksRoute || Boolean(team.track || team.track_preference);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
+      {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
+        <div className="flex items-center gap-3.5 min-w-0">
           <TeamAvatarBadge avatar={team.avatar} size="lg" />
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl font-bold tracking-tight">{team.name}</h1>
-              <Badge variant="outline" className="font-mono text-xs">
-                {team.team_code}
-              </Badge>
-              <Badge variant={isComplete ? "success" : "warning"}>
-                {isComplete ? "Complete" : "Incomplete"}
-              </Badge>
+          <div className="min-w-0">
+            <div className="flex items-baseline gap-2.5 flex-wrap">
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight truncate">
+                {team.name}
+              </h1>
+              <span className="font-mono text-xs text-muted-foreground">{team.team_code}</span>
             </div>
             {team.title && (
-              <p className="text-sm text-muted-foreground mt-0.5">{team.title}</p>
+              <p className="text-sm text-muted-foreground truncate mt-0.5">{team.title}</p>
             )}
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button asChild variant="outline" size="sm">
-            <Link href="/portal/team">
-              <Users className="h-4 w-4" />
-              Manage Team
-            </Link>
+        <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
+          <Button asChild variant="outline" size="sm" className="flex-1 sm:flex-initial">
+            <Link href="/portal/team">Manage Team</Link>
           </Button>
           {isLeader && (
-            <Button asChild size="sm">
+            <Button asChild size="sm" className="flex-1 sm:flex-initial">
               <Link href="/portal/leader">
-                <Crown className="h-4 w-4" />
-                Leader Console
+                <Crown className="h-3.5 w-3.5" />
+                <span>Leader Console</span>
                 {team.incomingJoinRequests.length > 0 && (
-                  <Badge variant="secondary" className="ml-1 px-1.5 py-0 text-[10px]">
+                  <span className="ml-1 rounded bg-[#1d130a]/20 px-1.5 py-0.5 font-mono text-[10px]">
                     {team.incomingJoinRequests.length}
-                  </Badge>
+                  </span>
                 )}
               </Link>
             </Button>
@@ -209,121 +219,214 @@ export default function PortalOverviewPage() {
         </Alert>
       )}
 
-      {/* KPI Row */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-mono uppercase">
-              Member Slots
-            </CardDescription>
-            <CardTitle className="text-2xl">
-              {team.member_count} of {team.max_members}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <Progress value={slotProgress} className="h-2" />
-            <p className="text-xs text-muted-foreground">
-              {team.member_count >= team.max_members
-                ? "Team is at maximum capacity."
-                : `${team.max_members - team.member_count} open slot(s) remaining.`}
-            </p>
-          </CardContent>
-        </Card>
+      {/* Key Metrics Hairline Strip */}
+      <div
+        className={`border-y border-border grid grid-cols-1 ${
+          showTrackMetric ? "md:grid-cols-3" : "md:grid-cols-2"
+        } divide-y md:divide-y-0 md:divide-x divide-border`}
+      >
+        <div className="py-4 md:pr-6 space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-mono uppercase tracking-wider text-muted-foreground">
+              Capacity
+            </span>
+            <span className="font-mono font-medium text-foreground">
+              {team.member_count} / {team.max_members}
+            </span>
+          </div>
+          <Progress value={slotProgress} className="h-1.5" />
+          <p className="text-xs text-muted-foreground">
+            {team.member_count >= team.max_members
+              ? "Squad at capacity."
+              : `${team.max_members - team.member_count} open slot(s) remaining.`}
+          </p>
+        </div>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-mono uppercase">
-              Selected Track
-            </CardDescription>
-            <CardTitle className="text-lg leading-snug">
+        {showTrackMetric && (
+          <div className="py-4 md:px-6 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
+                Track
+              </span>
+              {showTracksRoute && (
+                <Link
+                  href="/portal/tracks"
+                  className="text-xs font-medium text-[#f8cf96] hover:underline inline-flex items-center gap-1"
+                >
+                  <Compass className="h-3 w-3" />
+                  {!isLeader || isLocked ? "View" : "Switch"}
+                </Link>
+              )}
+            </div>
+            <p className="text-sm font-semibold text-foreground">
               {team.track?.name || team.track_preference || "Not Selected"}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex items-center justify-between gap-2">
-            {team.track ? (
-              <Badge variant={team.track.requires_kaggle ? "warning" : "secondary"}>
-                {team.track.requires_kaggle ? "Kaggle ID Required" : "No Kaggle ID Required"}
-              </Badge>
-            ) : (
-              <span className="text-xs text-muted-foreground">Pick a track before lock</span>
-            )}
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/portal/tracks">
-                <Compass className="h-3.5 w-3.5" />
-                {isLeader ? "Change" : "View"}
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {team.track?.requires_kaggle
+                ? "ML track • Leader Kaggle ID required"
+                : team.track
+                  ? "Software Engineering track active"
+                  : "Select ML or SWE before the deadline"}
+            </p>
+          </div>
+        )}
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-mono uppercase">
-              Lock Countdown
-            </CardDescription>
-            <CardTitle className="text-lg">Submission Readiness</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <DeadlineCountdown lockAt={timeline.teamLockDate} isLocked={isLocked} />
-          </CardContent>
-        </Card>
+        <div className="py-4 md:pl-6 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="block font-mono text-xs uppercase tracking-wider text-muted-foreground">
+              Schedule
+            </span>
+            {showSubmissionsRoute && (
+              <Link href="/portal/submissions" className="text-xs font-medium text-[#f8cf96] hover:underline">
+                {team.submission ? "Receipt" : submissionOpen ? "Submit →" : "Submissions"}
+              </Link>
+            )}
+          </div>
+          <DeadlineCountdown lockAt={timeline.teamLockDate} isLocked={isLocked} />
+        </div>
       </div>
 
-      {/* Checklist of What Is Still Missing */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div>
-              <CardTitle className="text-lg">Readiness Checklist</CardTitle>
-              <CardDescription>
-                Everything required for your team before the deadline lock.
-              </CardDescription>
-            </div>
-            <Badge variant={isComplete ? "success" : "warning"}>
-              {isComplete ? "Complete" : "Incomplete"}
+      {/* Asymmetric Main Workspace: Readiness (left 7) + Roster Snapshot (right 5) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <section className="lg:col-span-7 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-semibold tracking-tight">Workspace Readiness</h2>
+            <Badge
+              variant={
+                !checklist?.hasTrack && !trackSelectionOpen
+                  ? "secondary"
+                  : isComplete
+                    ? "success"
+                    : "warning"
+              }
+            >
+              {!checklist?.hasTrack && !trackSelectionOpen
+                ? "Active"
+                : isComplete
+                  ? "Complete"
+                  : "Action Needed"}
             </Badge>
           </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {isComplete ? (
-            <div className="flex items-center gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">
-              <CheckCircle2 className="h-5 w-5 text-emerald-500 shrink-0" />
-              <div>
-                <p className="font-medium">Your team is complete and ready!</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Track selected and all required member details are filled in.
+
+          <div className="border-t border-border pt-4 space-y-4">
+            {!checklist?.hasTrack && !trackSelectionOpen ? (
+              <div className="flex items-start gap-3 text-sm">
+                <CheckCircle2 className="h-4 w-4 text-emerald-400 mt-0.5 shrink-0" />
+                <p className="text-foreground">
+                  Your squad is registered and ready. Manage your roster anytime from My Team.
                 </p>
               </div>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {checklist?.missingItems.map((item) => (
-                <div
-                  key={item}
-                  className="flex items-start gap-3 rounded-lg border border-amber-500/35 bg-amber-500/10 p-3.5 text-sm"
-                >
-                  <AlertTriangle className="h-4 w-4 text-amber-500 mt-0.5 shrink-0" />
-                  <span>{item}</span>
+            ) : isComplete ? (
+              <div className="flex items-start gap-3 text-sm">
+                <CheckCircle2 className="h-4 w-4 text-emerald-400 mt-0.5 shrink-0" />
+                <div className="space-y-1">
+                  <p className="font-medium text-foreground">
+                    Your team meets all track requirements.
+                  </p>
+                  {checklist?.requiresKaggle &&
+                    (checklist.optionalMissingTeammates?.length ?? 0) > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        Optional:{" "}
+                        {checklist?.optionalMissingTeammates.map((m) => m.fullName).join(", ")} can
+                        still add a Kaggle handle on{" "}
+                        <Link href="/portal/tracks" className="text-[#f8cf96] hover:underline">
+                          Tracks
+                        </Link>
+                        .
+                      </p>
+                    )}
                 </div>
-              ))}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {checklist?.missingItems.map((item) => (
+                  <div
+                    key={item}
+                    className="flex items-start gap-2.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-sm"
+                  >
+                    <AlertTriangle className="h-4 w-4 text-amber-400 mt-0.5 shrink-0" />
+                    <span>{item}</span>
+                  </div>
+                ))}
 
-              <div className="flex flex-wrap gap-2 pt-1">
-                {!checklist?.hasTrack && isLeader && (
-                  <Button asChild size="sm">
-                    <Link href="/portal/tracks">Choose a Track</Link>
-                  </Button>
-                )}
-                {checklist?.requiresKaggle &&
-                  (checklist.missingKaggleMembers.length ?? 0) > 0 && (
-                    <Button asChild size="sm" variant="outline">
-                      <Link href="/portal/tracks">Update Kaggle Usernames</Link>
+                {showTracksRoute &&
+                  ((trackSelectionOpen && !checklist?.hasTrack) ||
+                    checklist?.leaderMissingKaggle) && (
+                    <Button asChild size="sm">
+                      <Link href="/portal/tracks">
+                        {!checklist?.hasTrack ? "Select a Track" : "Add Leader Kaggle ID"}
+                      </Link>
                     </Button>
                   )}
               </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            )}
+
+            {/* Project Submission Status Row (hidden completely until Submissions is unlocked, locked, or submitted) */}
+            {showSubmissionsRoute && (
+              <div className="border-t border-border pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5 min-w-0">
+                  <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
+                    Project Submission Window
+                  </p>
+                  {team.submission ? (
+                    <p className="text-sm font-medium text-emerald-400 truncate">
+                      Submitted: {team.submission.project_title}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      {submissionWindow?.reason || "Submission window closed."}
+                    </p>
+                  )}
+                </div>
+                <Button
+                  asChild
+                  size="sm"
+                  variant={submissionOpen && !team.submission ? "default" : "outline"}
+                  className="shrink-0"
+                >
+                  <Link href="/portal/submissions">
+                    {team.submission
+                      ? submissionOpen
+                        ? "Edit Submission"
+                        : "View Receipt"
+                      : "Submit Project"}
+                  </Link>
+                </Button>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="lg:col-span-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-semibold tracking-tight">Squad Members</h2>
+            <Link href="/portal/team" className="text-xs text-[#f8cf96] hover:underline">
+              Full Roster →
+            </Link>
+          </div>
+
+          <div className="border-t border-border divide-y divide-border">
+            {team.members.map((m) => {
+              const name = m.registrations?.full_name || "Member";
+              return (
+                <div key={m.id} className="py-2.5 flex items-center justify-between gap-2 text-sm">
+                  <div className="min-w-0">
+                    <p className="font-medium truncate">{name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {m.role === "leader" ? "Leader" : "Member"}
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs text-muted-foreground shrink-0">
+                    {checklist?.requiresKaggle && m.kaggle_username
+                      ? `@${m.kaggle_username}`
+                      : m.registrations?.registration_id}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

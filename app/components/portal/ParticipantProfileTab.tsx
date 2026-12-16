@@ -3,12 +3,7 @@
 import React, { useState } from "react";
 import {
   ShieldCheck,
-  GraduationCap,
-  MapPin,
   ExternalLink,
-  Mail,
-  Award,
-  Users,
   KeyRound,
   Save,
   RotateCcw,
@@ -17,13 +12,6 @@ import {
   EyeOff,
 } from "lucide-react";
 import { toast } from "sonner";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -178,163 +166,160 @@ export default function ParticipantProfileTab({
   const locationText = [participant.city, participant.state].filter(Boolean).join(", ");
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader className="pb-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <Avatar className="h-14 w-14 rounded-xl border border-[#f8cf96]/25 bg-[#1d130a]">
-                <AvatarFallback className="rounded-xl bg-[#1d130a] text-[#f8cf96] text-base font-semibold">
-                  {getInitials(participant.full_name)}
-                </AvatarFallback>
-              </Avatar>
-              <div>
-                <CardTitle className="text-xl">{participant.full_name}</CardTitle>
-                <CardDescription className="mt-0.5">
-                  Verified HackIEEE 2027 Participant Credentials
-                </CardDescription>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              <Badge variant="outline" className="font-mono text-xs px-3 py-1 gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#e2822f]" />
-                {participant.registration_id}
-              </Badge>
-              <Badge variant="secondary" className="font-mono text-xs gap-1">
-                <Award className="h-3 w-3 text-[#f8cf96]" />
-                {participant.is_ieee_cs_member
-                  ? "IEEE CS Member"
-                  : participant.is_ieee_member
-                    ? "IEEE Member"
-                    : "General Participant"}
-              </Badge>
-            </div>
-          </div>
-        </CardHeader>
-
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
-            <div className="rounded-lg border bg-muted/40 p-4">
-              <p className="text-[11px] font-mono uppercase text-muted-foreground flex items-center gap-1.5">
-                <Mail className="h-3 w-3 text-[#e2822f]" />
-                Personal Email (Locked)
+    <div className="space-y-8">
+      {/* Top Identity Header */}
+      <section className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-5">
+          <div className="flex items-center gap-4 min-w-0">
+            <Avatar className="h-14 w-14 rounded-xl border border-[#f8cf96]/25 bg-[#1d130a] shrink-0">
+              <AvatarFallback className="rounded-xl bg-[#1d130a] text-[#f8cf96] text-base font-semibold">
+                {getInitials(participant.full_name)}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0">
+              <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#e2822f]">
+                Verified Credentials
               </p>
-              <p className="font-medium mt-1 truncate">{participant.email}</p>
-            </div>
-
-            <div className="rounded-lg border bg-muted/40 p-4">
-              <p className="text-[11px] font-mono uppercase text-muted-foreground flex items-center gap-1.5">
-                <Mail className="h-3 w-3 text-[#e2822f]" />
-                College Email (Locked)
-              </p>
-              <p className="font-medium mt-1 truncate">{participant.college_email || "—"}</p>
-            </div>
-
-            <div className="rounded-lg border bg-muted/40 p-4">
-              <p className="text-[11px] font-mono uppercase text-muted-foreground flex items-center gap-1.5">
-                <MapPin className="h-3 w-3 text-[#e2822f]" />
-                Location
-              </p>
-              <p className="font-medium mt-1">{locationText || "—"}</p>
-            </div>
-
-            <div className="rounded-lg border bg-muted/40 p-4 sm:col-span-2">
-              <p className="text-[11px] font-mono uppercase text-muted-foreground flex items-center gap-1.5">
-                <GraduationCap className="h-3 w-3 text-[#e2822f]" />
-                Institution &amp; Academic Track
-              </p>
-              <p className="font-medium mt-1">{participant.university}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {participant.degree}, {participant.branch} &bull; {participant.year_of_study}
-              </p>
-            </div>
-
-            <div className="rounded-lg border bg-muted/40 p-4 flex flex-col justify-between">
-              <p className="text-[11px] font-mono uppercase text-muted-foreground">
-                Developer &amp; Social Links
-              </p>
-              <div className="flex flex-wrap gap-2 mt-2">
-                {githubHref ? (
-                  <a
-                    href={githubHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-md border bg-background px-2.5 py-1 text-xs hover:bg-accent"
-                  >
-                    GitHub <ExternalLink className="h-3 w-3" />
-                  </a>
-                ) : (
-                  <span className="text-xs text-muted-foreground">No GitHub</span>
-                )}
-                {linkedinHref ? (
-                  <a
-                    href={linkedinHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-md border bg-background px-2.5 py-1 text-xs hover:bg-accent"
-                  >
-                    LinkedIn <ExternalLink className="h-3 w-3" />
-                  </a>
-                ) : (
-                  <span className="text-xs text-muted-foreground">No LinkedIn</span>
-                )}
-              </div>
+              <h2 className="text-xl font-bold tracking-tight truncate mt-0.5">
+                {participant.full_name}
+              </h2>
             </div>
           </div>
 
-          <div className="rounded-lg border bg-muted/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            {team ? (
-              <>
-                <div className="flex items-center gap-3 min-w-0">
-                  <TeamAvatarBadge avatar={team.avatar} size="md" />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold truncate">{team.name}</span>
-                      <Badge variant="outline" className="font-mono text-[10px]">
-                        {team.team_code}
-                      </Badge>
-                      <Badge variant="secondary" className="font-mono text-[10px] gap-1">
-                        <Users className="h-3 w-3" />
-                        {team.member_count}/{team.max_members}
-                      </Badge>
-                    </div>
-                    {team.title && (
-                      <p className="text-xs text-muted-foreground truncate mt-0.5">{team.title}</p>
-                    )}
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <Badge variant="outline" className="font-mono text-xs px-2.5 py-1 gap-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#e2822f]" />
+              {participant.registration_id}
+            </Badge>
+            <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground border border-border rounded-md px-2.5 py-1">
+              {participant.is_ieee_cs_member
+                ? "IEEE CS Member"
+                : participant.is_ieee_member
+                  ? "IEEE Member"
+                  : "General Participant"}
+            </span>
+          </div>
+        </div>
+
+        {/* Flat Hairline Credentials Ledger */}
+        <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-5 border-b border-border pb-6 text-sm">
+          <div>
+            <dt className="text-[11px] font-mono uppercase tracking-[0.14em] text-muted-foreground">
+              Personal Email (Locked)
+            </dt>
+            <dd className="font-medium mt-1 truncate">{participant.email}</dd>
+          </div>
+
+          <div>
+            <dt className="text-[11px] font-mono uppercase tracking-[0.14em] text-muted-foreground">
+              College Email (Locked)
+            </dt>
+            <dd className="font-medium mt-1 truncate">{participant.college_email || "—"}</dd>
+          </div>
+
+          <div>
+            <dt className="text-[11px] font-mono uppercase tracking-[0.14em] text-muted-foreground">
+              Location
+            </dt>
+            <dd className="font-medium mt-1">{locationText || "—"}</dd>
+          </div>
+
+          <div className="sm:col-span-2">
+            <dt className="text-[11px] font-mono uppercase tracking-[0.14em] text-muted-foreground">
+              Institution &amp; Academic Track
+            </dt>
+            <dd className="font-medium mt-1">{participant.university}</dd>
+            <dd className="text-xs text-muted-foreground mt-0.5">
+              {participant.degree}, {participant.branch} &bull; {participant.year_of_study}
+            </dd>
+          </div>
+
+          <div>
+            <dt className="text-[11px] font-mono uppercase tracking-[0.14em] text-muted-foreground">
+              Developer Links
+            </dt>
+            <dd className="flex flex-wrap items-center gap-2 mt-1.5">
+              {githubHref ? (
+                <a
+                  href={githubHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 text-xs hover:bg-accent"
+                >
+                  GitHub <ExternalLink className="h-3 w-3" />
+                </a>
+              ) : (
+                <span className="text-xs text-muted-foreground">No GitHub</span>
+              )}
+              {linkedinHref ? (
+                <a
+                  href={linkedinHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1 text-xs hover:bg-accent"
+                >
+                  LinkedIn <ExternalLink className="h-3 w-3" />
+                </a>
+              ) : (
+                <span className="text-xs text-muted-foreground">No LinkedIn</span>
+              )}
+            </dd>
+          </div>
+        </dl>
+
+        {/* Inline Team Status Strip */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-5">
+          {team ? (
+            <>
+              <div className="flex items-center gap-3 min-w-0">
+                <TeamAvatarBadge avatar={team.avatar} size="sm" />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-semibold text-sm truncate">{team.name}</span>
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {team.team_code}
+                    </span>
+                    <span className="font-mono text-xs text-muted-foreground">
+                      &bull; {team.member_count}/{team.max_members}
+                    </span>
                   </div>
+                  {team.title && (
+                    <p className="text-xs text-muted-foreground truncate mt-0.5">{team.title}</p>
+                  )}
                 </div>
-
-                <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                  <Badge variant="outline" className="capitalize">
-                    Role: {team.myRole}
-                  </Badge>
-                  {team.track?.name && <Badge>{team.track.name}</Badge>}
-                </div>
-              </>
-            ) : (
-              <div className="text-xs text-muted-foreground">
-                <span className="font-mono uppercase font-semibold text-foreground">
-                  Team Status:
-                </span>{" "}
-                No active team yet — create a team or request to join one from the sidebar.
               </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                <Badge variant="outline" className="capitalize font-mono text-[11px]">
+                  {team.myRole}
+                </Badge>
+                {team.track?.name && (
+                  <Badge variant="secondary" className="font-mono text-[11px]">
+                    {team.track.name}
+                  </Badge>
+                )}
+              </div>
+            </>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              <span className="font-mono uppercase text-foreground mr-2">Team Status:</span>
+              No active squad yet — create a team or send a join request from the sidebar.
+            </p>
+          )}
+        </div>
+      </section>
 
       {/* Editable Profile Settings */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Edit Profile Settings</CardTitle>
-          <CardDescription>
+      <section className="space-y-5 border-b border-border pb-8">
+        <div>
+          <h3 className="text-base font-semibold">Edit Profile Details</h3>
+          <p className="text-xs text-muted-foreground mt-0.5">
             Update your name, college details, location, or developer links. Verified emails and
-            registration ID remain locked for portal security.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSave} className="space-y-5">
+            registration ID stay locked.
+          </p>
+        </div>
+
+        <form onSubmit={handleSave} className="space-y-5 max-w-4xl">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label htmlFor="profile-full-name">Full Name</Label>
@@ -391,7 +376,7 @@ export default function ParticipantProfileTab({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="profile-city">City</Label>
                   <Input
@@ -437,7 +422,7 @@ export default function ParticipantProfileTab({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-border">
+            <div className="flex flex-wrap items-center gap-2.5 pt-2">
               <Button type="submit" disabled={saving}>
                 <Save className="h-4 w-4" />
                 {saving ? "Saving Changes..." : "Save Profile Changes"}
@@ -448,37 +433,34 @@ export default function ParticipantProfileTab({
               </Button>
             </div>
           </form>
-        </CardContent>
-      </Card>
+      </section>
 
       {/* Password Security */}
-      <Card id="change-password">
-        <CardHeader>
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <KeyRound className="h-4 w-4 text-[#e2822f]" />
-                {hasPassword ? "Change Password" : "Set Portal Password"}
-              </CardTitle>
-              <CardDescription className="mt-1">
-                {hasPassword
-                  ? "Enter your current password to verify your identity, then choose a new password (at least 8 characters)."
-                  : "You signed in with Google and have no password yet. Set a password below if you also want email-and-password sign-in."}
-              </CardDescription>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setShowPasswords((prev) => !prev)}
-            >
-              {showPasswords ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              <span>{showPasswords ? "Hide" : "Show"}</span>
-            </Button>
+      <section id="change-password" className="space-y-5 pb-4">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <h3 className="text-base font-semibold flex items-center gap-2">
+              <KeyRound className="h-4 w-4 text-[#e2822f]" />
+              {hasPassword ? "Change Password" : "Set Portal Password"}
+            </h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {hasPassword
+                ? "Enter your current password to verify your identity, then choose a new password (at least 8 characters)."
+                : "You signed in with Google and have no password yet. Set a password below if you also want email-and-password sign-in."}
+            </p>
           </div>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handlePasswordSubmit} className="space-y-4 max-w-2xl">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setShowPasswords((prev) => !prev)}
+          >
+            {showPasswords ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+            <span>{showPasswords ? "Hide" : "Show"}</span>
+          </Button>
+        </div>
+
+        <form onSubmit={handlePasswordSubmit} className="space-y-4 max-w-4xl">
             {passwordError && (
               <Alert variant="destructive">
                 <AlertDescription>{passwordError}</AlertDescription>
@@ -541,7 +523,7 @@ export default function ParticipantProfileTab({
               </div>
             </div>
 
-            <div className="pt-2 border-t border-border flex flex-wrap items-center justify-between gap-3">
+            <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
               <Button type="submit" disabled={savingPassword}>
                 <KeyRound className="h-4 w-4" />
                 {savingPassword
@@ -555,8 +537,7 @@ export default function ParticipantProfileTab({
               </span>
             </div>
           </form>
-        </CardContent>
-      </Card>
+      </section>
     </div>
   );
 }

@@ -28,17 +28,17 @@ const STEPS = [
   },
   {
     icon: Compass,
-    title: "2. Choose Your Track & Kaggle ID",
+    title: "2. Select Your Track (ML or SWE)",
     description:
-      "Leaders select the team track from the Tracks page. On tracks that require Kaggle, every member (including the leader) must enter their Kaggle username.",
-    tip: "Until every member enters their Kaggle ID on those tracks, your dashboard will show Incomplete.",
+      "Leaders pick ML or SWE in Tracks when available. Only the ML track requires a Kaggle ID (compulsory for the Leader).",
+    tip: "SWE teams do not require any Kaggle ID.",
   },
   {
     icon: Clock,
-    title: "3. Lock Before the Deadline",
+    title: "3. Deadlines & Project Submission",
     description:
-      "All team changes, leadership transfers, and track selections stay open until 2 Jan 2027, 23:59 IST. After that, rosters and tracks lock automatically.",
-    tip: "You can replay this guide anytime from the Help button in the sidebar.",
+      "Roster and track changes remain open until the deadline, followed by final project submission.",
+    tip: "You can replay this guide anytime from the Guide button in the header or sidebar.",
   },
 ] as const;
 

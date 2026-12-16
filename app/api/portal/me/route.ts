@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPortalFeatureFlags, isLoginOpen } from "@/app/flags";
+import { getPortalFeatureFlags, getResolvedSubmissionWindow, isLoginOpen } from "@/app/flags";
 import {
   getCachedActiveTracks,
   getCachedParticipantInvites,
@@ -9,6 +9,7 @@ import {
 } from "@/app/lib/db-cache";
 import { requireVerifiedParticipant } from "@/app/lib/portal-auth";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
+import { resolveEffectiveTeamLockDate } from "@/src/middleware/portal-guards";
 import { evaluateTeamChecklist, isPortalDeadlinePassed } from "@/src/services/portal-rules";
 import type { DatabaseTrack } from "@/app/lib/team-schema";
 
@@ -49,6 +50,7 @@ export async function GET(req: NextRequest) {
   let teamMembers: Record<string, unknown>[] = [];
   let outgoingInvites: Record<string, unknown>[] = [];
   let incomingJoinRequests: Record<string, unknown>[] = [];
+  let teamSubmission: Record<string, unknown> | null = null;
 
   if (myMembership?.team_id) {
     const bundle = await getCachedTeamBundle(myMembership.team_id);
@@ -57,12 +59,15 @@ export async function GET(req: NextRequest) {
       teamMembers = bundle.members;
       outgoingInvites = bundle.outgoingInvites;
       incomingJoinRequests = bundle.incomingJoinRequests;
+      teamSubmission = bundle.submission ?? null;
     }
   }
 
-  const deadlinePassed = isPortalDeadlinePassed(portalConfig.lock_at);
+  const effectiveLockDate = resolveEffectiveTeamLockDate(portalConfig.lock_at);
+  const deadlinePassed = isPortalDeadlinePassed(effectiveLockDate);
   const teamFormationLocked =
     portalFlags.teamLocked || deadlinePassed || Boolean(currentTeam?.is_locked);
+  const submissionWindow = await getResolvedSubmissionWindow();
 
   let resolvedTrack: DatabaseTrack | null = null;
   let checklist = null;
@@ -82,6 +87,7 @@ export async function GET(req: NextRequest) {
     checklist = evaluateTeamChecklist({
       track: resolvedTrack,
       trackPreference: teamTrackPref,
+      trackSelectionOpen: portalFlags.trackSelectionOpen,
       members: teamMembers.map((m) => {
         const regRow = m.registrations as Record<string, unknown> | null;
         return {
@@ -124,16 +130,18 @@ export async function GET(req: NextRequest) {
             members: teamMembers,
             outgoingInvites,
             incomingJoinRequests,
+            submission: teamSubmission,
           }
         : null,
       incomingInvites: invitesData.incomingInvites,
       myJoinRequests: invitesData.myJoinRequests,
       timeline: {
         teamFormationLocked,
-        teamLockDate: portalConfig.lock_at,
+        teamLockDate: effectiveLockDate,
         teamBounds: { min: 1, max: portalConfig.max_team_size },
       },
       flags: portalFlags,
+      submissionWindow,
     },
     {
       headers: {

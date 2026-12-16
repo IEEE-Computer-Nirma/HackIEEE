@@ -7,19 +7,38 @@ const mockState = vi.hoisted(() => ({
   maxMembers: 4,
   actorRegId: 101,
   actorInTeam: false,
+  teamCreationOpen: true,
+  teamJoiningOpen: true,
+  teamLocked: false,
+  trackSelectionOpen: true,
+  submissionWindowOpen: false,
   rpcCalls: [] as Array<{ fn: string; args: Record<string, unknown> }>,
 }));
 
 vi.mock("@/app/flags", () => ({
   isLoginOpen: vi.fn(async () => true),
-  isTeamCreationOpen: vi.fn(async () => true),
-  isTeamLockActive: vi.fn(async () => false),
-  isTrackSelectionOpen: vi.fn(async () => true),
+  isTeamCreationOpen: vi.fn(async () => mockState.teamCreationOpen),
+  isTeamJoiningOpen: vi.fn(async () => mockState.teamJoiningOpen),
+  isTeamLockActive: vi.fn(async () => mockState.teamLocked),
+  isTrackSelectionOpen: vi.fn(async () => mockState.trackSelectionOpen),
+  getResolvedSubmissionWindow: vi.fn(async () => ({
+    open: mockState.submissionWindowOpen,
+    locked: false,
+    scheduleEnabled: false,
+    manualOpen: mockState.submissionWindowOpen,
+    mode: mockState.submissionWindowOpen ? "open" : "closed",
+    startAt: "2027-01-02T00:00:00+05:30",
+    endAt: "2027-01-03T23:59:59+05:30",
+    reason: mockState.submissionWindowOpen ? "Open" : "Closed",
+  })),
   getPortalFeatureFlags: vi.fn(async () => ({
-    teamCreationOpen: true,
-    teamLocked: false,
-    trackSelectionOpen: true,
-    submissionWindowOpen: true,
+    teamCreationOpen: mockState.teamCreationOpen,
+    teamJoiningOpen: mockState.teamJoiningOpen,
+    teamLocked: mockState.teamLocked,
+    trackSelectionOpen: mockState.trackSelectionOpen,
+    submissionWindowOpen: mockState.submissionWindowOpen,
+    submissionLocked: false,
+    submissionScheduleEnabled: false,
   })),
 }));
 
@@ -55,7 +74,7 @@ vi.mock("@/app/lib/db-cache", () => ({
   })),
   getCachedActiveTracks: vi.fn(async () => [
     {
-      id: "11111111-1111-1111-1111-111111111111",
+      id: "11111111-1111-4111-8111-111111111111",
       slug: "ml",
       name: "ML — Machine Learning",
       description: "ML",
@@ -74,7 +93,7 @@ vi.mock("@/app/lib/db-cache", () => ({
         title: "AI Squad",
         avatar: "sand-crest",
         description: "Open team looking for ML devs",
-        track_id: "11111111-1111-1111-1111-111111111111",
+        track_id: "11111111-1111-4111-8111-111111111111",
         track_preference: "ML",
         leader_name: "Leader User",
         leader_university: "Nirma University",
@@ -173,11 +192,12 @@ vi.mock("@/services/email", () => ({
   sendTeamInviteEmail: vi.fn(async () => ({ success: true })),
 }));
 
-import { GET as getTeams } from "@/app/api/teams/route";
+import { GET as getTeams, POST as createTeam } from "@/app/api/teams/route";
 import { POST as respondInvite } from "@/app/api/invites/[id]/respond/route";
 import { POST as sendInvite } from "@/app/api/invites/route";
 import { PATCH as updateKaggle } from "@/app/api/portal/kaggle/route";
 import { PATCH as updateTeam } from "@/app/api/teams/[id]/route";
+import { PUT as saveSubmission } from "@/app/api/submissions/route";
 
 describe("Portal Integration & Security Invariants", () => {
   beforeEach(() => {
@@ -185,6 +205,11 @@ describe("Portal Integration & Security Invariants", () => {
     mockState.memberCount = 3;
     mockState.maxMembers = 4;
     mockState.actorInTeam = false;
+    mockState.teamCreationOpen = true;
+    mockState.teamJoiningOpen = true;
+    mockState.teamLocked = false;
+    mockState.trackSelectionOpen = true;
+    mockState.submissionWindowOpen = false;
     mockState.rpcCalls = [];
   });
 
@@ -226,7 +251,7 @@ describe("Portal Integration & Security Invariants", () => {
 
     const teamReq = new NextRequest("http://localhost:3000/api/teams/team-1", {
       method: "PATCH",
-      body: JSON.stringify({ trackId: "11111111-1111-1111-1111-111111111111" }),
+      body: JSON.stringify({ trackId: "11111111-1111-4111-8111-111111111111" }),
     });
     expect((await updateTeam(teamReq, { params: Promise.resolve({ id: "team-1" }) })).status).toBe(403);
 
@@ -261,5 +286,53 @@ describe("Portal Integration & Security Invariants", () => {
     const serialized = JSON.stringify(json);
     expect(serialized).not.toContain("email");
     expect(serialized).not.toContain("kaggle_username");
+  });
+
+  it("enforces TEAM_CREATION_OPEN, TEAM_JOINING_OPEN, TRACK_SELECTION_OPEN, and SUBMISSION_WINDOW_OPEN", async () => {
+    mockState.teamCreationOpen = false;
+    const createRes = await createTeam(
+      new NextRequest("http://localhost:3000/api/teams", {
+        method: "POST",
+        body: JSON.stringify({
+          name: "Locked Builders",
+          description: "Testing closed creation flag enforcement.",
+        }),
+      })
+    );
+    expect(createRes.status).toBe(403);
+
+    mockState.teamJoiningOpen = false;
+    const inviteRes = await sendInvite(
+      new NextRequest("http://localhost:3000/api/invites", {
+        method: "POST",
+        body: JSON.stringify({ inviteeEmail: "peer@nirmauni.ac.in", sendEmail: false }),
+      })
+    );
+    expect(inviteRes.status).toBe(403);
+
+    mockState.trackSelectionOpen = false;
+    const trackRes = await updateTeam(
+      new NextRequest("http://localhost:3000/api/teams/team-1", {
+        method: "PATCH",
+        body: JSON.stringify({ trackId: "11111111-1111-4111-8111-111111111111" }),
+      }),
+      { params: Promise.resolve({ id: "team-1" }) }
+    );
+    expect(trackRes.status).toBe(403);
+
+    mockState.submissionWindowOpen = false;
+    const subRes = await saveSubmission(
+      new NextRequest("http://localhost:3000/api/submissions", {
+        method: "PUT",
+        body: JSON.stringify({
+          projectTitle: "Test Project",
+          techStack: "Next.js",
+          description: "Testing that project submissions stay blocked when SUBMISSION_WINDOW_OPEN=false.",
+          githubUrl: "https://github.com/ieee-nirma/hackieee",
+          youtubeUrl: "https://youtu.be/dQw4w9WgXcQ",
+        }),
+      })
+    );
+    expect(subRes.status).toBe(403);
   });
 });

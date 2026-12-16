@@ -4,25 +4,17 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
-  Users,
   Crown,
   Edit3,
+  Lock,
   LogOut,
   Trash2,
   UserMinus,
   PlusCircle,
   Search,
   Upload,
-  CheckCircle2,
-  AlertTriangle,
 } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,10 +49,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  TEAM_AVATARS,
-  isCustomAvatarDataUrl,
-} from "@/app/lib/team-schema";
+import { TEAM_AVATARS, isCustomAvatarDataUrl } from "@/app/lib/team-schema";
 import { compressTeamAvatarFile } from "@/app/lib/avatar-compress";
 import { usePortal } from "@/app/components/portal/PortalProvider";
 import TeamAvatarBadge from "@/app/components/portal/TeamAvatarBadge";
@@ -88,9 +77,6 @@ export default function MyTeamPage() {
   const [compressing, setCompressing] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
 
-  const [kaggleInput, setKaggleInput] = useState<string | null>(null);
-  const [savingKaggle, setSavingKaggle] = useState(false);
-
   const [confirmAction, setConfirmAction] = useState<{
     type: "leave" | "disband" | "kick";
     targetRegId?: number;
@@ -105,41 +91,52 @@ export default function MyTeamPage() {
 
   if (!portalData) return null;
 
-  const { participant, team, timeline } = portalData;
+  const { team, timeline, flags } = portalData;
   const isLocked = timeline.teamFormationLocked;
+  const teamCreationOpen = flags?.teamCreationOpen ?? true;
+  const teamJoiningOpen = flags?.teamJoiningOpen ?? true;
+  const trackSelectionOpen = flags?.trackSelectionOpen ?? true;
 
   if (!team) {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">My Team</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">My Team</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            You do not belong to a team yet.
+            You do not belong to a team yet. Create one or request to join an open squad.
           </p>
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>No Active Team</CardTitle>
-            <CardDescription>
-              Create a new team (even if going solo — a team of 1) or request to join an open team.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-3">
-            <Button asChild>
+        {(isLocked || (!teamCreationOpen && !teamJoiningOpen)) && (
+          <Alert variant="destructive">
+            <Lock className="h-4 w-4" />
+            <AlertTitle>Team Formation Unavailable</AlertTitle>
+            <AlertDescription>
+              {isLocked
+                ? "Team rosters are currently locked."
+                : "Team formation is currently closed."}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        <div className="border-t border-border pt-6 flex flex-wrap gap-3">
+          {teamCreationOpen && !isLocked && (
+            <Button asChild size="sm">
               <Link href="/portal/create">
                 <PlusCircle className="h-4 w-4" />
                 Create a Team
               </Link>
             </Button>
-            <Button asChild variant="outline">
+          )}
+          {teamJoiningOpen && !isLocked && (
+            <Button asChild variant="outline" size="sm">
               <Link href="/portal/join">
                 <Search className="h-4 w-4" />
                 Join a Team
               </Link>
             </Button>
-          </CardContent>
-        </Card>
+          )}
+        </div>
       </div>
     );
   }
@@ -147,10 +144,9 @@ export default function MyTeamPage() {
   const isLeader = team.myRole === "leader";
   const isFull = team.member_count >= team.max_members;
   const slotProgress = Math.min(100, (team.member_count / team.max_members) * 100);
-  const myMemberRow = team.members.find((m) => m.registration_row_id === participant.id);
-  const effectiveKaggle = kaggleInput ?? (myMemberRow?.kaggle_username || "");
   const requiresKaggle = Boolean(team.checklist?.requiresKaggle);
   const mustTransferBeforeLeave = isLeader && team.member_count > 1;
+  const showActionCol = isLeader && team.members.some((m) => m.role !== "leader");
 
   const openEditModal = () => {
     setEditName(team.name);
@@ -225,29 +221,6 @@ export default function MyTeamPage() {
     }
   };
 
-  const handleSaveKaggle = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSavingKaggle(true);
-    try {
-      const res = await fetch("/api/portal/kaggle", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kaggleUsername: effectiveKaggle.trim() }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Failed to save Kaggle username.");
-      }
-      setKaggleInput(null);
-      toast.success("Your Kaggle username has been saved.");
-      await refreshAll();
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to save Kaggle username.");
-    } finally {
-      setSavingKaggle(false);
-    }
-  };
-
   const executeConfirmedAction = async () => {
     if (!confirmAction) return;
     setBusy(true);
@@ -281,27 +254,27 @@ export default function MyTeamPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      {/* Clean Header */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-        <div className="flex items-start gap-3.5">
+        <div className="flex items-start gap-3.5 min-w-0">
           <TeamAvatarBadge avatar={team.avatar} size="lg" />
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl font-bold tracking-tight">{team.name}</h1>
-              <Badge variant="outline" className="font-mono text-xs">
-                {team.team_code}
-              </Badge>
-              <Badge variant={team.checklist?.isComplete ? "success" : "warning"}>
-                {team.checklist?.statusLabel || "Incomplete"}
-              </Badge>
+          <div className="min-w-0">
+            <div className="flex items-baseline gap-2.5 flex-wrap">
+              <h1 className="text-xl sm:text-2xl font-semibold tracking-tight truncate">
+                {team.name}
+              </h1>
+              <span className="font-mono text-xs text-muted-foreground">{team.team_code}</span>
             </div>
-            {team.title && <p className="text-sm text-muted-foreground mt-0.5">{team.title}</p>}
-            <p className="text-sm text-muted-foreground mt-2 max-w-2xl">{team.description}</p>
+            {team.title && (
+              <p className="text-sm text-muted-foreground mt-0.5 truncate">{team.title}</p>
+            )}
+            <p className="text-sm text-muted-foreground mt-2 max-w-[65ch]">{team.description}</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap shrink-0">
-          {isLeader && (
+        {isLeader && (
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
             <Button
               size="sm"
               variant="outline"
@@ -312,252 +285,308 @@ export default function MyTeamPage() {
               <Edit3 className="h-3.5 w-3.5" />
               Edit Team
             </Button>
-          )}
-          {isLeader && (
             <Button asChild size="sm">
               <Link href="/portal/leader">
                 <Crown className="h-3.5 w-3.5" />
                 Leader Console
               </Link>
             </Button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
-      {/* Slots & Open Switch */}
-      <Card>
-        <CardContent className="pt-6 grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-sm">
-              <span className="font-medium flex items-center gap-2">
-                <Users className="h-4 w-4" />
-                Member Slots
-              </span>
-              <span className="font-mono">
-                {team.member_count} of {team.max_members}
-              </span>
-            </div>
-            <Progress value={slotProgress} className="h-2" />
-          </div>
+      {isLocked && (
+        <Alert variant="destructive">
+          <Lock className="h-4 w-4" />
+          <AlertTitle>Team Roster Locked</AlertTitle>
+          <AlertDescription>
+            Rosters, edits, recruiting visibility, and membership changes are locked right now.
+          </AlertDescription>
+        </Alert>
+      )}
 
-          {isLeader && (
-            <div className="flex items-center justify-between rounded-lg border p-3.5">
-              <div className="space-y-0.5 pr-4">
-                <p className="text-sm font-medium">Open to join requests</p>
-                <p className="text-xs text-muted-foreground">
-                  {isFull
-                    ? "Automatically closed because team reached 4/4 members."
-                    : team.is_recruiting
-                      ? "Visible in the Join a Team directory."
-                      : "Hidden from public directory (invite-only)."}
-                </p>
-              </div>
-              <Switch
-                checked={team.is_recruiting && !isFull}
-                disabled={isLocked || isFull}
-                onCheckedChange={handleToggleRecruiting}
-              />
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* My Kaggle Username */}
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div>
-              <CardTitle className="text-base">Your Kaggle Username</CardTitle>
-              <CardDescription className="text-xs">
-                {requiresKaggle
-                  ? "Required for your team's current track. Visible only to you and teammates."
-                  : "Optional for your current track, or add it now in case your team switches tracks."}
-              </CardDescription>
-            </div>
-            {requiresKaggle && !myMemberRow?.kaggle_username && (
-              <Badge variant="warning">Missing Yours</Badge>
-            )}
+      {/* Unified Capacity & Directory Visibility Strip (no nested cages) */}
+      <div className="border-y border-border py-5 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+        <div className="md:col-span-6 space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-mono uppercase tracking-wider text-muted-foreground">
+              Member Slots
+            </span>
+            <span className="font-mono font-medium">
+              {team.member_count} / {team.max_members}
+            </span>
           </div>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSaveKaggle} className="flex flex-col sm:flex-row gap-3 max-w-lg">
-            <Input
-              placeholder="e.g. priyansh_ml"
-              maxLength={60}
-              disabled={isLocked || savingKaggle}
-              value={effectiveKaggle}
-              onChange={(e) => setKaggleInput(e.target.value)}
+          <Progress value={slotProgress} className="h-1.5" />
+        </div>
+
+        {isLeader && (
+          <div className="md:col-span-6 md:border-l md:border-border md:pl-6 flex items-center justify-between gap-4">
+            <div className="space-y-0.5">
+              <p className="text-sm font-medium">Open to join requests</p>
+              <p className="text-xs text-muted-foreground">
+                {isFull
+                  ? "Closed because squad is at capacity."
+                  : team.is_recruiting
+                    ? "Listed publicly in Join a Team."
+                    : "Hidden from public directory (invite-only)."}
+              </p>
+            </div>
+            <Switch
+              checked={team.is_recruiting && !isFull}
+              disabled={isLocked || isFull}
+              onCheckedChange={handleToggleRecruiting}
             />
-            <Button type="submit" disabled={isLocked || savingKaggle}>
-              {savingKaggle ? "Saving..." : "Save Kaggle ID"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+          </div>
+        )}
+      </div>
 
-      {/* Roster Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Team Roster</CardTitle>
-          <CardDescription>
-            Click any teammate to view their verified academic profile. Emails and Kaggle usernames are private to teammates.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="rounded-lg border overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Member</TableHead>
-                  <TableHead>ID</TableHead>
-                  <TableHead>University &amp; Branch</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Kaggle ID</TableHead>
-                  {isLeader && <TableHead className="text-right">Action</TableHead>}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {team.members.map((m) => {
-                  const reg = m.registrations;
-                  if (!reg) return null;
-                  return (
-                    <TableRow key={m.id}>
-                      <TableCell>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setInspectedProfile({
-                              participant: reg,
-                              roleLabel: m.role === "leader" ? "Leader" : "Member",
-                            })
-                          }
-                          className="flex items-center gap-2.5 text-left hover:underline cursor-pointer"
-                        >
-                          <Avatar className="h-8 w-8 border">
-                            <AvatarFallback className="text-xs font-semibold">
-                              {getInitials(reg.full_name)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span className="font-medium text-sm">{reg.full_name}</span>
-                        </button>
-                      </TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground">
+      {/* Team Roster (open section without double Card cages) */}
+      <section className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold">Team Roster</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Click any member name to inspect their verified profile.
+              {requiresKaggle && (trackSelectionOpen || isLocked) && (
+                <>
+                  {" "}
+                  Manage Kaggle handles in{" "}
+                  <Link href="/portal/tracks" className="text-[#f8cf96] hover:underline">
+                    Tracks
+                  </Link>
+                  .
+                </>
+              )}
+            </p>
+          </div>
+        </div>
+
+        {/* Mobile stacked roster view */}
+        <div className="md:hidden border-y border-border divide-y divide-border">
+          {team.members.map((m) => {
+            const reg = m.registrations;
+            if (!reg) return null;
+            return (
+              <div key={m.id} className="py-3.5 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInspectedProfile({
+                        participant: reg,
+                        roleLabel: m.role === "leader" ? "Leader" : "Member",
+                      })
+                    }
+                    className="flex items-center gap-2.5 text-left min-w-0 hover:underline cursor-pointer"
+                  >
+                    <Avatar className="h-8 w-8 border shrink-0">
+                      <AvatarFallback className="text-xs font-semibold">
+                        {getInitials(reg.full_name)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <p className="font-medium text-sm truncate">{reg.full_name}</p>
+                      <p className="font-mono text-[11px] text-muted-foreground">
                         {reg.registration_id}
-                      </TableCell>
-                      <TableCell className="text-xs">
-                        <div className="font-medium">{reg.university}</div>
-                        <div className="text-muted-foreground">
-                          {reg.degree}, {reg.branch} ({reg.year_of_study})
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {m.role === "leader" ? (
-                          <Badge className="gap-1">
-                            <Crown className="h-3 w-3" />
-                            Leader
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline">Member</Badge>
-                        )}
-                      </TableCell>
+                      </p>
+                    </div>
+                  </button>
+
+                  <Badge variant={m.role === "leader" ? "default" : "outline"} className="shrink-0">
+                    {m.role === "leader" ? "Leader" : "Member"}
+                  </Badge>
+                </div>
+
+                <p className="text-xs text-muted-foreground">
+                  {reg.university} &bull; {reg.degree}, {reg.branch} ({reg.year_of_study})
+                </p>
+
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  {requiresKaggle ? (
+                    <span>
+                      Kaggle:{" "}
+                      {m.kaggle_username ? (
+                        <span className="font-mono text-emerald-400">@{m.kaggle_username}</span>
+                      ) : m.role === "leader" ? (
+                        <span className="text-amber-400 font-medium">Leader required</span>
+                      ) : (
+                        <span className="text-muted-foreground">Optional</span>
+                      )}
+                    </span>
+                  ) : (
+                    <span />
+                  )}
+
+                  {isLeader && m.role !== "leader" && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={isLocked}
+                      onClick={() =>
+                        setConfirmAction({
+                          type: "kick",
+                          targetRegId: reg.id,
+                          targetName: reg.full_name,
+                        })
+                      }
+                      className="h-7 px-2 text-destructive hover:text-destructive"
+                    >
+                      Remove
+                    </Button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Desktop table roster view */}
+        <div className="hidden md:block rounded-xl border border-border bg-card overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Member</TableHead>
+                <TableHead>ID</TableHead>
+                <TableHead>University &amp; Branch</TableHead>
+                <TableHead>Role</TableHead>
+                {requiresKaggle && <TableHead>Kaggle ID</TableHead>}
+                {showActionCol && <TableHead className="text-right">Action</TableHead>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {team.members.map((m) => {
+                const reg = m.registrations;
+                if (!reg) return null;
+                return (
+                  <TableRow key={m.id}>
+                    <TableCell>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setInspectedProfile({
+                            participant: reg,
+                            roleLabel: m.role === "leader" ? "Leader" : "Member",
+                          })
+                        }
+                        className="flex items-center gap-2.5 text-left hover:underline cursor-pointer"
+                      >
+                        <Avatar className="h-8 w-8 border">
+                          <AvatarFallback className="text-xs font-semibold">
+                            {getInitials(reg.full_name)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <span className="font-medium text-sm">{reg.full_name}</span>
+                      </button>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground">
+                      {reg.registration_id}
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      <div className="font-medium">{reg.university}</div>
+                      <div className="text-muted-foreground">
+                        {reg.degree}, {reg.branch} ({reg.year_of_study})
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {m.role === "leader" ? (
+                        <Badge className="gap-1">
+                          <Crown className="h-3 w-3" />
+                          Leader
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline">Member</Badge>
+                      )}
+                    </TableCell>
+                    {requiresKaggle && (trackSelectionOpen || isLocked) && (
                       <TableCell>
                         {m.kaggle_username ? (
-                          <Badge variant="success" className="font-mono text-xs gap-1">
-                            <CheckCircle2 className="h-3 w-3" />
-                            {m.kaggle_username}
-                          </Badge>
-                        ) : requiresKaggle ? (
-                          <Badge variant="warning" className="text-xs gap-1">
-                            <AlertTriangle className="h-3 w-3" />
-                            Missing
-                          </Badge>
+                          <span className="font-mono text-xs text-emerald-400">
+                            @{m.kaggle_username}
+                          </span>
+                        ) : m.role === "leader" ? (
+                          <span className="text-xs font-medium text-amber-400">Leader required</span>
                         ) : (
-                          <span className="text-xs text-muted-foreground">—</span>
+                          <span className="text-xs text-muted-foreground">Optional</span>
                         )}
                       </TableCell>
-                      {isLeader && (
-                        <TableCell className="text-right">
-                          {m.role !== "leader" && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              disabled={isLocked}
-                              title={isLocked ? "Locked after deadline" : "Remove member"}
-                              onClick={() =>
-                                setConfirmAction({
-                                  type: "kick",
-                                  targetRegId: reg.id,
-                                  targetName: reg.full_name,
-                                })
-                              }
-                              className="text-destructive hover:text-destructive"
-                            >
-                              <UserMinus className="h-4 w-4" />
-                            </Button>
-                          )}
-                        </TableCell>
-                      )}
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+                    )}
+                    {showActionCol && (
+                      <TableCell className="text-right">
+                        {m.role !== "leader" && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={isLocked}
+                            title={isLocked ? "Locked after deadline" : "Remove member"}
+                            onClick={() =>
+                              setConfirmAction({
+                                type: "kick",
+                                targetRegId: reg.id,
+                                targetName: reg.full_name,
+                              })
+                            }
+                            className="text-destructive hover:text-destructive"
+                          >
+                            <UserMinus className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </TableCell>
+                    )}
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      </section>
 
-      {/* Danger / Leave Zone */}
-      <Card className="border-destructive/30">
-        <CardHeader>
-          <CardTitle className="text-base">Membership Actions</CardTitle>
-          <CardDescription>
+      {/* Clean Membership Footer Actions */}
+      <section className="border-t border-border pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-0.5">
+          <h2 className="text-sm font-semibold">Membership Actions</h2>
+          <p className="text-xs text-muted-foreground">
             {mustTransferBeforeLeave
-              ? "As team leader, transfer leadership in the Leader Console before leaving, or disband the team."
+              ? "Transfer leadership in Leader Console before leaving, or disband the squad."
               : team.member_count === 1
-                ? "You are the sole member. Leaving will delete this team."
-                : "Leave this team to join or create a different squad before the deadline."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-center gap-3">
+                ? "You are the sole member. Leaving deletes this team."
+                : "Leave this squad to join or start another team before the deadline."}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <Button
+            size="sm"
             variant="outline"
             disabled={isLocked || mustTransferBeforeLeave}
-            title={
-              isLocked
-                ? "Rosters are locked after the deadline."
-                : mustTransferBeforeLeave
-                  ? "Transfer leadership to a teammate before leaving."
-                  : undefined
-            }
             onClick={() =>
               setConfirmAction({
                 type: team.member_count === 1 ? "disband" : "leave",
               })
             }
           >
-            <LogOut className="h-4 w-4" />
+            <LogOut className="h-3.5 w-3.5" />
             {team.member_count === 1 ? "Leave & Delete Team" : "Leave Team"}
           </Button>
 
           {mustTransferBeforeLeave && (
-            <Button asChild variant="secondary">
+            <Button asChild size="sm" variant="secondary">
               <Link href="/portal/leader">Transfer Leadership</Link>
             </Button>
           )}
 
           {isLeader && team.member_count > 1 && (
             <Button
+              size="sm"
               variant="destructive"
               disabled={isLocked}
-              title={isLocked ? "Rosters are locked after the deadline." : undefined}
               onClick={() => setConfirmAction({ type: "disband" })}
             >
-              <Trash2 className="h-4 w-4" />
-              Disband Entire Team
+              <Trash2 className="h-3.5 w-3.5" />
+              Disband Team
             </Button>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       {/* Edit Team Dialog */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
@@ -587,7 +616,9 @@ export default function MyTeamPage() {
               </div>
               <div className="flex items-center justify-between rounded-lg border p-2.5 text-xs">
                 <span className="text-muted-foreground">
-                  {isCustomAvatarDataUrl(editAvatar) ? "Custom compressed logo active" : "Or upload logo (<12 KB)"}
+                  {isCustomAvatarDataUrl(editAvatar)
+                    ? "Custom compressed logo active"
+                    : "Or upload logo (<12 KB)"}
                 </span>
                 <label className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 cursor-pointer hover:bg-accent">
                   <Upload className="h-3.5 w-3.5" />
@@ -606,11 +637,7 @@ export default function MyTeamPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>Team Name</Label>
-                <Input
-                  required
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                />
+                <Input required value={editName} onChange={(e) => setEditName(e.target.value)} />
               </div>
               <div className="space-y-1.5">
                 <Label>Team Title</Label>

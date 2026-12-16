@@ -42,11 +42,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - `SHOW_KIRO_IN_ABOUT` (Variant 2: About "Supported by" section above Organised by, default: `false`).
   - `SHOW_KIRO_IN_NAV` (Variant 3: Top-left header bar badge beside navigation, default: `true` — Active).
 
-- **Portal & Team Modular Vercel Flags (Future Time-Based Controls):**
-  - `TEAM_CREATION_OPEN` (Boolean, default: `true` — team creation enabled).
-  - `TEAM_LOCK_ACTIVE` (Boolean, default: `false` — team locking not enforced yet).
-  - `TRACK_SELECTION_OPEN` (Boolean, default: `true` — ML/SWE track selection enabled).
-  - `SUBMISSION_WINDOW_OPEN` (Boolean, default: `true` — submission windows open).
+- **Portal & Team Modular Vercel Flags (Time & Lifecycle Controls):**
+  - `TEAM_CREATION_OPEN` (Boolean, default: `true` — creating new teams enabled).
+  - `TEAM_JOINING_OPEN` (Boolean, default: `true` — join requests, invites, and invite acceptances enabled).
+  - `TEAM_LOCK_ACTIVE` (Boolean, default: `false` — freezes team rosters, creation, edits, and track switches when `true`).
+  - `TRACK_SELECTION_OPEN` (Boolean, default: `true` — ML/SWE track selection enabled; can remain `false` while `TEAM_CREATION_OPEN=true` so squads form first).
+  - `SUBMISSION_WINDOW_OPEN` (Boolean, default: `false` — master manual toggle opening `/portal/submissions` and `/api/submissions`).
+  - `SUBMISSION_LOCK_ACTIVE` (Boolean, default: `false` — freezes submitted projects read-only while keeping submission receipts visible).
+  - `SUBMISSION_SCHEDULE_ENABLED` (Boolean, default: `false` — set `true` later to auto-run submissions cleanly across `SUBMISSION_WINDOW_START` to `SUBMISSION_WINDOW_END`, defaulting to 2–3 Jan 2027 IST).
 
 - **Local Development Fallback Rule:**
   - `app/flags.ts` must always resolve its `defaultValue` and error catch blocks using `getFallbackAuthNavMode()`.
@@ -74,7 +77,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - All Supabase schemas, SQL migrations, RLS policies, and query scripts **must strictly live in the `supabase/` root directory**, never in `docs/`.
   - `supabase/schema.sql`: Base `public.registrations` table schema, indexes, and RLS policies.
   - `supabase/admin-schema.sql`: `public.admin_users` table schema, RLS policies, and Realtime publication setup.
-  - `supabase/teams-schema.sql`: `public.participant_accounts`, `public.teams`, `public.team_members`, `public.team_invites`, atomic RPCs, and Realtime setup.
+  - `supabase/teams-schema.sql`: `public.participant_accounts`, `public.tracks`, `public.portal_config`, `public.teams`, `public.team_members`, `public.team_invites`, `public.project_submissions`, atomic RPCs, and Realtime setup.
   - `supabase/queries.sql`: Pre-written analysis and inspection queries for the Supabase SQL Editor.
 - **Table Immutability:**
   - The live `public.registrations` table is production-critical. Never alter its columns, types, or data schema.

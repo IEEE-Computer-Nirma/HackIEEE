@@ -5,6 +5,7 @@ import {
   getCachedActiveTracks,
   invalidateTeamsDirectoryCache,
 } from "@/app/lib/db-cache";
+import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
 import { updateTeamSchema } from "@/app/lib/team-schema";
 import {
   checkTeamLockGuard,
@@ -51,20 +52,58 @@ export async function PATCH(
     if (trackResp) return trackResp;
   }
 
-  let resolvedTrackId: string | null = parsed.data.trackId ?? null;
-  if (!resolvedTrackId && parsed.data.track) {
-    const tracks = await getCachedActiveTracks();
-    const matched = tracks.find(
-      (t) => t.slug.toLowerCase() === parsed.data.track?.toLowerCase()
-    );
-    if (matched && !matched.id.startsWith("fallback-")) {
-      resolvedTrackId = matched.id;
-    }
+  const tracks = await getCachedActiveTracks();
+  let matchedTrack = parsed.data.trackId
+    ? tracks.find((t) => t.id === parsed.data.trackId) ?? null
+    : null;
+
+  if (!matchedTrack && parsed.data.track) {
+    matchedTrack =
+      tracks.find((t) => t.slug.toLowerCase() === parsed.data.track?.toLowerCase()) ?? null;
   }
+
+  const resolvedTrackId: string | null =
+    matchedTrack && !matchedTrack.id.startsWith("fallback-")
+      ? matchedTrack.id
+      : parsed.data.trackId && !parsed.data.trackId.startsWith("fallback-")
+        ? parsed.data.trackId
+        : null;
 
   const clearTrack =
     parsed.data.clearTrack === true ||
     (parsed.data.trackId === null && parsed.data.track === null);
+
+  const submittedLeaderKaggle = (parsed.data.leaderKaggleId ?? parsed.data.kaggleId ?? "").trim();
+  const requiresKaggleForNextTrack = Boolean(
+    matchedTrack?.requires_kaggle || parsed.data.track === "ML"
+  );
+
+  if (isChangingTrack && !clearTrack && requiresKaggleForNextTrack && !submittedLeaderKaggle) {
+    const supabase = getSupabaseAdminClient();
+    const { data: leaderMember } = supabase
+      ? await supabase
+          .from("team_members")
+          .select("kaggle_username")
+          .eq("team_id", id)
+          .eq("registration_row_id", auth.registration.id)
+          .maybeSingle()
+      : { data: null };
+
+    const existingLeaderKaggle =
+      typeof leaderMember?.kaggle_username === "string"
+        ? leaderMember.kaggle_username.trim()
+        : "";
+
+    if (!existingLeaderKaggle) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Team Leader Kaggle ID is compulsory for this track.",
+        },
+        { status: 400 }
+      );
+    }
+  }
 
   const { data: rpcRes, error: rpcErr } = await callPortalRpc(
     "update_team_details_and_track",
@@ -83,14 +122,110 @@ export async function PATCH(
   );
 
   if (rpcErr) {
-    return NextResponse.json({ success: false, error: rpcErr.message }, { status: 500 });
-  }
+    const missingRpc =
+      rpcErr.code === "PGRST202" || rpcErr.message.includes("update_team_details_and_track");
+    if (!missingRpc) {
+      return NextResponse.json({ success: false, error: rpcErr.message }, { status: 500 });
+    }
 
-  if (!rpcRes?.success) {
+    // Legacy fallback if teams-schema.sql hasn't added update_team_details_and_track yet
+    const supabase = getSupabaseAdminClient();
+    if (!supabase) {
+      return NextResponse.json({ success: false, error: "Database unavailable." }, { status: 500 });
+    }
+
+    const { data: teamRow } = await supabase
+      .from("teams")
+      .select("id, leader_registration_row_id, is_locked, member_count, max_members")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (!teamRow) {
+      return NextResponse.json({ success: false, error: "Team not found." }, { status: 404 });
+    }
+    if (teamRow.leader_registration_row_id !== auth.registration.id) {
+      return NextResponse.json(
+        { success: false, error: "Only the team leader can update team details." },
+        { status: 403 }
+      );
+    }
+    if (teamRow.is_locked) {
+      return NextResponse.json({ success: false, error: "Team is locked." }, { status: 403 });
+    }
+
+    const patchPayload: Record<string, unknown> = {
+      updated_at: new Date().toISOString(),
+    };
+    if (parsed.data.name !== undefined) patchPayload.name = parsed.data.name.trim();
+    if (parsed.data.title !== undefined) patchPayload.title = parsed.data.title?.trim() || null;
+    if (parsed.data.avatar !== undefined) patchPayload.avatar = parsed.data.avatar;
+    if (parsed.data.description !== undefined) {
+      patchPayload.description = parsed.data.description.trim();
+    }
+    if (parsed.data.isRecruiting !== undefined) {
+      patchPayload.is_recruiting =
+        teamRow.member_count >= teamRow.max_members ? false : parsed.data.isRecruiting;
+    }
+    if (clearTrack) {
+      patchPayload.track_preference = null;
+    } else if (matchedTrack) {
+      patchPayload.track_preference = matchedTrack.slug.toUpperCase();
+    } else if (parsed.data.track) {
+      patchPayload.track_preference = parsed.data.track;
+    }
+
+    const { error: fallbackErr } = await supabase.from("teams").update(patchPayload).eq("id", id);
+    if (fallbackErr) {
+      return NextResponse.json(
+        { success: false, error: fallbackErr.message || "Could not update team." },
+        { status: fallbackErr.code === "23505" ? 409 : 500 }
+      );
+    }
+  } else if (!rpcRes?.success) {
     return NextResponse.json(
       { success: false, error: rpcRes?.error || "Could not update team." },
       { status: rpcRes?.error?.includes("name") ? 409 : 403 }
     );
+  }
+
+  // Persist compulsory leader Kaggle ID & any optional teammate Kaggle IDs supplied in the track dialog
+  const kaggleUpdates: Array<{ regId: number; kaggle: string }> = [];
+  if (submittedLeaderKaggle) {
+    kaggleUpdates.push({ regId: auth.registration.id, kaggle: submittedLeaderKaggle });
+  }
+  if (parsed.data.memberKaggleIds) {
+    for (const entry of parsed.data.memberKaggleIds) {
+      if (entry.registrationRowId === auth.registration.id && submittedLeaderKaggle) continue;
+      kaggleUpdates.push({
+        regId: entry.registrationRowId,
+        kaggle: entry.kaggleUsername.trim(),
+      });
+    }
+  }
+
+  if (kaggleUpdates.length > 0) {
+    const supabase = getSupabaseAdminClient();
+    for (const item of kaggleUpdates) {
+      const { data: kRes, error: kErr } = await callPortalRpc("set_member_kaggle_username", {
+        p_team_id: id,
+        p_actor_reg_id: auth.registration.id,
+        p_kaggle_username: item.kaggle || null,
+        p_target_reg_id: item.regId,
+      });
+
+      if (kErr && supabase) {
+        await supabase
+          .from("team_members")
+          .update({ kaggle_username: item.kaggle || null })
+          .eq("team_id", id)
+          .eq("registration_row_id", item.regId);
+      } else if (kRes && !kRes.success) {
+        return NextResponse.json(
+          { success: false, error: kRes.error || "Could not save Kaggle ID." },
+          { status: 400 }
+        );
+      }
+    }
   }
 
   await invalidateTeamsDirectoryCache(id);

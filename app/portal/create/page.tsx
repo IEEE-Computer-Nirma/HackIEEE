@@ -35,6 +35,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   TEAM_AVATARS,
@@ -63,6 +72,11 @@ const createTeamFormSchema = z.object({
     .min(10, "Description must be at least 10 characters.")
     .max(350, "Description cannot exceed 350 characters."),
   trackId: z.string(),
+  leaderKaggleId: z
+    .string()
+    .trim()
+    .max(60, "Kaggle ID cannot exceed 60 characters.")
+    .optional(),
   isRecruiting: z.boolean(),
   inviteEmailsRaw: z.string().optional(),
   inviteMessage: z.string().trim().max(300, "Message cannot exceed 300 characters.").optional(),
@@ -75,6 +89,10 @@ export default function CreateTeamPage() {
   const { portalData, refreshAll } = usePortal();
   const [compressing, setCompressing] = useState(false);
   const [compressedLabel, setCompressedLabel] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [kaggleDialogOpen, setKaggleDialogOpen] = useState(false);
+  const [kaggleDraft, setKaggleDraft] = useState("");
+  const [kaggleDraftError, setKaggleDraftError] = useState<string | null>(null);
 
   const form = useForm<CreateTeamFormValues>({
     resolver: zodResolver(createTeamFormSchema),
@@ -84,6 +102,7 @@ export default function CreateTeamPage() {
       avatar: "sand-crest",
       description: "",
       trackId: "none",
+      leaderKaggleId: "",
       isRecruiting: true,
       inviteEmailsRaw: "",
       inviteMessage: "",
@@ -91,21 +110,26 @@ export default function CreateTeamPage() {
   });
 
   const currentAvatar = useWatch({ control: form.control, name: "avatar" });
+  const selectedTrackId = useWatch({ control: form.control, name: "trackId" });
+  const savedLeaderKaggle = useWatch({ control: form.control, name: "leaderKaggleId" });
   const isCustomAvatar = isCustomAvatarDataUrl(currentAvatar);
   const submitting = form.formState.isSubmitting;
 
   if (!portalData) return null;
 
-  const { team, tracks, timeline, flags } = portalData;
+  const { participant, team, tracks, timeline, flags } = portalData;
+  const selectedTrackObj =
+    selectedTrackId !== "none" ? tracks.find((t) => t.id === selectedTrackId) ?? null : null;
   const isLocked = timeline.teamFormationLocked;
   const teamCreationOpen = flags?.teamCreationOpen ?? true;
+  const teamJoiningOpen = flags?.teamJoiningOpen ?? true;
   const trackSelectionOpen = flags?.trackSelectionOpen ?? true;
   const disabledReason = team
     ? "You already belong to a team. Leave or disband your current team first."
     : isLocked
-      ? "Team creation is disabled because the deadline has passed."
+      ? "Team creation is disabled because team lock is active."
       : !teamCreationOpen
-        ? "Team creation is currently closed by organizers."
+        ? "Team creation is currently closed."
         : null;
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -125,7 +149,44 @@ export default function CreateTeamPage() {
     }
   };
 
+  const handleTrackSelect = (nextTrackId: string) => {
+    form.setValue("trackId", nextTrackId, { shouldValidate: true });
+    const nextTrack = tracks.find((t) => t.id === nextTrackId);
+    if (nextTrack?.requires_kaggle) {
+      setKaggleDraftError(null);
+      setKaggleDraft(form.getValues("leaderKaggleId") || "");
+      setKaggleDialogOpen(true);
+    }
+  };
+
+  const handleSaveKagglePopup = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = kaggleDraft.trim();
+    if (!clean) {
+      setKaggleDraftError("Team Leader Kaggle ID is compulsory for this track.");
+      return;
+    }
+    if (!/^[A-Za-z0-9_-]{1,60}$/.test(clean)) {
+      setKaggleDraftError(
+        "Kaggle ID may only contain letters, numbers, underscores, and hyphens."
+      );
+      return;
+    }
+    form.setValue("leaderKaggleId", clean, { shouldValidate: true });
+    setKaggleDraftError(null);
+    setKaggleDialogOpen(false);
+    setSubmitError(null);
+  };
+
   const onSubmit = async (values: CreateTeamFormValues) => {
+    setSubmitError(null);
+    if (selectedTrackObj?.requires_kaggle && !values.leaderKaggleId?.trim()) {
+      setKaggleDraftError("Team Leader Kaggle ID is compulsory for the selected track.");
+      setKaggleDraft("");
+      setKaggleDialogOpen(true);
+      return;
+    }
+
     const inviteEmails = (values.inviteEmailsRaw || "")
       .split(/[\s,;]+/)
       .map((s) => s.trim().toLowerCase())
@@ -141,6 +202,7 @@ export default function CreateTeamPage() {
           avatar: values.avatar,
           description: values.description,
           trackId: values.trackId !== "none" ? values.trackId : null,
+          leaderKaggleId: values.leaderKaggleId?.trim() || undefined,
           isRecruiting: values.isRecruiting,
           inviteEmails,
           inviteMessage: values.inviteMessage || undefined,
@@ -155,7 +217,9 @@ export default function CreateTeamPage() {
       await refreshAll();
       router.push("/portal/team");
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to create team.");
+      const msg = err instanceof Error ? err.message : "Failed to create team.";
+      setSubmitError(msg);
+      toast.error(msg);
     }
   };
 
@@ -181,11 +245,18 @@ export default function CreateTeamPage() {
           <AlertTitle>Cannot Create Team</AlertTitle>
           <AlertDescription className="flex items-center justify-between gap-3 flex-wrap">
             <span>{disabledReason}</span>
-            {team && (
-              <Button asChild size="sm" variant="outline">
-                <Link href="/portal/team">Go to My Team</Link>
-              </Button>
-            )}
+            <div className="flex gap-2">
+              {team && (
+                <Button asChild size="sm" variant="outline">
+                  <Link href="/portal/team">Go to My Team</Link>
+                </Button>
+              )}
+              {!team && teamJoiningOpen && !isLocked && (
+                <Button asChild size="sm" variant="outline">
+                  <Link href="/portal/join">Join Existing Team</Link>
+                </Button>
+              )}
+            </div>
           </AlertDescription>
         </Alert>
       )}
@@ -343,38 +414,61 @@ export default function CreateTeamPage() {
                 )}
               />
 
-              <FormField
-                control={form.control}
-                name="trackId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Hackathon Track (Changeable until deadline)</FormLabel>
-                    <Select
-                      value={field.value}
-                      onValueChange={field.onChange}
-                      disabled={Boolean(disabledReason) || !trackSelectionOpen || submitting}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Decide later" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="none">Decide later</SelectItem>
-                        {tracks.map((t) => (
-                          <SelectItem key={t.id} value={t.id}>
-                            {t.name} {t.requires_kaggle ? "(Kaggle ID required)" : ""}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormDescription>
-                      If you pick a track that requires Kaggle, every team member must add their Kaggle username.
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              {trackSelectionOpen && (
+                <FormField
+                  control={form.control}
+                  name="trackId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Hackathon Track (Changeable until deadline)</FormLabel>
+                      <Select
+                        value={field.value}
+                        onValueChange={handleTrackSelect}
+                        disabled={Boolean(disabledReason) || submitting}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Decide later" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="none">Decide later</SelectItem>
+                          {tracks.map((t) => (
+                            <SelectItem key={t.id} value={t.id}>
+                              {t.name} {t.requires_kaggle ? "(Leader Kaggle ID required)" : ""}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormDescription className="flex flex-wrap items-center justify-between gap-2">
+                        <span>
+                          {selectedTrackObj?.requires_kaggle
+                            ? "Kaggle ID is compulsory for the Team Leader and optional for teammates."
+                            : "Optional now — choose SWE or ML whenever your team is ready."}
+                        </span>
+                        {selectedTrackObj?.requires_kaggle && (
+                          <Button
+                            type="button"
+                            variant="link"
+                            size="sm"
+                            className="h-auto p-0 text-xs text-[#f8cf96]"
+                            onClick={() => {
+                              setKaggleDraftError(null);
+                              setKaggleDraft(savedLeaderKaggle || "");
+                              setKaggleDialogOpen(true);
+                            }}
+                          >
+                            {savedLeaderKaggle
+                              ? `Leader Kaggle: @${savedLeaderKaggle} (Edit)`
+                              : "Add Leader Kaggle ID"}
+                          </Button>
+                        )}
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
 
               <FormField
                 control={form.control}
@@ -439,6 +533,13 @@ export default function CreateTeamPage() {
                 />
               </div>
 
+              {submitError && (
+                <Alert variant="destructive">
+                  <AlertTitle>Team Creation Failed</AlertTitle>
+                  <AlertDescription>{submitError}</AlertDescription>
+                </Alert>
+              )}
+
               <div className="flex items-center gap-3 pt-2">
                 <Button type="submit" disabled={Boolean(disabledReason) || submitting}>
                   {!submitting && <PlusCircle className="h-4 w-4" />}
@@ -452,6 +553,53 @@ export default function CreateTeamPage() {
           </Form>
         </CardContent>
       </Card>
+
+      <Dialog open={kaggleDialogOpen} onOpenChange={setKaggleDialogOpen}>
+        <DialogContent className="portal-dune sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              Leader Kaggle ID for {selectedTrackObj?.name || "Selected Track"}
+            </DialogTitle>
+            <DialogDescription>
+              A Kaggle username is <strong>compulsory for the Team Leader</strong> and{" "}
+              <strong>optional for teammates</strong> joining later.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveKagglePopup} className="space-y-4">
+            {kaggleDraftError && (
+              <Alert variant="destructive">
+                <AlertDescription>{kaggleDraftError}</AlertDescription>
+              </Alert>
+            )}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="create-leader-kaggle">
+                Team Leader Kaggle ID ({participant.full_name}) *
+              </Label>
+              <Input
+                id="create-leader-kaggle"
+                required
+                placeholder="e.g. priyansh_ml"
+                maxLength={60}
+                value={kaggleDraft}
+                onChange={(e) => setKaggleDraft(e.target.value)}
+              />
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setKaggleDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit">Save Kaggle ID</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
