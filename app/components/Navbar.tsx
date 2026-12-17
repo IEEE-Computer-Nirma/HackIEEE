@@ -31,21 +31,25 @@ export default function Navbar({
   // Resolve mode: default to registration_only (or none if registration is explicitly false)
   const mode: AuthNavMode =
     authNavMode ?? (isRegistrationActive ? "registration_only" : "none");
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const pathname = usePathname();
+  const [mobileMenuState, setMobileMenuState] = useState<{
+    open: boolean;
+    path: string | null;
+  }>({ open: false, path: null });
+  const isMobileMenuOpen = mobileMenuState.open && mobileMenuState.path === pathname;
+  const setIsMobileMenuOpen = (open: boolean) =>
+    setMobileMenuState({ open, path: open ? pathname : null });
   const isHome = pathname === "/";
-  const isAuthPage = pathname === "/register" || pathname === "/login";
+  const isAuthPage =
+    pathname === "/register" ||
+    pathname === "/login" ||
+    pathname?.startsWith("/portal");
 
   const [active, setActive] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);
   const [onHero, setOnHero] = useState(isHome);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Close mobile menu when pathname changes
-  useEffect(() => {
-    setIsMobileMenuOpen(false);
-  }, [pathname]);
 
   /* Top bar: hide while scrolling down, return on scroll up. */
   useEffect(() => {
@@ -86,8 +90,8 @@ export default function Navbar({
     if (toastTimer.current) clearTimeout(toastTimer.current);
   }, []);
 
-  // Suppress landing page topbar on admin, standalone registration & login pages
-  if (pathname?.startsWith("/admin") || isAuthPage) {
+  // Suppress landing page topbar on admin, terms, standalone registration & login pages
+  if (pathname?.startsWith("/admin") || pathname === "/terms" || isAuthPage) {
     return null;
   }
 
@@ -134,29 +138,6 @@ export default function Navbar({
         className={`fixed inset-0 z-[60] bg-bg/95 backdrop-blur-xl flex flex-col items-center justify-center transition-all duration-500 md:hidden ${isMobileMenuOpen ? 'opacity-100 visible pointer-events-auto' : 'opacity-0 invisible pointer-events-none'}`}
       >
         <div className="flex flex-col items-center gap-7 text-2xl font-medium mt-12 w-full px-6">
-          {showKiroInNav && (
-            <a
-              href="https://kiro.dev"
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="topbar-kiro-badge !inline-flex mb-2"
-              aria-label="Supported by KIRO - kiro.dev"
-            >
-              <span className="topbar-kiro-badge__label">Supported by</span>
-              <span className="topbar-kiro-badge__divider" aria-hidden="true" />
-              <span className="topbar-kiro-badge__logo-wrap">
-                <Image
-                  src="/collab/kiro-logo.png"
-                  alt="KIRO"
-                  width={2000}
-                  height={511}
-                  unoptimized
-                  className="topbar-kiro-badge__logo"
-                />
-              </span>
-            </a>
-          )}
           {links.map((l) => (
             <SmoothLink
               key={l.label}

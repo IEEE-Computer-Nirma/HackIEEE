@@ -18,6 +18,7 @@ export interface RegistrationFormData {
   phoneNumber: string;
   personalEmail: string;
   collegeEmail?: string;
+  password?: string;
 
   // Step 2: Academic
   university: string;
@@ -50,6 +51,7 @@ export const initialRegistrationFormData: RegistrationFormData = {
   phoneNumber: "",
   personalEmail: "",
   collegeEmail: "",
+  password: "",
 
   // Step 2
   university: "",
@@ -99,6 +101,10 @@ export const step1PersonalSchema = z.object({
       (val) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
       "Please enter a valid college / student email address"
     ),
+  password: z
+    .string()
+    .min(8, "Create a password of at least 8 characters that you can remember")
+    .max(72, "Password must be at most 72 characters"),
 });
 
 export const step2AcademicSchema = z.object({
@@ -173,6 +179,14 @@ export const step4AdditionalSchema = z.object({
 export const fullRegistrationSchema = z
   .object({
     ...step1PersonalSchema.shape,
+    password: z
+      .string()
+      .refine(
+        (val) => val === "" || (val.length >= 8 && val.length <= 72),
+        "Password must be 8-72 characters"
+      )
+      .optional()
+      .default(""),
     ...step2AcademicSchema.shape,
     ...membershipBaseSchema.shape,
     ...step4AdditionalSchema.shape,

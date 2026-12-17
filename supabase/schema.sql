@@ -38,10 +38,10 @@ CREATE INDEX IF NOT EXISTS idx_registrations_registration_id ON public.registrat
 CREATE INDEX IF NOT EXISTS idx_registrations_university ON public.registrations(university);
 CREATE INDEX IF NOT EXISTS idx_registrations_is_ieee_member ON public.registrations(is_ieee_member);
 
--- 3. Row Level Security (RLS) setup
+-- 3. Row Level Security (RLS) setup (Zero anonymous reads or writes)
 ALTER TABLE public.registrations ENABLE ROW LEVEL SECURITY;
 
--- Policy 1: Service role has full unrestricted access (used by backend API)
+-- Policy 1: Service role has full unrestricted access (used by backend API routes)
 DROP POLICY IF EXISTS "Service role full access on registrations" ON public.registrations;
 CREATE POLICY "Service role full access on registrations"
   ON public.registrations
@@ -50,30 +50,22 @@ CREATE POLICY "Service role full access on registrations"
   USING (true)
   WITH CHECK (true);
 
--- Policy 2: Allow anonymous/public submissions via the frontend API if anon key is used
+-- Policy 2: Authenticated participants may read ONLY their own registration record
 DROP POLICY IF EXISTS "Allow public registration insert" ON public.registrations;
-CREATE POLICY "Allow public registration insert"
-  ON public.registrations
-  FOR INSERT
-  TO anon, authenticated
-  WITH CHECK (true);
-
--- Policy 3: Allow users to view their own registration details by email
 DROP POLICY IF EXISTS "Allow users to read own registration" ON public.registrations;
-CREATE POLICY "Allow users to read own registration"
+DROP POLICY IF EXISTS "Allow public registration update" ON public.registrations;
+DROP POLICY IF EXISTS "Authenticated users read own registration" ON public.registrations;
+CREATE POLICY "Authenticated users read own registration"
   ON public.registrations
   FOR SELECT
-  TO anon, authenticated
-  USING (true);
-
--- Policy 4: Allow updating existing registration on conflict
-DROP POLICY IF EXISTS "Allow public registration update" ON public.registrations;
-CREATE POLICY "Allow public registration update"
-  ON public.registrations
-  FOR UPDATE
-  TO anon, authenticated
-  USING (true)
-  WITH CHECK (true);
+  TO authenticated
+  USING (
+    lower(email) = lower(auth.jwt() ->> 'email')
+    OR (
+      college_email IS NOT NULL
+      AND lower(college_email) = lower(auth.jwt() ->> 'email')
+    )
+  );
 
 -- ==============================================================================
 -- Schema ready! Any participant registration submitted via /register will now

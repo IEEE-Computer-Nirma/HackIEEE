@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
 import { isRegistrationOpen } from "@/app/flags";
+import {
+  CACHE_TTLS,
+  getCachedRegistrationByEmail,
+} from "@/app/lib/db-cache";
+import { checkRateLimit } from "@/app/lib/redis";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +21,34 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    const clientIp =
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      req.headers.get("x-real-ip") ||
+      "unknown";
+
+    const rl = await checkRateLimit({
+      bucket: "check-email",
+      identifier: `ip:${clientIp}`,
+      limit: 30,
+      windowSeconds: 60,
+    });
+
+    if (!rl.allowed) {
+      return NextResponse.json(
+        {
+          exists: false,
+          conflicts: { personalEmail: false, collegeEmail: false },
+          error: "Too many email checks. Please wait a moment.",
+        },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
-    const rawPersonal = typeof body.personalEmail === "string" ? body.personalEmail.trim().toLowerCase() : "";
-    const rawCollege = typeof body.collegeEmail === "string" ? body.collegeEmail.trim().toLowerCase() : "";
+    const rawPersonal =
+      typeof body.personalEmail === "string" ? body.personalEmail.trim().toLowerCase() : "";
+    const rawCollege =
+      typeof body.collegeEmail === "string" ? body.collegeEmail.trim().toLowerCase() : "";
 
     if (!rawPersonal && !rawCollege) {
       return NextResponse.json({
@@ -37,39 +67,21 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    let personalConflict = false;
-    let collegeConflict = false;
+    const [personalRes, collegeRes] = await Promise.all([
+      rawPersonal
+        ? getCachedRegistrationByEmail(rawPersonal, {
+            cacheNegativeSeconds: CACHE_TTLS.registrationNegativeSeconds,
+          })
+        : Promise.resolve({ registration: null }),
+      rawCollege
+        ? getCachedRegistrationByEmail(rawCollege, {
+            cacheNegativeSeconds: CACHE_TTLS.registrationNegativeSeconds,
+          })
+        : Promise.resolve({ registration: null }),
+    ]);
 
-    // Check personal email if provided
-    if (rawPersonal) {
-      const { data: personalMatches, error: pErr } = await supabase
-        .from("registrations")
-        .select("id, email, college_email")
-        .or(`email.ilike.${rawPersonal},college_email.ilike.${rawPersonal}`)
-        .limit(1);
-
-      if (pErr) {
-        console.error("[Check Email API] Error checking personal email:", pErr);
-      } else if (personalMatches && personalMatches.length > 0) {
-        personalConflict = true;
-      }
-    }
-
-    // Check college / student email if provided
-    if (rawCollege) {
-      const { data: collegeMatches, error: cErr } = await supabase
-        .from("registrations")
-        .select("id, email, college_email")
-        .or(`email.ilike.${rawCollege},college_email.ilike.${rawCollege}`)
-        .limit(1);
-
-      if (cErr) {
-        console.error("[Check Email API] Error checking college email:", cErr);
-      } else if (collegeMatches && collegeMatches.length > 0) {
-        collegeConflict = true;
-      }
-    }
-
+    const personalConflict = Boolean(personalRes.registration);
+    const collegeConflict = Boolean(collegeRes.registration);
     const exists = personalConflict || collegeConflict;
 
     return NextResponse.json({

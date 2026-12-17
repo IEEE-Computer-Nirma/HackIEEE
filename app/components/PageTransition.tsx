@@ -121,13 +121,16 @@ export default function PageTransition() {
       const raw = anchor.getAttribute("href");
       if (!raw || raw.startsWith("#")) return;
 
-      // Never delay or block auth and registration routes with transition curtain
-      if (
-        raw.startsWith("/register") ||
-        raw.startsWith("/login") ||
-        raw === "/register" ||
-        raw === "/login"
-      ) {
+      const currentPath = window.location.pathname;
+      const isNoTransitionPath = (p: string) =>
+        p.startsWith("/portal") ||
+        p.startsWith("/register") ||
+        p.startsWith("/registration") ||
+        p.startsWith("/login") ||
+        p.startsWith("/admin");
+
+      // Never delay or hijack auth, registration, admin, or Participants Portal routes
+      if (isNoTransitionPath(currentPath) || isNoTransitionPath(raw)) {
         return;
       }
 
@@ -167,6 +170,16 @@ export default function PageTransition() {
     const id = setTimeout(() => revealRef.current?.(), 160);
     return () => clearTimeout(id);
   }, [pathname]);
+
+  if (
+    pathname?.startsWith("/portal") ||
+    pathname?.startsWith("/register") ||
+    pathname?.startsWith("/registration") ||
+    pathname?.startsWith("/login") ||
+    pathname?.startsWith("/admin")
+  ) {
+    return null;
+  }
 
   return (
     <div ref={rootRef} className="page-curtain" aria-hidden="true">

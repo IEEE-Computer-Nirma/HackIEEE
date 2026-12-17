@@ -49,9 +49,10 @@ function Dialog({ open: controlledOpen, onOpenChange, children }: DialogProps) {
 
 function DialogTrigger({
   children,
-  asChild,
+  asChild: _asChild,
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { asChild?: boolean }) {
+  void _asChild;
   const { setOpen } = useDialog();
   return (
     <button
@@ -68,14 +69,14 @@ function DialogPortal({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-interface DialogOverlayProps extends React.HTMLAttributes<HTMLDivElement> {}
+type DialogOverlayProps = React.HTMLAttributes<HTMLDivElement>;
 
 const DialogOverlay = React.forwardRef<HTMLDivElement, DialogOverlayProps>(
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
       className={cn(
-        "fixed inset-0 z-50 bg-black/80 backdrop-blur-sm transition-opacity animate-in fade-in-0 duration-200",
+        "fixed inset-0 z-50 bg-black/80 backdrop-blur-sm",
         className
       )}
       {...props}
@@ -128,7 +129,7 @@ const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
             className={cn(
-              "relative w-full max-w-lg rounded-xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl text-zinc-100 transition-all duration-200 animate-in fade-in-0 zoom-in-95",
+              "relative w-full max-w-lg rounded-xl border border-border bg-card p-6 shadow-2xl text-card-foreground",
               className
             )}
             {...props}
@@ -137,7 +138,7 @@ const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="absolute right-4 top-4 rounded-sm text-zinc-400 opacity-70 transition-opacity hover:opacity-100 hover:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-zinc-400 disabled:pointer-events-none"
+              className="absolute right-4 top-4 rounded-sm text-muted-foreground opacity-80 hover:opacity-100 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none"
             >
               <X className="h-4 w-4" />
               <span className="sr-only">Close</span>
@@ -157,7 +158,7 @@ function DialogHeader({
   return (
     <div
       className={cn(
-        "flex flex-col space-y-1.5 text-center sm:text-left border-b border-zinc-800/80 pb-4",
+        "flex flex-col space-y-1.5 text-center sm:text-left border-b border-border pb-4",
         className
       )}
       {...props}
@@ -173,7 +174,7 @@ function DialogFooter({
   return (
     <div
       className={cn(
-        "flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2 border-t border-zinc-800/80 pt-4 mt-6",
+        "flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2 border-t border-border pt-4 mt-6",
         className
       )}
       {...props}
@@ -189,7 +190,7 @@ const DialogTitle = React.forwardRef<
   <h2
     ref={ref}
     className={cn(
-      "text-lg font-semibold leading-none tracking-tight text-zinc-100",
+      "text-lg font-semibold leading-none tracking-tight text-foreground",
       className
     )}
     {...props}
@@ -203,7 +204,7 @@ const DialogDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <p
     ref={ref}
-    className={cn("text-xs text-zinc-400", className)}
+    className={cn("text-xs text-muted-foreground", className)}
     {...props}
   />
 ));

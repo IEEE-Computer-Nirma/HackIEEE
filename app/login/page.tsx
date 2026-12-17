@@ -2,10 +2,14 @@
 
 import React, { useState, Suspense } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/app/lib/supabase/client";
-import { ArrowRight, Lock, Mail, ShieldAlert, Loader2 } from "lucide-react";
+import { ArrowRight, Lock, Mail, ShieldAlert, CheckCircle2, ArrowLeft, KeyRound } from "lucide-react";
 import { useAuthNav } from "@/app/components/AuthProvider";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 function GoogleIcon() {
   return (
@@ -30,15 +34,8 @@ function GoogleIcon() {
   );
 }
 
-function GithubIcon() {
-  return (
-    <svg className="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24">
-      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
-    </svg>
-  );
-}
-
 function LoginFormContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const { registrationOpen } = useAuthNav();
   const errorParam = searchParams.get("error");
@@ -46,29 +43,29 @@ function LoginFormContent() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [socialLoading, setSocialLoading] = useState<string | null>(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(
     errorParam === "auth_failed" ? "Authentication was cancelled or failed. Please try again." : null
   );
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const handleSocialSignIn = async (provider: "google" | "github") => {
+  const handleGoogleSignIn = async () => {
     try {
-      setSocialLoading(provider);
+      setGoogleLoading(true);
       setErrorMessage(null);
       const supabase = getSupabaseBrowserClient();
       const origin = typeof window !== "undefined" ? window.location.origin : "";
       const { error } = await supabase.auth.signInWithOAuth({
-        provider,
+        provider: "google",
         options: {
-          redirectTo: `${origin}/auth/callback?next=/`,
+          redirectTo: `${origin}/auth/callback?next=/portal`,
         },
       });
       if (error) throw error;
     } catch (err: unknown) {
-      const errorMsg = err instanceof Error ? err.message : `Failed to sign in with ${provider}`;
+      const errorMsg = err instanceof Error ? err.message : "Failed to sign in with Google";
       setErrorMessage(errorMsg);
-      setSocialLoading(null);
+      setGoogleLoading(false);
     }
   };
 
@@ -80,18 +77,27 @@ function LoginFormContent() {
     try {
       const supabase = getSupabaseBrowserClient();
       const { error } = await supabase.auth.signInWithPassword({
-        email,
+        email: email.trim().toLowerCase(),
         password,
       });
 
-      if (error) throw error;
+      if (error) {
+        if (error.message.toLowerCase().includes("invalid login credentials")) {
+          throw new Error(
+            "Invalid email or password. Make sure you use the email you registered with, or sign in directly with Google."
+          );
+        }
+        throw error;
+      }
 
-      setSuccessMessage("Signed in successfully! Redirecting...");
-      setTimeout(() => {
-        window.location.href = "/";
-      }, 800);
+      setSuccessMessage("Verified. Opening Participant Portal...");
+      router.push("/portal");
+      router.refresh();
     } catch (err: unknown) {
-      const errorMsg = err instanceof Error ? err.message : "Invalid credentials. Please verify your email and password.";
+      const errorMsg =
+        err instanceof Error
+          ? err.message
+          : "Invalid credentials. Please verify your registration email and password.";
       setErrorMessage(errorMsg);
     } finally {
       setLoading(false);
@@ -99,137 +105,199 @@ function LoginFormContent() {
   };
 
   return (
-    <div className="w-full max-w-md mx-auto space-y-6">
-      {/* Top Breadcrumb */}
-      <div className="flex items-center justify-between text-xs font-mono text-white/50">
-        <Link href="/" className="hover:text-white transition-colors">
-          ← Back to HackIEEE
-        </Link>
-        <span className="uppercase tracking-widest text-[#a9d8de]">
-          Sign In
-        </span>
+    <div className="w-full max-w-6xl mx-auto">
+      <div className="mb-4 md:mb-0 md:absolute md:top-5 md:left-6 z-10">
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="h-9 gap-2 border-[#f8cf96]/22 bg-[#140e0a] text-[#f3e6cf] hover:bg-[#1f160e] hover:border-[#f8cf96]/40 hover:text-[#f8cf96]"
+        >
+          <Link href="/">
+            <ArrowLeft className="h-4 w-4 text-[#e2822f]" />
+            <span>Home</span>
+          </Link>
+        </Button>
       </div>
 
-      <div className="rounded-[28px] border border-white/10 bg-[#0a0a0a] p-8 sm:p-10 shadow-2xl space-y-6">
-        <div>
-          <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            Sign In
-          </h2>
-          <p className="text-xs sm:text-sm text-white/60 mt-1.5">
-            Access your registration details and event passes.
-          </p>
-        </div>
+      <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center">
+        {/* Left Architectural Editorial Dossier */}
+        <section className="lg:col-span-6 space-y-5">
+          <div className="space-y-2.5">
+            <h1 className="font-display text-4xl sm:text-5xl tracking-[0.04em] text-[#f8cf96] leading-[1.08]">
+              HACKieee
+            </h1>
 
-        {/* Social Auth */}
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={() => handleSocialSignIn("google")}
-            disabled={Boolean(socialLoading)}
-            className="flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-white text-xs font-medium transition-all cursor-pointer disabled:opacity-50"
-          >
-            <GoogleIcon />
-            <span>Google</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSocialSignIn("github")}
-            disabled={Boolean(socialLoading)}
-            className="flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-white text-xs font-medium transition-all cursor-pointer disabled:opacity-50"
-          >
-            <GithubIcon />
-            <span>Github</span>
-          </button>
-        </div>
+            <p className="text-lg sm:text-xl font-medium tracking-tight text-[#f3e6cf]">
+              Participants &amp; Team Formation Portal
+            </p>
 
-        {/* Divider */}
-        <div className="relative flex items-center justify-center py-1">
-          <div className="w-full border-t border-white/10" />
-          <span className="absolute bg-[#0a0a0a] px-3 text-[10px] uppercase font-mono tracking-widest text-white/40">
-            OR
-          </span>
-        </div>
-
-        {errorMessage && (
-          <div className="flex items-center gap-2 rounded-xl border border-red-500/40 bg-red-950/20 p-3 text-xs text-red-300">
-            <ShieldAlert size={16} className="shrink-0" />
-            <span>{errorMessage}</span>
+            <p className="text-sm leading-relaxed text-[#f3e6cf]/72 max-w-[46ch]">
+              Sign in to the HackIEEE 2027 Participants Portal using the email from your
+              registration. Create or join a team, select your competition track, and update your
+              profile details before team formation closes.
+            </p>
           </div>
-        )}
 
-        {successMessage && (
-          <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/20 p-3 text-xs text-emerald-300 text-center font-medium">
-            {successMessage}
-          </div>
-        )}
-
-        <form onSubmit={handlePasswordSignIn} className="space-y-4">
-          <div className="space-y-1.5">
-            <label className="block text-xs font-mono uppercase tracking-wider text-white/70">
-              Email Address
-            </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-white/40">
-                <Mail size={16} />
-              </div>
-              <input
-                type="email"
-                required
-                placeholder="deep@computer.org"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/5 border border-white/15 text-white placeholder:text-white/30 text-sm outline-none focus:border-white focus:ring-1 focus:ring-white/40 transition-all"
-              />
+          <dl className="border-t border-b border-[#f8cf96]/14 divide-y divide-[#f8cf96]/12 text-xs">
+            <div className="py-2.5 flex items-center justify-between gap-4">
+              <dt className="font-mono uppercase tracking-[0.14em] text-[#f3e6cf]/55">
+                Team Size
+              </dt>
+              <dd className="font-medium text-[#f3e6cf]">Up to 4 Registered Members</dd>
             </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="block text-xs font-mono uppercase tracking-wider text-white/70">
-              Password
-            </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-white/40">
-                <Lock size={16} />
-              </div>
-              <input
-                type="password"
-                required
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/5 border border-white/15 text-white placeholder:text-white/30 text-sm outline-none focus:border-white focus:ring-1 focus:ring-white/40 transition-all"
-              />
+            <div className="py-2.5 flex items-center justify-between gap-4">
+              <dt className="font-mono uppercase tracking-[0.14em] text-[#f3e6cf]/55">
+                Tracks
+              </dt>
+              <dd className="font-medium text-[#f3e6cf]">
+                Machine Learning &amp; Software Engineering
+              </dd>
             </div>
-          </div>
+            <div className="py-2.5 flex items-center justify-between gap-4">
+              <dt className="font-mono uppercase tracking-[0.14em] text-[#f3e6cf]/55">
+                Sign-In Options
+              </dt>
+              <dd className="font-medium text-[#f3e6cf]">
+                Google OAuth or Registered Password
+              </dd>
+            </div>
+          </dl>
+        </section>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3 px-6 rounded-xl bg-white hover:bg-white/90 active:scale-[0.99] disabled:opacity-60 text-black text-sm font-bold tracking-wide transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer mt-2"
-          >
-            {loading ? (
-              <Loader2 size={16} className="animate-spin text-black" />
-            ) : (
-              <>
-                <span>Sign In</span>
-                <ArrowRight size={16} strokeWidth={2.2} />
-              </>
+        {/* Right Sign-In Card */}
+        <section className="lg:col-span-6 w-full max-w-md mx-auto lg:ml-auto lg:mr-0">
+          <div className="rounded-2xl border border-[#f8cf96]/22 bg-[#1a140e] p-1.5 shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
+              <div className="rounded-[calc(1rem-0.375rem)] border border-[#f8cf96]/12 bg-[#120d09] p-5 sm:p-6 space-y-3.5">
+                <div className="flex items-start justify-between gap-3 pb-2.5 border-b border-[#f8cf96]/12">
+                <div className="space-y-0.5">
+                  <h2 className="text-2xl font-semibold tracking-tight text-[#f3e6cf]">
+                    Sign In
+                  </h2>
+                  <p className="text-xs text-[#f3e6cf]/65">
+                    Use your registered Google account or portal password.
+                  </p>
+                </div>
+                <span className="rounded-md border border-[#f8cf96]/20 bg-[#1a140e] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[#f8cf96]">
+                  2027 Edition
+                </span>
+              </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleGoogleSignIn}
+              disabled={googleLoading || loading}
+              className="w-full h-10 border-[#f8cf96]/20 bg-[#18110c] text-[#f3e6cf] hover:bg-[#221911] hover:border-[#f8cf96]/40 hover:text-[#f8cf96]"
+            >
+              <GoogleIcon />
+              <span>{googleLoading ? "Opening Google..." : "Continue with Google"}</span>
+            </Button>
+
+            <div className="relative flex items-center justify-center py-0.5">
+              <div className="w-full border-t border-[#f8cf96]/14" />
+              <span className="absolute bg-[#120d09] px-3 text-[10px] uppercase font-mono tracking-[0.18em] text-[#f3e6cf]/50">
+                Or Email &amp; Password
+              </span>
+            </div>
+
+            {errorMessage && (
+              <Alert variant="destructive">
+                <ShieldAlert className="h-4 w-4" />
+                <AlertTitle>Sign-In Failed</AlertTitle>
+                <AlertDescription>{errorMessage}</AlertDescription>
+              </Alert>
             )}
-          </button>
-        </form>
 
-        <p className="text-center text-xs text-white/50 pt-2 border-t border-white/10">
-          {registrationOpen ? (
-            <>
-              Haven&apos;t registered yet?{" "}
-              <Link href="/register" className="text-white hover:underline font-semibold">
-                Register for HackIEEE
-              </Link>
-            </>
-          ) : (
-            <span>Registration for HackIEEE 2027 is currently closed.</span>
-          )}
-        </p>
+            {successMessage && (
+              <Alert className="border-[#f8cf96]/30 bg-[#1d150e] text-[#f3e6cf]">
+                <CheckCircle2 className="h-4 w-4 text-[#f8cf96]" />
+                <AlertTitle>Success</AlertTitle>
+                <AlertDescription>{successMessage}</AlertDescription>
+              </Alert>
+            )}
+
+            <form onSubmit={handlePasswordSignIn} className="space-y-3">
+              <div className="space-y-1">
+                <Label htmlFor="login-email" className="text-xs text-[#f3e6cf]/85">
+                  Registered Email Address
+                </Label>
+                <div className="relative">
+                  <Mail className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#f3e6cf]/45 pointer-events-none" />
+                  <Input
+                    id="login-email"
+                    type="email"
+                    required
+                    placeholder="you@nirmauni.ac.in"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="h-9 pl-9 bg-[#0b0906] border-[#f8cf96]/18 text-[#f3e6cf] placeholder:text-[#f3e6cf]/35"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="login-password" className="text-xs text-[#f3e6cf]/85">
+                  Password
+                </Label>
+                <div className="relative">
+                  <Lock className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#f3e6cf]/45 pointer-events-none" />
+                  <Input
+                    id="login-password"
+                    type="password"
+                    required
+                    placeholder="Enter your password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="h-9 pl-9 bg-[#0b0906] border-[#f8cf96]/18 text-[#f3e6cf] placeholder:text-[#f3e6cf]/35"
+                  />
+                </div>
+              </div>
+
+              <Button
+                type="submit"
+                disabled={loading || googleLoading}
+                className="w-full h-9 bg-[#f8cf96] text-[#1d130a] hover:bg-[#fad9ad] font-semibold"
+              >
+                <span>{loading ? "Signing In..." : "Sign In to Portal"}</span>
+                {!loading && <ArrowRight className="h-4 w-4" />}
+              </Button>
+            </form>
+
+            <div className="rounded-lg border border-[#f8cf96]/14 bg-[#18110c] px-3 py-2 text-xs">
+              <div className="flex items-start gap-2 text-[#f3e6cf]/78">
+                <KeyRound className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[#e2822f]" />
+                <p className="leading-snug">
+                  <strong className="text-[#f3e6cf]">Forgot or first-time password?</strong>{" "}
+                  External reset emails are disabled.{" "}
+                  <button
+                    type="button"
+                    onClick={handleGoogleSignIn}
+                    disabled={googleLoading || loading}
+                    className="font-medium text-[#f8cf96] hover:underline cursor-pointer"
+                  >
+                    Sign in with Google →
+                  </button>{" "}
+                  and update your password anytime inside Profile Settings.
+                </p>
+              </div>
+            </div>
+
+            <p className="text-center text-xs text-[#f3e6cf]/60 pt-2.5 border-t border-[#f8cf96]/12">
+              {registrationOpen ? (
+                <>
+                  Haven&apos;t registered yet?{" "}
+                  <Link href="/register" className="text-[#f8cf96] hover:underline font-medium">
+                    Register for HackIEEE 2027
+                  </Link>
+                </>
+              ) : (
+                <span>Registration for HackIEEE 2027 is currently closed.</span>
+              )}
+            </p>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   );
@@ -237,8 +305,8 @@ function LoginFormContent() {
 
 export default function LoginPage() {
   return (
-    <main className="min-h-screen w-full bg-black text-white py-16 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
-      <Suspense fallback={<div className="text-center font-mono text-white/60">Loading...</div>}>
+    <main className="portal-dune relative min-h-[100dvh] w-full bg-[#0b0906] text-[#f3e6cf] px-6 sm:px-10 lg:px-14 py-4 flex items-center justify-center">
+      <Suspense fallback={<div className="text-sm font-mono text-[#f3e6cf]/60">Loading portal sign-in...</div>}>
         <LoginFormContent />
       </Suspense>
     </main>

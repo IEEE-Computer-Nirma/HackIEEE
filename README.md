@@ -114,6 +114,16 @@ Feature flags control site functionality dynamically without requiring code chan
 | `AUTH_NAV_MODE` | `"both"` | Master navigation & auth mode flag: `"both"`, `"registration_only"`, `"login_only"`, or `"none"`. |
 | `IS_REGISTRATION_ACTIVE` | `true` | Backward-compatible toggle (`true` ➔ `"both"`, `false` ➔ `"none"`). |
 | `SHOW_KIRO_COLLABORATION` | `false` | Toggles the Kiro collaboration badge in the Hero section. |
+| `TEAM_CREATION_OPEN` | `true` | Modular Vercel Flag enabling/closing new team creation. |
+| `TEAM_JOINING_OPEN` | `true` | Modular Vercel Flag enabling/closing join requests, invites, and invite acceptances. |
+| `TEAM_LOCK_ACTIVE` | `false` | Modular Vercel Flag freezing rosters, creation, edits, and track changes. |
+| `TRACK_SELECTION_OPEN` | `true` | Modular Vercel Flag controlling ML/SWE track selection (can be opened after team creation). |
+| `SUBMISSION_WINDOW_OPEN` | `false` | Modular Vercel Flag manually opening the project submission window (`/portal/submissions`). |
+| `SUBMISSION_LOCK_ACTIVE` | `false` | Modular Vercel Flag locking submissions read-only while preserving submitted receipts. |
+| `SUBMISSION_SCHEDULE_ENABLED` | `false` | When `true`, enforces `SUBMISSION_WINDOW_START`–`SUBMISSION_WINDOW_END` (2–3 Jan 2027 IST). |
+
+> [!TIP]
+> For exact resolution logic, 4-state behavior (`Hidden` · `To Be Unlocked` · `Unlocked` · `Locked`), phase recipes, and anti-patterns, see **[docs/wiki/Feature-Flags-and-Lifecycle-Playbook.md](docs/wiki/Feature-Flags-and-Lifecycle-Playbook.md)**.
 
 #### Navigation & Auth Flag Modes (`AUTH_NAV_MODE`)
 
@@ -176,6 +186,9 @@ hackieee/
 > - [`supabase/schema.sql`](supabase/schema.sql): Base table definitions (`registrations`), indexes, and RLS policies.
 > - [`supabase/admin-schema.sql`](supabase/admin-schema.sql): Admin access control table (`admin_users`) and Supabase Realtime publication setup.
 > - [`supabase/queries.sql`](supabase/queries.sql): Ready-to-run participant inspection, count, and analytics queries for the Supabase SQL Editor.
+>
+> The organizer dashboard validates access against active `admin_users` records. Its Realtime subscriptions also rely on matching active-admin `SELECT` policies and publication entries for registrations, teams, members, invitations, and project submissions.
+> Portal `SECURITY DEFINER` RPCs are restricted to the server `service_role`; participant routes must authenticate and authorize users before invoking them. Participant team invitations are delivered only in the portal and do not use Resend.
 
 ---
 

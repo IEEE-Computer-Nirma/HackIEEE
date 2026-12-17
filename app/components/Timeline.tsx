@@ -6,6 +6,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { Calendar, ExternalLink } from "lucide-react";
 import HorizonBloom, { type HorizonBloomHandle } from "./HorizonBloom";
+import ISTClock from "./ISTClock";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger, useGSAP);
@@ -317,6 +318,10 @@ export default function Timeline() {
             </article>
           );
         })}
+      </div>
+
+      <div className="relative z-10 mx-auto mt-8 w-fit md:absolute md:bottom-[252px] md:left-1/2 md:mt-0 md:-translate-x-1/2">
+        <ISTClock />
       </div>
 
       {/* ── FOOTNOTE ── */}

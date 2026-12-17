@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* ---break---                        */
+@custom-variant dark (&:is(.dark *));
 @source "../app";
 @source "../components";
 
@@ -35,6 +37,7 @@
 
   --radius: 18px;
   --radius-sm: 12px;
+  --radius-ui: 0.5rem;
 
   /* ── Exact User Swatch Palettes ── */
   --ieee-blue: #3576ae;
@@ -51,6 +54,36 @@
   --sietch-earth: #9e8275;
 
   color-scheme: dark;
+
+  /* ── Shadcn/ui Semantic Tokens (Dark zinc default for /admin & dark mode) ── */
+  --background: 240 10% 3.9%;
+  --foreground: 0 0% 98%;
+  --card: 240 10% 3.9%;
+  --card-foreground: 0 0% 98%;
+  --popover: 240 10% 3.9%;
+  --popover-foreground: 0 0% 98%;
+  --primary: 0 0% 98%;
+  --primary-foreground: 240 5.9% 10%;
+  --secondary: 240 3.7% 15.9%;
+  --secondary-foreground: 0 0% 98%;
+  --muted: 240 3.7% 15.9%;
+  --muted-foreground: 240 5% 64.9%;
+  --accent: 240 3.7% 15.9%;
+  --accent-foreground: 0 0% 98%;
+  --destructive: 0 62.8% 30.6%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 240 3.7% 15.9%;
+  --input: 240 3.7% 15.9%;
+  --ring: 240 4.9% 83.9%;
+
+  --sidebar: hsl(240 5.9% 10%);
+  --sidebar-foreground: hsl(240 4.8% 95.9%);
+  --sidebar-primary: hsl(224.3 76.3% 48%);
+  --sidebar-primary-foreground: hsl(0 0% 100%);
+  --sidebar-accent: hsl(240 3.7% 15.9%);
+  --sidebar-accent-foreground: hsl(240 4.8% 95.9%);
+  --sidebar-border: hsl(240 3.7% 15.9%);
+  --sidebar-ring: hsl(217.2 91.2% 59.8%);
 }
 
 :root[data-theme="day"] {
@@ -102,6 +135,36 @@
   --font-sans: var(--font-lexend), system-ui, -apple-system, sans-serif;
   --font-display: var(--font-dune), var(--font-lexend), system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", monospace;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --radius-lg: var(--radius-ui);
+  --radius-md: calc(var(--radius-ui) - 2px);
+  --radius-sm: calc(var(--radius-ui) - 4px);
 }
 
 @layer base {
@@ -478,14 +541,14 @@ svg.lucide * {
   }
 }
 
-/* ── Kiro Supporter Badge (Hero) & Organisers Logo (About) ─────
-   Kiro sits in a 2-line obsidian stone card on solid pitch black (#000000),
-   isolating the ghost from the planet backdrop with full obsidian depth. */
+/* ── Hero Collaboration Badge (TechX) & Organisers Logos (About) ──
+   TechX sits in a 2-line obsidian stone card on solid pitch black (#000000),
+   isolating the white superscript & orange wordmark from the backdrop. */
 .hero-collab {
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: clamp(1.75rem, 4.5vw, 2.75rem);
+  margin-bottom: clamp(0.75rem, 2vw, 1.25rem);
 }
 
 .hero-collab__badge {
@@ -493,9 +556,9 @@ svg.lucide * {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: 0.55rem;
   background-color: #000000;
-  padding: 0.65rem 1.4rem 0.8rem 1.4rem;
+  padding: 0.85rem 1.6rem 0.95rem;
   border-radius: 1rem;
   border: 1px solid rgba(241, 214, 172, 0.2);
   box-shadow:
@@ -505,25 +568,15 @@ svg.lucide * {
     0 2px 8px rgba(0, 0, 0, 0.6);
   position: relative;
   text-decoration: none;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   isolation: isolate;
 }
 
 @media (min-width: 768px) {
   .hero-collab__badge {
     gap: 0.65rem;
-    padding: 0.75rem 1.75rem 0.9rem 1.75rem;
+    padding: 1rem 2rem 1.1rem;
     border-radius: 1.15rem;
   }
-}
-
-.hero-collab__badge:hover {
-  transform: translateY(-2px) scale(1.02);
-  border-color: rgba(248, 207, 150, 0.45);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 16px 36px -4px rgba(0, 0, 0, 0.95),
-    0 0 20px -2px rgba(226, 130, 47, 0.2);
 }
 
 .hero-collab__label {
@@ -558,6 +611,39 @@ svg.lucide * {
   width: auto;
   object-fit: contain;
   display: block;
+}
+
+.hero-collab__logo--techx {
+  height: clamp(3.6rem, 7.2vw, 5.4rem);
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.org-syp-wrap {
+  --syp-logo-h: clamp(3rem, 6.2vw, 4.6rem);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  padding: calc(var(--syp-logo-h) / 3);
+  border-radius: 0.75rem;
+}
+
+:root[data-theme="day"] .org-syp-wrap {
+  background-color: #120d09;
+}
+
+.org-syp-logo {
+  height: var(--syp-logo-h);
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  display: block;
+  opacity: 1;
+  filter: none;
+  box-shadow: none;
+  transform: none;
 }
 
 .org-logo {
@@ -908,7 +994,6 @@ svg.lucide * {
   }
 }
 
-
 /* ── Intro (first visit per tab) ──────────────────────────── */
 /* Covers the page from first paint: a "click to enter" gate, then the loading
    video, then it lifts like a curtain (Intro.tsx), or drops instantly when
@@ -1119,7 +1204,6 @@ svg.lucide * {
   }
 }
 
-
 /* ── Toast ────────────────────────────────────────────────── */
 .toast {
   position: fixed;
@@ -1150,7 +1234,6 @@ svg.lucide * {
     transform: translate(-50%, 0) scale(1);
   }
 }
-
 
 /* ── Eclipse (shared by timeline motes and page transition) ─ */
 .eclipse {
@@ -1304,7 +1387,6 @@ svg.lucide * {
   }
 }
 
-
 /* ── Form Autofill Prevention (Light & Dark Theme adaptive) ── */
 html[data-theme="day"] input:-webkit-autofill,
 html[data-theme="day"] input:-webkit-autofill:hover,
@@ -1334,4 +1416,120 @@ html:not([data-theme="day"]) select:-webkit-autofill:focus {
   color: #f3e6cf !important;
   caret-color: #ffa64d !important;
   transition: background-color 5000s ease-in-out 0s;
+}
+/* ---break---                        */
+.light {
+  --background: 0 0% 100%;
+  --foreground: 240 10% 3.9%;
+  --card: 0 0% 100%;
+  --card-foreground: 240 10% 3.9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 240 10% 3.9%;
+  --primary: 240 5.9% 10%;
+  --primary-foreground: 0 0% 98%;
+  --secondary: 240 4.8% 95.9%;
+  --secondary-foreground: 240 5.9% 10%;
+  --muted: 240 4.8% 95.9%;
+  --muted-foreground: 240 3.8% 46.1%;
+  --accent: 240 4.8% 95.9%;
+  --accent-foreground: 240 5.9% 10%;
+  --destructive: 0 84.2% 60.2%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 240 5.9% 90%;
+  --input: 240 5.9% 90%;
+  --ring: 240 5.9% 10%;
+  --sidebar: hsl(0 0% 98%);
+  --sidebar-foreground: hsl(240 5.3% 26.1%);
+  --sidebar-primary: hsl(240 5.9% 10%);
+  --sidebar-primary-foreground: hsl(0 0% 98%);
+  --sidebar-accent: hsl(240 4.8% 95.9%);
+  --sidebar-accent-foreground: hsl(240 5.9% 10%);
+  --sidebar-border: hsl(220 13% 91%);
+  --sidebar-ring: hsl(217.2 91.2% 59.8%);
+  color-scheme: light;
+}
+
+.dark {
+  --background: 240 10% 3.9%;
+  --foreground: 0 0% 98%;
+  --card: 240 10% 3.9%;
+  --card-foreground: 0 0% 98%;
+  --popover: 240 10% 3.9%;
+  --popover-foreground: 0 0% 98%;
+  --primary: 0 0% 98%;
+  --primary-foreground: 240 5.9% 10%;
+  --secondary: 240 3.7% 15.9%;
+  --secondary-foreground: 0 0% 98%;
+  --muted: 240 3.7% 15.9%;
+  --muted-foreground: 240 5% 64.9%;
+  --accent: 240 3.7% 15.9%;
+  --accent-foreground: 0 0% 98%;
+  --destructive: 0 62.8% 30.6%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 240 3.7% 15.9%;
+  --input: 240 3.7% 15.9%;
+  --ring: 240 4.9% 83.9%;
+  --sidebar: hsl(240 5.9% 10%);
+  --sidebar-foreground: hsl(240 4.8% 95.9%);
+  --sidebar-primary: hsl(224.3 76.3% 48%);
+  --sidebar-primary-foreground: hsl(0 0% 100%);
+  --sidebar-accent: hsl(240 3.7% 15.9%);
+  --sidebar-accent-foreground: hsl(240 4.8% 95.9%);
+  --sidebar-border: hsl(240 3.7% 15.9%);
+  --sidebar-ring: hsl(217.2 91.2% 59.8%);
+  color-scheme: dark;
+}
+
+/* ── HackIEEE Portal Dune Obsidian Scope ──────────────────────────────────────
+   Scoped to /portal, /login, /forgot-password, /reset-password so shadcn UI
+   primitives inherit HackIEEE's obsidian + sand/spice tokens without altering /admin.
+   Animations and transitions inside .portal-dune are intentionally disabled. */
+.portal-dune {
+  --background: 36 29% 4%;
+  --foreground: 38 60% 88%;
+  --card: 28 33% 7%;
+  --card-foreground: 38 60% 88%;
+  --popover: 28 33% 8%;
+  --popover-foreground: 38 60% 88%;
+  --primary: 35 88% 78%;
+  --primary-foreground: 28 49% 8%;
+  --secondary: 30 28% 13%;
+  --secondary-foreground: 38 60% 88%;
+  --muted: 30 24% 11%;
+  --muted-foreground: 36 30% 64%;
+  --accent: 29 36% 15%;
+  --accent-foreground: 35 88% 78%;
+  --destructive: 12 72% 44%;
+  --destructive-foreground: 38 60% 94%;
+  --border: 34 32% 18%;
+  --input: 34 30% 16%;
+  --ring: 28 76% 54%;
+
+  --sidebar: #0e0a07;
+  --sidebar-foreground: #f3e6cf;
+  --sidebar-primary: #f8cf96;
+  --sidebar-primary-foreground: #1d130a;
+  --sidebar-accent: #1d150e;
+  --sidebar-accent-foreground: #f8cf96;
+  --sidebar-border: rgba(248, 207, 150, 0.14);
+  --sidebar-ring: #e2822f;
+  color-scheme: dark;
+}
+
+.portal-dune *,
+.portal-dune *::before,
+.portal-dune *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-shell *,
+  .portal-shell *::before,
+  .portal-shell *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

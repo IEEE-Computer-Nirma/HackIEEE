@@ -5,21 +5,18 @@ import {
   Users,
   ShieldCheck,
   Database,
-  Radio,
   LogOut,
   RefreshCw,
   BarChart3,
   Workflow,
-  Download,
   AlertTriangle,
   Lock,
   ChevronRight,
-  Sparkles,
   Menu,
   X,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/app/lib/supabase/client";
-import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
+import type { AuthChangeEvent } from "@supabase/supabase-js";
 import ParticipantTable, {
   type Registration,
 } from "@/app/components/admin/ParticipantTable";
@@ -58,20 +55,24 @@ export default function AdminDashboardPage() {
   const [loading, setLoading] = React.useState(true);
   const [refreshing, setRefreshing] = React.useState(false);
   const [lastSync, setLastSync] = React.useState<Date | null>(null);
+  const [realtimeConnected, setRealtimeConnected] = React.useState(false);
+  const registrationRequestId = React.useRef(0);
 
   // Selected participant for modal inspection
   const [selectedParticipant, setSelectedParticipant] = React.useState<Registration | null>(null);
   const [modalOpen, setModalOpen] = React.useState(false);
 
   // ── Fetch registrations with token ──
-  const fetchRegistrations = React.useCallback(async (isManual = false) => {
+  const fetchRegistrations = React.useCallback(async (isManual = false, forceRefresh = false) => {
+    const requestId = ++registrationRequestId.current;
     if (isManual) setRefreshing(true);
-    else setLoading(true);
+    else if (!forceRefresh) setLoading(true);
     setAuthError(null);
 
     try {
       const supabase = getSupabaseBrowserClient();
       const { data: sessionData } = await supabase.auth.getSession();
+      if (requestId !== registrationRequestId.current) return;
       const session = sessionData?.session;
 
       if (!session?.access_token) {
@@ -85,7 +86,11 @@ export default function AdminDashboardPage() {
 
       setCurrentUserEmail(session.user?.email || null);
 
-      const res = await fetch("/api/admin/registrations", {
+      const endpoint = isManual || forceRefresh
+        ? "/api/admin/registrations?refresh=1"
+        : "/api/admin/registrations";
+
+      const res = await fetch(endpoint, {
         headers: {
           Authorization: `Bearer ${session.access_token}`,
           "Content-Type": "application/json",
@@ -94,6 +99,7 @@ export default function AdminDashboardPage() {
       });
 
       const json = await res.json();
+      if (requestId !== registrationRequestId.current) return;
 
       if (!res.ok || !json.success) {
         if (res.status === 403) {
@@ -114,13 +120,16 @@ export default function AdminDashboardPage() {
       }
       setLastSync(new Date());
     } catch (err: unknown) {
+      if (requestId !== registrationRequestId.current) return;
       const msg = err instanceof Error ? err.message : "Network error";
       console.error("[Admin Dashboard] Fetch error:", err);
       setAuthError(msg);
     } finally {
-      setSessionChecked(true);
-      setLoading(false);
-      setRefreshing(false);
+      if (requestId === registrationRequestId.current) {
+        setSessionChecked(true);
+        if (!forceRefresh) setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, []);
 
@@ -148,7 +157,7 @@ export default function AdminDashboardPage() {
     const supabase = getSupabaseBrowserClient();
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
+    } = supabase.auth.onAuthStateChange((event: AuthChangeEvent) => {
       if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
         fetchRegistrations();
       } else if (event === "SIGNED_OUT") {
@@ -165,27 +174,37 @@ export default function AdminDashboardPage() {
     };
   }, [fetchRegistrations]);
 
-  // Realtime subscription on public.registrations
+  // Refresh organizer roster and participant portal summaries on relevant changes.
   React.useEffect(() => {
     if (!adminProfile) return;
 
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     const supabase = getSupabaseBrowserClient();
-    const channel = supabase
-      .channel("admin-realtime-registrations")
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "registrations",
-        },
-        () => {
-          fetchRegistrations(false);
-        }
-      )
-      .subscribe();
+    const refreshRoster = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        fetchRegistrations(false, true);
+      }, 250);
+    };
+    const channel = supabase.channel("admin-realtime-portal");
+    for (const table of ["registrations", "teams", "team_members", "team_invites", "project_submissions"]) {
+      channel.on("postgres_changes", { event: "*", schema: "public", table }, refreshRoster);
+    }
+    channel.subscribe((status: string) => {
+      setRealtimeConnected(status === "SUBSCRIBED");
+      if (status === "SUBSCRIBED") refreshRoster();
+    });
+
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") refreshRoster();
+    };
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("focus", refreshRoster);
 
     return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("focus", refreshRoster);
       supabase.removeChannel(channel);
     };
   }, [adminProfile, fetchRegistrations]);
@@ -664,16 +683,21 @@ export default function AdminDashboardPage() {
                 {activeTab === "analytics" && "Visual Analytics & Demographics"}
                 {activeTab === "deep" && "Deep Cohort Analytics"}
               </h2>
+              {lastSync && (
+                <p className="text-[10px] text-zinc-500" aria-live="polite">
+                  Synced {lastSync.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+                </p>
+              )}
             </div>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
             <div className="hidden md:flex items-center gap-2 text-xs text-zinc-400">
               <span className="flex h-2 w-2 relative">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                {realtimeConnected && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>}
+                <span className={cn("relative inline-flex rounded-full h-2 w-2", realtimeConnected ? "bg-emerald-500" : "bg-amber-500")}></span>
               </span>
-              <span>Live Database Channel</span>
+              <span>{realtimeConnected ? "Live Database Channel" : "Reconnecting"}</span>
             </div>
 
             <Button

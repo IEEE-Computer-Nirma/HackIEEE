@@ -59,7 +59,7 @@ export default function RegistrationSuccess({
           isDark ? "text-white" : "text-[#231b12]"
         }`}
       >
-        welcome to HackIEEE
+        welcome to HACKieee
       </h3>
 
       {/* Participant Subtitle */}

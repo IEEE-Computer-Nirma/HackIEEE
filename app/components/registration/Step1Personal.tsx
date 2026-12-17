@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { RegistrationFormData } from "@/app/lib/registration-schema";
+import { COUNTRY_CODE_OPTIONS } from "@/app/lib/country-codes";
 import CustomSelect from "./CustomSelect";
 
 interface Step1PersonalProps {
@@ -13,17 +14,6 @@ interface Step1PersonalProps {
   onSetError?: (field: string, error: string | null) => void;
 }
 
-const COUNTRY_CODES = [
-  { code: "+91", label: "+91 (India)" },
-  { code: "+1", label: "+1 (US/Canada)" },
-  { code: "+44", label: "+44 (UK)" },
-  { code: "+61", label: "+61 (Australia)" },
-  { code: "+65", label: "+65 (Singapore)" },
-  { code: "+971", label: "+971 (UAE)" },
-  { code: "+49", label: "+49 (Germany)" },
-  { code: "+33", label: "+33 (France)" },
-];
-
 export default function Step1Personal({
   formData,
   updateFormData,
@@ -32,7 +22,6 @@ export default function Step1Personal({
   onSetError,
 }: Step1PersonalProps) {
   const [showPassword, setShowPassword] = useState(false);
-  const [passwordValue, setPasswordValue] = useState("");
   const [checkingPersonal, setCheckingPersonal] = useState(false);
   const [checkingCollege, setCheckingCollege] = useState(false);
 
@@ -176,18 +165,24 @@ export default function Step1Personal({
       {/* Password with Eye toggle */}
       <div>
         <label htmlFor="reg-password" className={labelClass}>
-          Password
+          Portal Password <span className={asteriskClass}>*</span>
         </label>
         <div className="relative">
           <input
             id="reg-password"
             name="password"
             type={showPassword ? "text" : "password"}
-            value={passwordValue}
-            onChange={(e) => setPasswordValue(e.target.value)}
-            placeholder="Secure your account"
+            required
+            value={formData.password || ""}
+            onChange={(e) => {
+              updateFormData({ password: e.target.value });
+              if (errors.password) onSetError?.("password", null);
+            }}
+            placeholder="Create a memorable password (min 8 chars)"
             autoComplete="new-password"
-            className={`w-full pl-4 pr-11 py-3 rounded-xl text-sm transition-all outline-none ${inputClass}`}
+            className={`w-full pl-4 pr-11 py-3 rounded-xl text-sm transition-all outline-none ${inputClass} ${
+              errors.password ? "border-red-500/80 focus:border-red-500 focus:ring-1 focus:ring-red-500/30" : ""
+            }`}
           />
           <button
             type="button"
@@ -200,9 +195,13 @@ export default function Step1Personal({
             {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
         </div>
-        <p className={`mt-1 text-[11px] font-mono ${subtextClass}`}>
-          Requires at least 8 symbols. (Optional for direct portal access)
-        </p>
+        {errors.password ? (
+          <p className="mt-1 text-xs text-red-500 font-medium">{errors.password}</p>
+        ) : (
+          <p className={`mt-1 text-[11px] font-mono ${subtextClass}`}>
+            At least 8 characters. Remember this password to sign into the Participant & Team Portal.
+          </p>
+        )}
       </div>
 
       {/* Phone Number with Country Code */}
@@ -217,9 +216,13 @@ export default function Step1Personal({
               name="countryCode"
               value={formData.countryCode}
               onChange={(val) => updateFormData({ countryCode: val })}
-              options={COUNTRY_CODES.map((c) => ({ value: c.code, label: c.label }))}
+              options={COUNTRY_CODE_OPTIONS}
               placeholder="+91"
               isDark={isDark}
+              searchable
+              searchPlaceholder="Search country or code..."
+              aria-label="Country calling code"
+              dropdownClassName="w-80 max-w-[calc(100vw-2rem)]"
             />
           </div>
 

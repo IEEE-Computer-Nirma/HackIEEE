@@ -1,0 +1,326 @@
+export interface TermsMetaItem {
+  label: string;
+  value: string;
+  href?: string;
+}
+
+export interface TermsBullet {
+  lead?: string;
+  text: string;
+}
+
+export interface TermsClause {
+  id: string;
+  number: string;
+  title: string;
+  paragraphs?: string[];
+  bullets?: TermsBullet[];
+  callout?: boolean;
+}
+
+export interface TermsSection {
+  id: string;
+  number: string;
+  shortTitle: string;
+  title: string;
+  clauses: TermsClause[];
+}
+
+export const TERMS_META: TermsMetaItem[] = [
+  {
+    label: "Event Website",
+    value: "https://hack.ieeenirma.org/",
+    href: "https://hack.ieeenirma.org/",
+  },
+  {
+    label: "Primary Organizer",
+    value:
+      "IEEE Computer Society Student Branch Chapter at Nirma University (OU Unit: Nirma Institute of Technology, C16 SBC61321)",
+  },
+  {
+    label: "Co-Host & Partner",
+    value:
+      "IEEE Computer Society Students and Young Professionals (IEEE CS SYP) — TechX Initiative",
+  },
+  {
+    label: "Schedule",
+    value: "Competition: January 2–3, 2027 · Judging & Ceremony: January 4, 2027",
+  },
+];
+
+export const TERMS_SECTIONS: TermsSection[] = [
+  {
+    id: "section-1",
+    number: "01",
+    shortTitle: "Organizing Entities & Funding",
+    title: "Organizing Entities, Funding & Institutional Independence",
+    clauses: [
+      {
+        id: "1-1",
+        number: "1.1",
+        title: "Primary Organizer",
+        paragraphs: [
+          "HackIEEE 2027 is organized and administered by the IEEE Computer Society Student Branch Chapter at Nirma University (OU Unit: Nirma Institute of Technology, C16 SBC61321).",
+        ],
+      },
+      {
+        id: "1.2",
+        number: "1.2",
+        title: "Co-Host & Program Partner",
+        paragraphs: [
+          "Hosted in collaboration with IEEE Computer Society Students and Young Professionals (IEEE CS SYP) under the global TechX initiative.",
+        ],
+      },
+      {
+        id: "1.3",
+        number: "1.3",
+        title: "Grant Funding Source",
+        paragraphs: [
+          "HackIEEE 2027 is funded exclusively through grants from the IEEE Computer Society and its affiliated chapters and programs, alongside designated event sponsors.",
+        ],
+      },
+      {
+        id: "1.4",
+        number: "1.4",
+        title: "Nirma University Institutional Independence Disclaimer",
+        callout: true,
+        paragraphs: [
+          "Nirma University is neither a financial sponsor nor a fiscal administrator of this event. While the organizing student chapter is affiliated with Nirma University, Nirma University holds no financial, operational, administrative, or legal responsibility or liability for HackIEEE 2027, its grant funds, sponsorship agreements, or prize disbursements. All financial administration and award fulfillment are managed independently by the organizing chapter in accordance with IEEE grant guidelines.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "section-2",
+    number: "02",
+    shortTitle: "Competition & Track Rules",
+    title: "Competition Structure & Track Rules",
+    clauses: [
+      {
+        id: "2-1",
+        number: "2.1",
+        title: "Event Schedule",
+        paragraphs: [
+          "Pre-hackathon workshops run from December 25, 2026 to January 2, 2027. The core hackathon runs from January 2–3, 2027, followed by judging and the live-streamed Closing & Award Ceremony on January 4, 2027.",
+        ],
+      },
+      {
+        id: "2-2",
+        number: "2.2",
+        title: "Machine Learning (ML) Track (Hosted on Kaggle)",
+        bullets: [
+          {
+            text: "Teams must register on the official Kaggle competition portal using valid participant credentials.",
+          },
+          {
+            text: "Submissions are evaluated via the real-time Kaggle leaderboard, subject to final private leaderboard verification and code/notebook reproducibility checks by the Organizing Committee.",
+          },
+          {
+            text: "Use of multiple Kaggle accounts, external private data sharing between competing teams, or leaderboard probing is strictly prohibited.",
+          },
+        ],
+      },
+      {
+        id: "2-3",
+        number: "2.3",
+        title: "Software Engineering (Dev) Track (GitHub & Demo)",
+        bullets: [
+          {
+            text: "Projects must address one of the official problem statement domains: Healthcare & Accessibility, Sustainability & CleanTech, or FinTech & Market Intelligence.",
+          },
+          {
+            text: "All code must be developed during the official hackathon window and hosted in a public (or judge-accessible) GitHub repository created after the event kickoff.",
+          },
+          {
+            text: "Submissions must include source code, documentation, and a functional demonstration video or presentation submitted prior to the deadline.",
+          },
+        ],
+      },
+      {
+        id: "2-4",
+        number: "2.4",
+        title: "Platform & Compute Credits",
+        paragraphs: [
+          "Kiro computational credits provided to participants are subject to availability, per-team allocation caps, and Kiro's standard terms of service.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "section-3",
+    number: "03",
+    shortTitle: "Eligibility & Conduct",
+    title: "Eligibility & Code of Conduct",
+    clauses: [
+      {
+        id: "3-1",
+        number: "3.1",
+        title: "Global Participation",
+        paragraphs: [
+          "Open to students, developers, and innovators worldwide across all proficiency levels.",
+        ],
+      },
+      {
+        id: "3-2",
+        number: "3.2",
+        title: "Originality & Third-Party Assets",
+        paragraphs: [
+          "All submitted work must be the original creation of the registered team built during the hackathon window. Open-source libraries, public APIs, pre-trained models, and AI coding assistants (such as Kiro) are permitted provided they are properly declared and do not violate third-party licenses.",
+        ],
+      },
+      {
+        id: "3-3",
+        number: "3.3",
+        title: "Professional Conduct",
+        paragraphs: [
+          "All participants must adhere to the IEEE Code of Ethics and maintain respectful, inclusive behavior across Discord, Kaggle, GitHub, and live event channels. Harassment, discrimination, or abusive conduct of any kind is strictly prohibited.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "section-4",
+    number: "04",
+    shortTitle: "Disqualification & Authority",
+    title: "Right to Disqualify & Final Authority",
+    clauses: [
+      {
+        id: "4-1",
+        number: "4.1",
+        title: "Discretionary Disqualification Authority",
+        paragraphs: [
+          "The HackIEEE 2027 Organizing Committee reserves the sole, absolute, and discretionary right to disqualify any individual or team at any stage of the competition (including prior to, during, or after judging, and prior to prize disbursement) without prior notice or liability, if a participant or team is found or reasonably suspected to have:",
+        ],
+        bullets: [
+          {
+            lead: "(a) Committed Plagiarism or Fraud:",
+            text: "Submitted pre-existing projects, copied code or models without attribution, falsified datasets or metrics, or manipulated Kaggle leaderboard rankings.",
+          },
+          {
+            lead: "(b) Violated Platform or Track Rules:",
+            text: "Used multiple accounts, shared private code or solutions across competing teams, or misused provided Kiro computational credits.",
+          },
+          {
+            lead: "(c) Breached Eligibility or Conduct Standards:",
+            text: "Provided false registration or identity details, engaged in harassment or unsportsmanlike behavior, or violated the IEEE Code of Ethics.",
+          },
+          {
+            lead: "(d) Compromised Event Integrity:",
+            text: "Attempted to interfere with judging, event infrastructure, or the fair participation of other competitors.",
+          },
+        ],
+      },
+      {
+        id: "4-2",
+        number: "4.2",
+        title: "Finality of Decisions",
+        callout: true,
+        paragraphs: [
+          "All decisions made by the Panel of Judges and the Organizing Committee regarding scoring, winner selection, rule interpretation, and disqualification are final and binding, and are not subject to appeal or review.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "section-5",
+    number: "05",
+    shortTitle: "Prizes & Disbursement",
+    title: "Prizes, Verification & Disbursement Timeline",
+    clauses: [
+      {
+        id: "5-1",
+        number: "5.1",
+        title: "Prize Structure",
+        paragraphs: [
+          "Prizes and/or partner credits will be awarded to the top-performing teams (1st and 2nd Place) in both the ML Competition Track and the Software Engineering (Dev) Track, as announced on the official event website (https://hack.ieeenirma.org/).",
+        ],
+      },
+      {
+        id: "5-2",
+        number: "5.2",
+        title: "Independent Grant Administration",
+        paragraphs: [
+          "All prizes are funded through grants from the IEEE Computer Society, its affiliated chapters, and event sponsors, and are administered and disbursed independently of Nirma University's institutional accounts.",
+        ],
+      },
+      {
+        id: "5-3",
+        number: "5.3",
+        title: "Winner Verification & Documentation",
+        paragraphs: [
+          "To claim an award, winning teams must complete identity verification and submit valid payout details (such as bank/wire details, tax declarations, or required compliance forms) within fourteen (14) calendar days of official notification. For team awards, funds are disbursed to the designated Team Leader, who bears sole responsibility for internal distribution among team members.",
+        ],
+      },
+      {
+        id: "5-4",
+        number: "5.4",
+        title: "90-Day Disbursement Window & Right to Extend",
+        bullets: [
+          {
+            text: "Standard prize disbursement will be processed within ninety (90) calendar days following the Closing & Award Ceremony (January 4, 2027) and receipt of complete, verified winner documentation.",
+          },
+          {
+            lead: "Right to Extend:",
+            text: "Because prize fulfillment involves international participants, cross-border banking compliance, and IEEE grant settlement cycles, the Organizing Committee reserves the right to extend the 90-day disbursement timeline if administrative, banking, compliance, or grant-clearance delays occur. Affected winners will be notified directly via their registered email.",
+          },
+        ],
+      },
+      {
+        id: "5-5",
+        number: "5.5",
+        title: "Taxes & Forfeiture",
+        paragraphs: [
+          "Winners are solely responsible for all applicable local, national, or international taxes, wire or currency conversion fees, and reporting obligations. Failure to submit accurate verification or payout details within the specified window results in forfeiture of the prize.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "section-6",
+    number: "06",
+    shortTitle: "Audits, IP & Liability",
+    title: "Post-Event Audits, Media Rights & Platform Liability",
+    clauses: [
+      {
+        id: "6-1",
+        number: "6.1",
+        title: "Post-Event Code Audit & Clawback",
+        paragraphs: [
+          "Winner announcements made during the Closing & Award Ceremony on January 4, 2027, are provisional pending post-event verification. If a post-event audit reveals plagiarism, undisclosed pre-existing code, Kaggle rule violations, or false eligibility information, the Organizing Committee reserves the right to revoke the award, withhold or reclaim prize funds, and reassign rankings.",
+        ],
+      },
+      {
+        id: "6-2",
+        number: "6.2",
+        title: "Intellectual Property & Post-Event Showcase",
+        paragraphs: [
+          "Participants retain full ownership of the intellectual property created during HackIEEE 2027. By submitting a project, participants grant the IEEE Computer Society Student Branch Chapter at Nirma University, IEEE CS SYP, and event sponsors a non-exclusive, worldwide, royalty-free license to showcase, publish, and feature the project title, repository link, demo video, and team names in post-event reports, grant documentation, websites, and social media channels.",
+        ],
+      },
+      {
+        id: "6-3",
+        number: "6.3",
+        title: "Participant Feedback & Data Sharing",
+        paragraphs: [
+          "Registration and submission data may be used by the Organizing Committee for post-event impact reporting to the IEEE Computer Society and shared strictly as necessary with sponsors or payment processors for credit allocation and prize fulfillment.",
+        ],
+      },
+      {
+        id: "6-4",
+        number: "6.4",
+        title: "Third-Party Platform & Force Majeure Disclaimer",
+        paragraphs: [
+          "HackIEEE 2027 relies on third-party platforms including Kaggle, GitHub, Discord, and Kiro. The Organizing Committee is not liable for platform outages, network disruptions, API limits, or compute credit exhaustion, and reserves the right to adjust deadlines, tracks, or event schedules if unforeseen technical or operational circumstances arise.",
+        ],
+      },
+      {
+        id: "6-5",
+        number: "6.5",
+        title: "Rule Modifications & Contact",
+        paragraphs: [
+          "The Organizing Committee reserves the right to update, clarify, or amend these rules at any time by publishing updates on https://hack.ieeenirma.org/. For official inquiries regarding these rules, contact the Organizing Committee at deep@computer.org.",
+        ],
+      },
+    ],
+  },
+];
