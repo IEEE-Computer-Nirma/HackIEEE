@@ -38,7 +38,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - **KIRO Supporter Badge Trial Flags (Boolean on/off):**
   - `SHOW_KIRO_COLLABORATION` (Master Toggle, default: `true`).
-  - `SHOW_KIRO_IN_HERO` (Variant 1: Hero 2-line obsidian badge above title, default: `false`).
+  - `SHOW_KIRO_IN_HERO` (Variant 1: Hero 2-line obsidian TechX badge above title, default: `true`).
   - `SHOW_KIRO_IN_ABOUT` (Variant 2: About "Supported by" section above Organised by, default: `false`).
   - `SHOW_KIRO_IN_NAV` (Variant 3: Top-left header bar badge beside navigation, default: `true` — Active).
 
