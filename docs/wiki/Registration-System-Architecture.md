@@ -21,12 +21,12 @@ Defined in `supabase/schema.sql` (strictly immutable columns/types):
 - Stores normalized fields (`registration_id`, `email`, `full_name`, `phone`, `college_email`, `university`, `degree`, `branch`, `year_of_study`, `is_ieee_member`, `is_ieee_cs_member`, `linkedin_url`, `github_url`, full `data` JSONB) with indexes on email, registration ID, university, and IEEE status.
 - Server writes use `SUPABASE_SERVICE_ROLE_KEY` via `getSupabaseAdminClient()`.
 
-## 4. Feature Flags, Cypher Timer & 24-Hour Cutoff
+## 4. Feature Flags, Launch Phases & 24-Hour Cutoff
 Implemented in `app/flags.ts` and `app/lib/timeline-config.ts`:
 - `AUTH_NAV_MODE` supports `"both" | "registration_only" | "login_only" | "none"`.
-- `CypherTimer.tsx` in `Tracks.tsx` tracks 3 automatic phases:
-  1. **Pre-Launch (`sealed`)**: Counts down to `NEXT_PUBLIC_PROBLEM_STATEMENT_DATE`; registrations open.
-  2. **24h Grace Window (`unlocked_24h`)**: Unseals the Problem Statement Vault and counts down the final 24 hours of registration.
+- `Tracks.tsx` tracks 3 automatic phases via `getTimelinePhase()`:
+  1. **Pre-Launch (`sealed`)**: Keeps the Problem Statement Vault sealed ahead of `NEXT_PUBLIC_PROBLEM_STATEMENT_DATE`; registrations open.
+  2. **24h Grace Window (`unlocked_24h`)**: Unseals the Problem Statement Vault for the 24-hour post-launch registration window.
   3. **Post-24h (`ended`)**: Automatically sets `isRegistrationOpen()` → `false`, returning custom `404` on `/register`, `/registration`, and `/api/register`.
 
 ## 5. Automated Transactional Email Receipts

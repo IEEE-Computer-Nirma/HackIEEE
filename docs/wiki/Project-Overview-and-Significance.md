@@ -4,7 +4,7 @@
 **HackIEEE 2027** is building a unified, production-grade digital platform for a **National 48-Hour Online Hackathon** organised by the **IEEE Computer Society Student Branch Chapter at Nirma University**.
 
 Rather than relying on fragmented third-party forms, spreadsheets, and manual Discord/WhatsApp coordination, we are engineering a single end-to-end platform that covers:
-1. **High-Craft Event Landing Experience (`/`)**: Dune-inspired obsidian/sand design system, WebGL Horizon visuals, interactive Hairline technical illustrations, live **Cypher Countdown Timer**, and SEO structured data (`48-hour online hackathon`, teams of `1–4 members`).
+1. **High-Craft Event Landing Experience (`/`)**: Dune-inspired obsidian/sand design system, WebGL Horizon visuals, interactive Hairline technical illustrations, live **IST Clock**, and SEO structured data (`48-hour online hackathon`, teams of `1–4 members`).
 2. **Self-Hosted Multi-Step Registration Engine (`/register`)**: Captures verified personal, academic (pan-India university autocomplete), IEEE/CS membership, and social profile records, assigning each attendee a unique cryptographic registration ID (`HI27-XXYY-ZZZZ`).
 3. **Organizer Analytics & Operations Console (`/admin`)**: Database-whitelisted admin console with real-time Supabase listeners, interactive charts (Velocity, Demographics, Sankey, Sunburst), and one-click `.xlsx`/CSV/PDF exports.
 4. **Authenticated Participant & Team Portal (`/login`, `/portal`)**: Secure JWT-backed attendee portal where 400+ participants authenticate, form 1–4 member inter-college teams, send/accept real-time team invitations, and discover open recruiting teams.

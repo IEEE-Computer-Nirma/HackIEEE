@@ -1,11 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useSyncExternalStore } from "react";
 import { Vault } from "@lucasmarkes/hairline/react";
-import CypherTimer from "./CypherTimer";
 import {
   OFFICIAL_CHALLENGE_TRACKS,
-  isProblemStatementUnlocked,
   getTimelinePhase,
   TimelinePhase,
 } from "@/app/lib/timeline-config";
@@ -13,22 +11,27 @@ import { Layers, ShieldCheck, Cpu, Code2, Globe } from "lucide-react";
 
 const TRACK_ICONS = [Cpu, ShieldCheck, Code2, Layers, Globe];
 
-/* Problem statements and tracks are governed by the Cypher countdown timer.
+/* Problem statements and tracks follow the launch timeline phase.
    Until the declaration date, this section remains sealed inside the Vault.
-   Once decrypted, the official unlock statement and all challenge tracks appear,
-   accompanied by the 24-hour registration grace period timer. */
+   Once unlocked, the official unlock statement and all challenge tracks appear. */
 export default function Tracks() {
   const [phase, setPhase] = useState<TimelinePhase>("sealed");
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
 
   useEffect(() => {
-    setMounted(true);
     const checkPhase = () => {
       setPhase(getTimelinePhase());
     };
-    checkPhase();
+    const initialTimer = setTimeout(checkPhase, 0);
     const interval = setInterval(checkPhase, 5000);
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(interval);
+    };
   }, []);
 
   const isUnlocked = mounted && (phase === "unlocked_24h" || phase === "ended");
@@ -45,25 +48,20 @@ export default function Tracks() {
           <p className="eyebrow">02 — Tracks & Challenges</p>
           <h2 className="section-title mt-5">Problem Statements</h2>
           <p className="section-lead mt-6">
-            Tracks and challenges are governed by the cryptographic lock protocol. Inspect the live cypher timer below for declaration countdown and 24-hour registration cutoff.
+            Problem statements and challenge tracks release at declaration time, followed by a 24-hour registration grace window.
           </p>
-        </div>
-
-        {/* Live Cypher-Style Timer & Status */}
-        <div className="reveal">
-          <CypherTimer />
         </div>
 
         {/* State 1: Sealed Vault Card (Pre-launch) */}
         {!isUnlocked && (
           <div className="reveal card mt-8 flex flex-col-reverse items-stretch gap-6 p-6 sm:flex-row sm:items-center sm:p-8 md:mt-10 md:gap-10 md:p-10">
             <div className="flex-1">
-              <p className="eyebrow">Cryptographic Vault</p>
+              <p className="eyebrow">Sealed</p>
               <h3 className="mt-4 text-2xl font-medium tracking-tight text-ink md:text-3xl">
                 Problem Statements: Sealed
               </h3>
               <p className="mt-3 max-w-md text-base leading-relaxed text-ink-2">
-                Challenge tracks and problem statements will be decrypted automatically when the countdown timer reaches zero. Registrations remain open until launch plus a strictly enforced 24-hour grace window.
+                Challenge tracks and problem statements unlock automatically at launch. Registrations remain open until launch plus a strictly enforced 24-hour grace window.
               </p>
             </div>
             {/* A vault: its dial turns with the pointer until the bolts draw back. */}

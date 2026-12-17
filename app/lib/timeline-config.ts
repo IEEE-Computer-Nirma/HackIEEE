@@ -1,6 +1,6 @@
 /**
  * HackIEEE 2027 — Problem Statement & Registration Timeline Configuration
- * Single source of truth for problem statement launch, cypher countdown, and registration cutoff.
+ * Single source of truth for problem statement launch and registration cutoff.
  */
 
 // Default problem statement launch date: December 20, 2026, 00:00:00 IST
