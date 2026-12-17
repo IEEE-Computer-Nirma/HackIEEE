@@ -22,6 +22,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { usePortal } from "@/app/components/portal/PortalProvider";
 import type {
   SubmissionLinkPingStatus,
@@ -118,6 +128,7 @@ function SubmissionsContent({
 
   const [pinging, setPinging] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [overwriteConfirmOpen, setOverwriteConfirmOpen] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const isWindowOpen = Boolean(submissionWindow?.open);
@@ -174,7 +185,15 @@ function SubmissionsContent({
     e.preventDefault();
     setFormError(null);
     if (!isWindowOpen || isSubmissionLocked) return;
+    if (savedSub) {
+      setOverwriteConfirmOpen(true);
+      return;
+    }
 
+    await persistSubmission();
+  };
+
+  const persistSubmission = async () => {
     setSaving(true);
     try {
       const res = await fetch("/api/submissions", {
@@ -189,6 +208,7 @@ function SubmissionsContent({
           youtubeUrl: youtubeUrl.trim(),
           liveDemoUrl: liveDemoUrl.trim() || "",
           kaggleSubmissionUrl: isMlTrack ? kaggleSubmissionUrl.trim() || "" : "",
+          expectedUpdatedAt: savedSub?.updated_at ?? null,
         }),
       });
       const json = await res.json();
@@ -199,6 +219,7 @@ function SubmissionsContent({
         throw new Error(json.error || "Could not save project submission.");
       }
 
+      setOverwriteConfirmOpen(false);
       toast.success(savedSub ? "Project submission updated." : "Project submitted successfully.");
       await refreshAll();
     } catch (err: unknown) {
@@ -624,6 +645,22 @@ function SubmissionsContent({
           )}
         </>
       )}
+      <AlertDialog open={overwriteConfirmOpen} onOpenChange={setOverwriteConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Update the existing submission?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Saving replaces the current project details for {team?.name}. The new values will become the team’s submission receipt.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={saving}>Review changes</AlertDialogCancel>
+            <AlertDialogAction disabled={saving} onClick={(event) => { event.preventDefault(); void persistSubmission(); }}>
+              {saving ? "Saving…" : "Replace submission"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

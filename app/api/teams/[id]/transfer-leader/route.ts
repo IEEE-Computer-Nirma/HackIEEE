@@ -47,7 +47,11 @@ export async function POST(
   });
 
   if (rpcErr) {
-    return NextResponse.json({ success: false, error: rpcErr.message }, { status: 500 });
+    console.error("[Team API] Leadership transfer failed:", rpcErr);
+    return NextResponse.json(
+      { success: false, error: "Could not transfer team leadership right now. Please try again." },
+      { status: 500 }
+    );
   }
 
   if (!rpcRes?.success) {

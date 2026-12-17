@@ -309,17 +309,13 @@ export async function POST(req: NextRequest) {
 
     let inviteResults: Awaited<ReturnType<typeof dispatchTeamInvites>> = [];
     if (parsed.data.inviteEmails && parsed.data.inviteEmails.length > 0) {
-      const origin = new URL(req.url).origin;
       inviteResults = await dispatchTeamInvites({
         teamId,
-        teamName: parsed.data.name,
-        teamCode,
         memberCount: 1,
         maxMembers,
         leader: auth.registration,
         emails: parsed.data.inviteEmails,
         message: parsed.data.inviteMessage || undefined,
-        origin,
       });
     }
 

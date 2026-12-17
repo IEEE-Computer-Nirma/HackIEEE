@@ -46,7 +46,23 @@ CREATE POLICY "Admins can view their own record"
   ON public.admin_users
   FOR SELECT
   TO authenticated
-  USING (email = auth.jwt() ->> 'email');
+  USING (lower(email) = lower(auth.jwt() ->> 'email'));
+
+-- The organizer dashboard uses Realtime to refresh registration details.
+-- Keep browser reads limited to authenticated, active organizer accounts.
+DROP POLICY IF EXISTS "Active organizers read registration roster" ON public.registrations;
+CREATE POLICY "Active organizers read registration roster"
+  ON public.registrations
+  FOR SELECT
+  TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1
+      FROM public.admin_users au
+      WHERE lower(au.email) = lower(auth.jwt() ->> 'email')
+        AND au.is_active = true
+    )
+  );
 
 -- 4. Initial Organizer / Admin Whitelist
 INSERT INTO public.admin_users (email, full_name, role, is_active)

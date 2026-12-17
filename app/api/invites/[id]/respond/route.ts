@@ -54,7 +54,11 @@ export async function POST(
   });
 
   if (rpcErr) {
-    return NextResponse.json({ success: false, error: rpcErr.message }, { status: 500 });
+    console.error("[Invites API] Failed to respond to invitation:", rpcErr);
+    return NextResponse.json(
+      { success: false, error: "Could not update the invitation right now. Please try again." },
+      { status: 500 }
+    );
   }
 
   if (!rpcRes?.success) {

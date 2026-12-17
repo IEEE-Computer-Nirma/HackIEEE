@@ -498,16 +498,6 @@ BEGIN
     RETURN jsonb_build_object('success', false, 'error', 'You cannot invite yourself.');
   END IF;
 
-  SELECT COUNT(*)::INT INTO v_pending_count
-  FROM public.team_invites
-  WHERE team_id = p_team_id
-    AND direction = 'invite'
-    AND status = 'pending';
-
-  IF v_pending_count >= 10 THEN
-    RETURN jsonb_build_object('success', false, 'error', 'Maximum of 10 active pending invites reached for this team.');
-  END IF;
-
   -- Check internal registration without exposing status externally
   SELECT id INTO v_target_reg_id
   FROM public.registrations
@@ -529,6 +519,41 @@ BEGIN
         'target_reg_id', NULL
       );
     END IF;
+
+    -- Treat personal and college email addresses as the same recipient so a
+    -- leader cannot create duplicate pending invitations for one participant.
+    IF EXISTS (
+      SELECT 1
+      FROM public.team_invites
+      WHERE team_id = p_team_id
+        AND direction = 'invite'
+        AND status = 'pending'
+        AND invitee_registration_row_id = v_target_reg_id
+    ) THEN
+      RETURN jsonb_build_object(
+        'success', true,
+        'delivered', true,
+        'target_reg_id', v_target_reg_id
+      );
+    END IF;
+  ELSE
+    -- Only persist invitations addressed to an existing participant. Keep the
+    -- public response opaque so the endpoint does not reveal registration state.
+    RETURN jsonb_build_object(
+      'success', true,
+      'delivered', false,
+      'target_reg_id', NULL
+    );
+  END IF;
+
+  SELECT COUNT(*)::INT INTO v_pending_count
+  FROM public.team_invites
+  WHERE team_id = p_team_id
+    AND direction = 'invite'
+    AND status = 'pending';
+
+  IF v_pending_count >= 10 THEN
+    RETURN jsonb_build_object('success', false, 'error', 'Maximum of 10 active pending invites reached for this team.');
   END IF;
 
   BEGIN
@@ -1051,6 +1076,33 @@ BEGIN
 END;
 $$;
 
+-- Portal RPCs are invoked only by authenticated server routes using service_role.
+-- PostgreSQL grants EXECUTE to PUBLIC by default, which would expose these
+-- SECURITY DEFINER routines to direct anonymous/authenticated RPC calls.
+REVOKE EXECUTE ON FUNCTION public.is_portal_deadline_passed() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.sync_team_member_count() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.create_team_with_leader(TEXT, TEXT, TEXT, TEXT, BIGINT, TEXT, TEXT, INT, BOOLEAN, TEXT, TEXT, UUID, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.request_to_join_team(UUID, BIGINT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.send_team_invite(UUID, BIGINT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.respond_team_invite(UUID, BIGINT, TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.accept_team_invite(UUID, BIGINT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.transfer_team_leadership(UUID, BIGINT, BIGINT) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.leave_or_disband_team(UUID, BIGINT, BIGINT, BOOLEAN) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.update_team_details_and_track(UUID, BIGINT, TEXT, TEXT, TEXT, TEXT, BOOLEAN, UUID, BOOLEAN) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.set_member_kaggle_username(UUID, BIGINT, TEXT, BIGINT) FROM PUBLIC, anon, authenticated;
+
+GRANT EXECUTE ON FUNCTION public.is_portal_deadline_passed() TO service_role;
+GRANT EXECUTE ON FUNCTION public.sync_team_member_count() TO service_role;
+GRANT EXECUTE ON FUNCTION public.create_team_with_leader(TEXT, TEXT, TEXT, TEXT, BIGINT, TEXT, TEXT, INT, BOOLEAN, TEXT, TEXT, UUID, TEXT, TEXT) TO service_role;
+GRANT EXECUTE ON FUNCTION public.request_to_join_team(UUID, BIGINT, TEXT, TEXT) TO service_role;
+GRANT EXECUTE ON FUNCTION public.send_team_invite(UUID, BIGINT, TEXT, TEXT) TO service_role;
+GRANT EXECUTE ON FUNCTION public.respond_team_invite(UUID, BIGINT, TEXT, TEXT, TEXT) TO service_role;
+GRANT EXECUTE ON FUNCTION public.accept_team_invite(UUID, BIGINT, TEXT, TEXT) TO service_role;
+GRANT EXECUTE ON FUNCTION public.transfer_team_leadership(UUID, BIGINT, BIGINT) TO service_role;
+GRANT EXECUTE ON FUNCTION public.leave_or_disband_team(UUID, BIGINT, BIGINT, BOOLEAN) TO service_role;
+GRANT EXECUTE ON FUNCTION public.update_team_details_and_track(UUID, BIGINT, TEXT, TEXT, TEXT, TEXT, BOOLEAN, UUID, BOOLEAN) TO service_role;
+GRANT EXECUTE ON FUNCTION public.set_member_kaggle_username(UUID, BIGINT, TEXT, BIGINT) TO service_role;
+
 -- 14. Enable Row Level Security (RLS) on every public table — ZERO anonymous access
 ALTER TABLE public.registrations ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow public registration insert" ON public.registrations;
@@ -1136,6 +1188,17 @@ CREATE POLICY "Users read own team members"
     )
   );
 
+DROP POLICY IF EXISTS "Active organizers read team members" ON public.team_members;
+CREATE POLICY "Active organizers read team members"
+  ON public.team_members FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.admin_users au
+      WHERE lower(au.email) = lower(auth.jwt() ->> 'email')
+        AND au.is_active = true
+    )
+  );
+
 DROP POLICY IF EXISTS "Users read own or team invites" ON public.team_invites;
 CREATE POLICY "Users read own or team invites"
   ON public.team_invites FOR SELECT TO authenticated
@@ -1156,6 +1219,17 @@ CREATE POLICY "Users read own or team invites"
     )
   );
 
+DROP POLICY IF EXISTS "Active organizers read team invites" ON public.team_invites;
+CREATE POLICY "Active organizers read team invites"
+  ON public.team_invites FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.admin_users au
+      WHERE lower(au.email) = lower(auth.jwt() ->> 'email')
+        AND au.is_active = true
+    )
+  );
+
 DROP POLICY IF EXISTS "Users read own team project submissions" ON public.project_submissions;
 CREATE POLICY "Users read own team project submissions"
   ON public.project_submissions FOR SELECT TO authenticated
@@ -1167,13 +1241,32 @@ CREATE POLICY "Users read own team project submissions"
     )
   );
 
--- 15. Enable Supabase Realtime for live portal invite notifications
+DROP POLICY IF EXISTS "Active organizers read project submissions" ON public.project_submissions;
+CREATE POLICY "Active organizers read project submissions"
+  ON public.project_submissions FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.admin_users au
+      WHERE lower(au.email) = lower(auth.jwt() ->> 'email')
+        AND au.is_active = true
+    )
+  );
+
+-- 15. Enable Supabase Realtime for portal and organizer live updates
 DO $$
+DECLARE
+  target_table TEXT;
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_publication_tables
-    WHERE pubname = 'supabase_realtime' AND tablename = 'team_invites'
-  ) THEN
-    ALTER PUBLICATION supabase_realtime ADD TABLE public.team_invites;
-  END IF;
+  FOREACH target_table IN ARRAY ARRAY[
+    'teams', 'team_members', 'team_invites', 'project_submissions', 'tracks', 'portal_config'
+  ] LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime'
+        AND schemaname = 'public'
+        AND tablename = target_table
+    ) THEN
+      EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I', target_table);
+    END IF;
+  END LOOP;
 END $$;

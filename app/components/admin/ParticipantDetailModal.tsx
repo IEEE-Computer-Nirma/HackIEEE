@@ -2,10 +2,7 @@
 
 import * as React from "react";
 import {
-  User,
   Mail,
-  Phone,
-  Building2,
   GraduationCap,
   Award,
   Globe,
@@ -14,6 +11,8 @@ import {
   ExternalLink,
   MapPin,
   Calendar,
+  Users,
+  FolderGit2,
 } from "lucide-react";
 import {
   Dialog,
@@ -41,6 +40,28 @@ export default function ParticipantDetailModal({
   const [copied, setCopied] = React.useState(false);
 
   if (!participant) return null;
+
+  const portalTeam = participant.portalTeam as
+    | {
+        role: string;
+        pendingInvites: number | null;
+        team: {
+          id: string;
+          name: string;
+          team_code: string;
+          track_preference?: string | null;
+          member_count: number;
+          max_members: number;
+        };
+        submission: {
+          project_title: string;
+          updated_at: string;
+          submitted_by_name?: string | null;
+        } | null;
+      }
+    | null
+    | undefined;
+  const portalDataAvailable = participant.portalDataAvailable !== false;
 
   const handleCopyId = () => {
     navigator.clipboard.writeText(participant.registration_id);
@@ -124,7 +145,52 @@ export default function ParticipantDetailModal({
             </div>
           </div>
 
-          {/* 2. Academic Information */}
+          {/* 2. Live Portal Status */}
+          <div className="rounded-lg border border-zinc-800/80 bg-zinc-900/40 p-3.5 space-y-2.5">
+            <h4 className="font-semibold text-zinc-300 flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
+              <Users className="h-3.5 w-3.5 text-zinc-400" />
+              Team &amp; Project Status
+            </h4>
+            {portalTeam ? (
+              <div className="space-y-2 text-zinc-300">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="font-medium text-zinc-100">{portalTeam.team.name}</span>
+                  <span className="font-mono text-zinc-400">{portalTeam.team.team_code}</span>
+                  <Badge variant="outline" className="text-[10px]">{portalTeam.role}</Badge>
+                </div>
+                <p className="text-zinc-400">
+                  {portalTeam.team.track_preference || "Track not selected"} · {portalTeam.team.member_count}/{portalTeam.team.max_members} members
+                </p>
+                <p className="text-zinc-400">
+                  {portalTeam.pendingInvites === null
+                    ? "Pending invitation status unavailable."
+                    : `${portalTeam.pendingInvites} pending team ${portalTeam.pendingInvites === 1 ? "invitation" : "invitations"}`}
+                </p>
+                {portalTeam.submission ? (
+                  <div className="border-t border-zinc-800/70 pt-2">
+                    <p className="flex items-center gap-1.5 font-medium text-zinc-100">
+                      <FolderGit2 className="h-3.5 w-3.5 text-zinc-400" />
+                      {portalTeam.submission.project_title}
+                    </p>
+                    <p className="mt-1 text-zinc-400">
+                      Updated {new Date(portalTeam.submission.updated_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+                      {portalTeam.submission.submitted_by_name ? ` by ${portalTeam.submission.submitted_by_name}` : ""}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="border-t border-zinc-800/70 pt-2 text-zinc-500">
+                    {portalDataAvailable ? "No project submission recorded." : "Submission status is temporarily unavailable."}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="text-zinc-500">
+                {portalDataAvailable ? "Not currently in a team." : "Team status is temporarily unavailable."}
+              </p>
+            )}
+          </div>
+
+          {/* 3. Academic Information */}
           <div className="rounded-lg border border-zinc-800/80 bg-zinc-900/40 p-3.5 space-y-2.5">
             <h4 className="font-semibold text-zinc-300 flex items-center gap-1.5 uppercase tracking-wider text-[11px]">
               <GraduationCap className="h-3.5 w-3.5 text-zinc-400" />

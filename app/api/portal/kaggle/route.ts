@@ -51,7 +51,11 @@ export async function PATCH(req: NextRequest) {
   });
 
   if (rpcErr) {
-    return NextResponse.json({ success: false, error: rpcErr.message }, { status: 500 });
+    console.error("[Portal Kaggle API] Failed to save Kaggle ID:", rpcErr);
+    return NextResponse.json(
+      { success: false, error: "Could not save the Kaggle ID right now. Please try again." },
+      { status: 500 }
+    );
   }
 
   if (!rpcRes?.success) {

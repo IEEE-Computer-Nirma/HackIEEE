@@ -286,7 +286,6 @@ export const sendInviteSchema = z.object({
     .max(300, "Message must be 300 characters or fewer")
     .optional()
     .or(z.literal("")),
-  sendEmail: z.boolean().optional().default(true),
 });
 
 export const respondInviteSchema = z.object({

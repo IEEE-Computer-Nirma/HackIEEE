@@ -88,6 +88,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - **Database-Driven Access Control:**
   - Admin access is validated against the `public.admin_users` table via server-side Supabase client using `SUPABASE_SERVICE_ROLE_KEY`.
+  - Organizer Realtime subscriptions require matching active-admin `SELECT` policies in `supabase/admin-schema.sql` and `supabase/teams-schema.sql`; keep those policies and the table publication lists aligned with `/admin` subscriptions.
+  - Portal `SECURITY DEFINER` RPCs are server-only: revoke execution from `PUBLIC`, `anon`, and `authenticated`, and grant it to `service_role`. Portal APIs must authorize the participant before calling these RPCs with server credentials.
   - Do **not** hardcode admin emails in `.env` or application source code.
 - **Phased Implementation Roadmap:**
   - **Phase 1 (Top Priority):** Interactive Participant Directory Table, Multi-field Search, Filter Pills, Participant Detail Card Modal, and 1-Click Multi-Format Export Engine (Excel `.xlsx`, CSV, PDF).

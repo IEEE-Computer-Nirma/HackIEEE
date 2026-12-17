@@ -186,6 +186,9 @@ hackieee/
 > - [`supabase/schema.sql`](supabase/schema.sql): Base table definitions (`registrations`), indexes, and RLS policies.
 > - [`supabase/admin-schema.sql`](supabase/admin-schema.sql): Admin access control table (`admin_users`) and Supabase Realtime publication setup.
 > - [`supabase/queries.sql`](supabase/queries.sql): Ready-to-run participant inspection, count, and analytics queries for the Supabase SQL Editor.
+>
+> The organizer dashboard validates access against active `admin_users` records. Its Realtime subscriptions also rely on matching active-admin `SELECT` policies and publication entries for registrations, teams, members, invitations, and project submissions.
+> Portal `SECURITY DEFINER` RPCs are restricted to the server `service_role`; participant routes must authenticate and authorize users before invoking them. Participant team invitations are delivered only in the portal and do not use Resend.
 
 ---
 

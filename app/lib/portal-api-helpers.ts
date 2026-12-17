@@ -1,6 +1,5 @@
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
 import type { VerifiedRegistration } from "@/app/lib/portal-auth";
-import { sendTeamInviteEmail } from "@/services/email";
 import {
   checkPortalDeadlineGuard,
   checkSubmissionWindowGuard,
@@ -58,27 +57,19 @@ export interface InviteDispatchSummary {
  */
 export async function dispatchTeamInvites(params: {
   teamId: string;
-  teamName: string;
-  teamCode: string;
   memberCount: number;
   maxMembers: number;
   leader: VerifiedRegistration;
   emails: string[];
   message?: string;
-  origin: string;
-  sendEmail?: boolean;
 }): Promise<InviteDispatchSummary[]> {
   const {
     teamId,
-    teamName,
-    teamCode,
     memberCount,
     maxMembers,
     leader,
     emails,
     message,
-    origin,
-    sendEmail = true,
   } = params;
 
   const results: InviteDispatchSummary[] = [];
@@ -119,10 +110,11 @@ export async function dispatchTeamInvites(params: {
     });
 
     if (rpcErr || !rpcRes?.success) {
+      if (rpcErr) console.error("[Team Invite RPC] Failed to create invitation:", rpcErr);
       results.push({
         email: targetEmail,
         status: "skipped",
-        reason: rpcRes?.error || rpcErr?.message || "Unable to send invitation right now.",
+        reason: rpcRes?.error || "Unable to send invitation right now. Please try again.",
       });
       continue;
     }
@@ -137,18 +129,6 @@ export async function dispatchTeamInvites(params: {
       targetRegistrationRowId: targetRegId,
     });
 
-    // Only dispatch email if target is an eligible registered participant (never leaks externally)
-    if (sendEmail && rpcRes.delivered === true) {
-      sendTeamInviteEmail({
-        inviteeEmail: targetEmail,
-        teamName,
-        teamCode,
-        leaderName: leader.full_name,
-        leaderUniversity: leader.university,
-        message: message?.trim() || undefined,
-        portalUrl: `${origin}/portal/join`,
-      }).catch((err) => console.warn("[Team Invite Email Warning]", err));
-    }
   }
 
   return results;

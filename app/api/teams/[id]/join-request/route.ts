@@ -71,7 +71,11 @@ export async function POST(
   });
 
   if (rpcErr) {
-    return NextResponse.json({ success: false, error: rpcErr.message }, { status: 500 });
+    console.error("[Join Request API] Failed to create request:", rpcErr);
+    return NextResponse.json(
+      { success: false, error: "Could not send the join request right now. Please try again." },
+      { status: 500 }
+    );
   }
 
   if (!rpcRes?.success) {

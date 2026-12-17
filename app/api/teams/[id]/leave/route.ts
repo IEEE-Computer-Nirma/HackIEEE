@@ -52,7 +52,11 @@ export async function POST(
   });
 
   if (rpcErr) {
-    return NextResponse.json({ success: false, error: rpcErr.message }, { status: 500 });
+    console.error("[Team API] Membership update failed:", rpcErr);
+    return NextResponse.json(
+      { success: false, error: "Could not update team membership right now. Please try again." },
+      { status: 500 }
+    );
   }
 
   if (!rpcRes?.success) {
@@ -66,7 +70,7 @@ export async function POST(
   if (typeof body.targetRegistrationRowId === "number") {
     affectedMemberIds.add(body.targetRegistrationRowId);
   }
-  const affectedInviteUserIds = new Set<number>();
+  const affectedInviteUserIds = new Set<number>(affectedMemberIds);
 
   if (rpcRes.action === "disbanded" && preBundle) {
     for (const m of preBundle.members) {

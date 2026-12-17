@@ -125,7 +125,11 @@ export async function PATCH(
     const missingRpc =
       rpcErr.code === "PGRST202" || rpcErr.message.includes("update_team_details_and_track");
     if (!missingRpc) {
-      return NextResponse.json({ success: false, error: rpcErr.message }, { status: 500 });
+      console.error("[Team API] Failed to update team:", rpcErr);
+      return NextResponse.json(
+        { success: false, error: "Could not update the team right now. Please try again." },
+        { status: 500 }
+      );
     }
 
     // Legacy fallback if teams-schema.sql hasn't added update_team_details_and_track yet
@@ -176,8 +180,9 @@ export async function PATCH(
 
     const { error: fallbackErr } = await supabase.from("teams").update(patchPayload).eq("id", id);
     if (fallbackErr) {
+      console.error("[Team API] Legacy team update failed:", fallbackErr);
       return NextResponse.json(
-        { success: false, error: fallbackErr.message || "Could not update team." },
+        { success: false, error: "Could not update the team right now. Please try again." },
         { status: fallbackErr.code === "23505" ? 409 : 500 }
       );
     }
@@ -214,11 +219,24 @@ export async function PATCH(
       });
 
       if (kErr && supabase) {
-        await supabase
+        const { error: fallbackKaggleError } = await supabase
           .from("team_members")
           .update({ kaggle_username: item.kaggle || null })
           .eq("team_id", id)
           .eq("registration_row_id", item.regId);
+        if (fallbackKaggleError) {
+          console.error("[Team API] Legacy Kaggle update failed:", fallbackKaggleError);
+          return NextResponse.json(
+            { success: false, error: "Could not save Kaggle IDs. Please retry the track update." },
+            { status: 500 }
+          );
+        }
+      } else if (kErr) {
+        console.error("[Team API] Kaggle update failed:", kErr);
+        return NextResponse.json(
+          { success: false, error: "Could not save Kaggle IDs. Please retry the track update." },
+          { status: 500 }
+        );
       } else if (kRes && !kRes.success) {
         return NextResponse.json(
           { success: false, error: kRes.error || "Could not save Kaggle ID." },

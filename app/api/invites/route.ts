@@ -74,18 +74,13 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const origin = new URL(req.url).origin;
   const results = await dispatchTeamInvites({
     teamId: team.id,
-    teamName: team.name,
-    teamCode: team.team_code,
     memberCount: team.member_count,
     maxMembers: team.max_members,
     leader: auth.registration,
     emails: [parsed.data.inviteeEmail],
     message: parsed.data.message,
-    origin,
-    sendEmail: parsed.data.sendEmail,
   });
 
   const outcome = results[0];

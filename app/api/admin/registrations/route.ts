@@ -134,6 +134,117 @@ export async function GET(req: NextRequest) {
 
     results = results.slice(0, limit);
 
+    const portalSummaries = new Map<number, {
+      team: Record<string, unknown>;
+      role: string;
+      submission: Record<string, unknown> | null;
+    }>();
+    let portalDataAvailable = true;
+    const registrationIds = results.map((row) => row.id).filter(Number.isFinite);
+    const idChunks: number[][] = [];
+    for (let index = 0; index < registrationIds.length; index += 250) {
+      idChunks.push(registrationIds.slice(index, index + 250));
+    }
+
+    const membershipResults = await Promise.all(
+      idChunks.map((ids) =>
+        supabaseAdmin
+          .from("team_members")
+          .select(
+            "registration_row_id, role, team:team_id(id, name, team_code, track_preference, track_id, member_count, max_members)"
+          )
+          .in("registration_row_id", ids)
+      )
+    );
+
+    const teamIds = new Set<string>();
+    for (const membershipResult of membershipResults) {
+      if (membershipResult.error) {
+        portalDataAvailable = false;
+        console.error("[Admin API] Failed loading participant team summaries:", membershipResult.error);
+        continue;
+      }
+      for (const membership of membershipResult.data || []) {
+        const relatedTeam = membership.team as
+          | Record<string, unknown>
+          | Record<string, unknown>[]
+          | null;
+        const team = Array.isArray(relatedTeam) ? relatedTeam[0] : relatedTeam;
+        const registrationId = Number(membership.registration_row_id);
+        if (!team || !Number.isFinite(registrationId)) continue;
+        const teamId = String(team.id);
+        teamIds.add(teamId);
+        portalSummaries.set(registrationId, {
+          team,
+          role: String(membership.role || "member"),
+          submission: null,
+        });
+      }
+    }
+
+    const teamIdList = Array.from(teamIds);
+    let invitationSummaryAvailable = true;
+    const submissionResults = await Promise.all(
+      Array.from({ length: Math.ceil(teamIdList.length / 250) }, (_, chunkIndex) =>
+        supabaseAdmin
+          .from("project_submissions")
+          .select("team_id, project_title, tagline, updated_at, submitted_by_name")
+          .in("team_id", teamIdList.slice(chunkIndex * 250, (chunkIndex + 1) * 250))
+      )
+    );
+    const submissionsByTeam = new Map<string, Record<string, unknown>>();
+    for (const submissionResult of submissionResults) {
+      if (submissionResult.error) {
+        portalDataAvailable = false;
+        console.error("[Admin API] Failed loading participant submission summaries:", submissionResult.error);
+        continue;
+      }
+      for (const submission of submissionResult.data || []) {
+        submissionsByTeam.set(String(submission.team_id), submission as Record<string, unknown>);
+      }
+    }
+
+    const pendingInviteResults = await Promise.all(
+      Array.from({ length: Math.ceil(teamIdList.length / 250) }, (_, chunkIndex) =>
+        supabaseAdmin
+          .from("team_invites")
+          .select("team_id")
+          .in("team_id", teamIdList.slice(chunkIndex * 250, (chunkIndex + 1) * 250))
+          .eq("direction", "invite")
+          .eq("status", "pending")
+      )
+    );
+    const pendingInvitesByTeam = new Map<string, number>();
+    for (const inviteResult of pendingInviteResults) {
+      if (inviteResult.error) {
+        portalDataAvailable = false;
+        invitationSummaryAvailable = false;
+        console.error("[Admin API] Failed loading pending invitation summaries:", inviteResult.error);
+        continue;
+      }
+      for (const invite of inviteResult.data || []) {
+        const teamId = String(invite.team_id);
+        pendingInvitesByTeam.set(teamId, (pendingInvitesByTeam.get(teamId) || 0) + 1);
+      }
+    }
+
+    const enrichedResults = results.map((row) => {
+      const portal = portalSummaries.get(row.id);
+      return {
+        ...row,
+        portalDataAvailable,
+        portalTeam: portal
+          ? {
+              ...portal,
+              submission: submissionsByTeam.get(String(portal.team.id)) ?? null,
+              pendingInvites: invitationSummaryAvailable
+                ? pendingInvitesByTeam.get(String(portal.team.id)) ?? 0
+                : null,
+            }
+          : null,
+      };
+    });
+
     return NextResponse.json(
       {
         success: true,
@@ -144,7 +255,7 @@ export async function GET(req: NextRequest) {
           role: adminRecord.role || "organizer",
         },
         count: results.length,
-        registrations: results,
+        registrations: enrichedResults,
       },
       {
         headers: {

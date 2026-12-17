@@ -82,6 +82,15 @@ vi.mock("@/app/lib/db-cache", () => ({
       is_active: true,
       sort_order: 1,
     },
+    {
+      id: "22222222-2222-4222-8222-222222222222",
+      slug: "swe",
+      name: "SWE — Software Engineering",
+      description: "SWE",
+      requires_kaggle: false,
+      is_active: true,
+      sort_order: 2,
+    },
   ]),
   getCachedAvailableTeams: vi.fn(async () => ({
     cacheSource: "redis" as const,
@@ -198,9 +207,11 @@ import { POST as sendInvite } from "@/app/api/invites/route";
 import { PATCH as updateKaggle } from "@/app/api/portal/kaggle/route";
 import { PATCH as updateTeam } from "@/app/api/teams/[id]/route";
 import { PUT as saveSubmission } from "@/app/api/submissions/route";
+import { sendTeamInviteEmail } from "@/services/email";
 
 describe("Portal Integration & Security Invariants", () => {
   beforeEach(() => {
+    vi.mocked(sendTeamInviteEmail).mockClear();
     mockState.lockAt = "2027-01-02T23:59:00+05:30";
     mockState.memberCount = 3;
     mockState.maxMembers = 4;
@@ -240,6 +251,26 @@ describe("Portal Integration & Security Invariants", () => {
     expect(res.status).toBe(409);
   });
 
+  it("routes invitation rejection through the atomic response RPC", async () => {
+    const req = new NextRequest("http://localhost:3000/api/invites/inv-reject/respond", {
+      method: "POST",
+      body: JSON.stringify({ action: "decline" }),
+    });
+    const res = await respondInvite(req, {
+      params: Promise.resolve({ id: "inv-reject" }),
+    });
+
+    expect(res.status).toBe(200);
+    expect(mockState.rpcCalls).toContainEqual({
+      fn: "respond_team_invite",
+      args: expect.objectContaining({
+        p_invite_id: "inv-reject",
+        p_action: "decline",
+        p_actor_reg_id: mockState.actorRegId,
+      }),
+    });
+  });
+
   it("blocks team updates, track changes, Kaggle updates, and accepts after deadline", async () => {
     mockState.lockAt = "2020-01-01T00:00:00Z";
 
@@ -262,7 +293,37 @@ describe("Portal Integration & Security Invariants", () => {
     expect((await respondInvite(acceptReq, { params: Promise.resolve({ id: "inv-4" }) })).status).toBe(403);
   });
 
-  it("returns identical invite response whether or not target email is registered", async () => {
+  it("keeps the track selection control authoritative when the flag is closed", async () => {
+    mockState.trackSelectionOpen = false;
+    const req = new NextRequest("http://localhost:3000/api/teams/team-1", {
+      method: "PATCH",
+      body: JSON.stringify({ trackId: "11111111-1111-4111-8111-111111111111" }),
+    });
+
+    const res = await updateTeam(req, { params: Promise.resolve({ id: "team-1" }) });
+    expect(res.status).toBe(403);
+    expect(mockState.rpcCalls).toHaveLength(0);
+  });
+
+  it("persists an open track selection through the team update RPC", async () => {
+    const req = new NextRequest("http://localhost:3000/api/teams/team-1", {
+      method: "PATCH",
+      body: JSON.stringify({ trackId: "22222222-2222-4222-8222-222222222222" }),
+    });
+
+    const res = await updateTeam(req, { params: Promise.resolve({ id: "team-1" }) });
+    expect(res.status).toBe(200);
+    expect(mockState.rpcCalls).toContainEqual({
+      fn: "update_team_details_and_track",
+      args: expect.objectContaining({
+        p_team_id: "team-1",
+        p_track_id: "22222222-2222-4222-8222-222222222222",
+        p_clear_track: false,
+      }),
+    });
+  });
+
+  it("keeps invitations in-app and returns the same response for registered and unknown addresses", async () => {
     const reqRegistered = new NextRequest("http://localhost:3000/api/invites", {
       method: "POST",
       body: JSON.stringify({ inviteeEmail: "registered@nirmauni.ac.in", sendEmail: false }),
@@ -276,6 +337,21 @@ describe("Portal Integration & Security Invariants", () => {
     expect(r1.status).toBe(201);
     expect(r2.status).toBe(201);
     expect(await r1.json()).toEqual(await r2.json());
+    expect(sendTeamInviteEmail).not.toHaveBeenCalled();
+  });
+
+  it("does not dispatch an invitation when the team has reached capacity", async () => {
+    mockState.memberCount = mockState.maxMembers;
+    const req = new NextRequest("http://localhost:3000/api/invites", {
+      method: "POST",
+      body: JSON.stringify({ inviteeEmail: "registered@nirmauni.ac.in" }),
+    });
+
+    const res = await sendInvite(req);
+
+    expect(res.status).toBe(409);
+    expect(mockState.rpcCalls).toHaveLength(0);
+    expect(sendTeamInviteEmail).not.toHaveBeenCalled();
   });
 
   it("does not expose member emails or Kaggle usernames in the public teams directory", async () => {

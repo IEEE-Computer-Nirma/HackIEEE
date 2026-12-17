@@ -148,10 +148,11 @@ export async function pingGitHubRepo(githubUrl: string): Promise<SubmissionLinkP
       checkedAt,
     };
   } catch (err: unknown) {
+    console.warn("[Submission Ping] GitHub verification failed:", err);
     return {
       ok: false,
       status: null,
-      message: err instanceof Error ? `Ping error: ${err.message}` : "GitHub ping timed out.",
+      message: "Could not reach GitHub to verify this link. Check the URL and try again.",
       latencyMs: Date.now() - startedAt,
       checkedAt,
     };
@@ -215,10 +216,11 @@ export async function pingYouTubeUrl(youtubeUrl: string): Promise<SubmissionLink
       checkedAt,
     };
   } catch (err: unknown) {
+    console.warn("[Submission Ping] YouTube verification failed:", err);
     return {
       ok: false,
       status: null,
-      message: err instanceof Error ? `Ping error: ${err.message}` : "YouTube ping timed out.",
+      message: "Could not reach YouTube to verify this link. Check the URL and try again.",
       latencyMs: Date.now() - startedAt,
       checkedAt,
     };
@@ -269,10 +271,11 @@ export async function pingLiveDemoUrl(liveDemoUrl: string): Promise<SubmissionLi
       checkedAt,
     };
   } catch (err: unknown) {
+    console.warn("[Submission Ping] Live demo verification failed:", err);
     return {
       ok: false,
       status: null,
-      message: err instanceof Error ? `Ping error: ${err.message}` : "Live demo ping timed out.",
+      message: "Could not reach the live demo to verify this link. Check the URL and try again.",
       latencyMs: Date.now() - startedAt,
       checkedAt,
     };

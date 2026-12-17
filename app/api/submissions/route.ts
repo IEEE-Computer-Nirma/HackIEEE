@@ -11,6 +11,7 @@ import { requireVerifiedParticipant } from "@/app/lib/portal-auth";
 import { checkRateLimit } from "@/app/lib/redis";
 import { pingSubmissionLinks } from "@/app/lib/submission-ping";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
+import { getSubmissionSaveVersion } from "@/app/lib/submission-version";
 import { projectSubmissionSchema, type DatabaseTrack } from "@/app/lib/team-schema";
 import { evaluateTeamChecklist } from "@/src/services/portal-rules";
 
@@ -61,7 +62,11 @@ export async function GET(req: NextRequest) {
         schemaMissing: true,
       });
     }
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    console.error("[Submissions API] Failed to load submission:", error);
+    return NextResponse.json(
+      { success: false, error: "Unable to load the project submission right now. Please try again." },
+      { status: 500 }
+    );
   }
 
   return NextResponse.json({
@@ -106,6 +111,8 @@ export async function PUT(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => ({}));
+  const expectedUpdatedAt =
+    typeof body.expectedUpdatedAt === "string" ? body.expectedUpdatedAt : null;
   const parsed = projectSubmissionSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
@@ -236,13 +243,76 @@ export async function PUT(req: NextRequest) {
     updated_at: nowIso,
   };
 
-  const { data: saved, error: upsertErr } = await supabase
+  const { data: existing, error: existingErr } = await supabase
     .from("project_submissions")
-    .upsert(payload, { onConflict: "team_id" })
-    .select("*")
-    .single();
+    .select("id, updated_at")
+    .eq("team_id", membership.team_id)
+    .maybeSingle();
+
+  if (existingErr) {
+    console.error("[Submissions API] Failed to check current submission version:", existingErr);
+    const missingTable =
+      existingErr.code === "42P01" ||
+      existingErr.message.toLowerCase().includes("project_submissions");
+    return NextResponse.json(
+      {
+        success: false,
+        error: missingTable
+          ? "Database setup incomplete: execute supabase/teams-schema.sql in Supabase SQL Editor first."
+          : "Could not verify the current submission. Please try again.",
+      },
+      { status: 500 }
+    );
+  }
+
+  const saveVersion = getSubmissionSaveVersion(
+    existing?.updated_at ?? null,
+    expectedUpdatedAt
+  );
+  if (saveVersion.conflict) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: "This submission changed in another session. Refresh the page and review the latest version before saving.",
+      },
+      { status: 409 }
+    );
+  }
+
+  payload.updated_at = saveVersion.updatedAt;
+
+  const saveQuery = existing
+    ? supabase
+        .from("project_submissions")
+        .update(payload)
+        .eq("id", existing.id)
+        .eq("updated_at", expectedUpdatedAt!)
+        .select("*")
+        .maybeSingle()
+    : supabase.from("project_submissions").insert(payload).select("*").single();
+
+  const { data: saved, error: upsertErr } = await saveQuery;
+  if (!upsertErr && !saved) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: "This submission changed in another session. Refresh the page and review the latest version before saving.",
+      },
+      { status: 409 }
+    );
+  }
 
   if (upsertErr) {
+    console.error("[Submissions API] Failed to save submission:", upsertErr);
+    if (upsertErr.code === "23505") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "A submission was saved in another session. Refresh the page and review the latest version before saving.",
+        },
+        { status: 409 }
+      );
+    }
     const missingTable =
       upsertErr.code === "42P01" ||
       upsertErr.message.toLowerCase().includes("project_submissions");
@@ -251,7 +321,7 @@ export async function PUT(req: NextRequest) {
         success: false,
         error: missingTable
           ? "Database setup incomplete: execute the updated supabase/teams-schema.sql script in Supabase SQL Editor first."
-          : upsertErr.message || "Could not save project submission.",
+          : "Could not save the project submission right now. Please try again.",
       },
       { status: 500 }
     );

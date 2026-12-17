@@ -17,7 +17,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -38,7 +37,6 @@ import {
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -59,7 +57,6 @@ const inviteFormSchema = z.object({
     .trim()
     .max(300, "Message must be 300 characters or fewer")
     .optional(),
-  sendEmail: z.boolean(),
 });
 
 type InviteFormValues = z.infer<typeof inviteFormSchema>;
@@ -85,7 +82,6 @@ export default function LeaderConsolePage() {
     defaultValues: {
       inviteeEmail: "",
       message: "",
-      sendEmail: true,
     },
   });
 
@@ -145,7 +141,7 @@ export default function LeaderConsolePage() {
         json.message ||
           "If that email belongs to an eligible HackIEEE participant, an invitation has been queued."
       );
-      form.reset({ inviteeEmail: "", message: "", sendEmail: values.sendEmail });
+      form.reset({ inviteeEmail: "", message: "" });
       await refreshAll();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to send invite.");
@@ -401,25 +397,6 @@ export default function LeaderConsolePage() {
                       />
                     </FormControl>
                     <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="sendEmail"
-                render={({ field }) => (
-                  <FormItem className="flex items-center justify-between gap-4 border-y border-border py-3">
-                    <FormDescription className="text-xs">
-                      Queue notification alongside in-portal popup
-                    </FormDescription>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                        disabled={joiningBlocked || isFull}
-                      />
-                    </FormControl>
                   </FormItem>
                 )}
               />

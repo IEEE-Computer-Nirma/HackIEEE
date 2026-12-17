@@ -66,6 +66,7 @@ export default function JoinTeamPage() {
     portalData,
     availableTeams,
     teamsLoading,
+    teamsError,
     refreshTeams,
     refreshAll,
     respondToInvite,
@@ -73,6 +74,8 @@ export default function JoinTeamPage() {
 
   const [query, setQuery] = useState("");
   const [trackFilter, setTrackFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const pageSize = 8;
   const [refreshing, setRefreshing] = useState(false);
 
   const [selectedTeam, setSelectedTeam] = useState<DirectoryTeamSummary | null>(null);
@@ -104,6 +107,9 @@ export default function JoinTeamPage() {
       );
     });
   }, [availableTeams, query, trackFilter]);
+  const totalPages = Math.max(1, Math.ceil(filteredTeams.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pagedTeams = filteredTeams.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   if (!portalData) return null;
 
@@ -202,6 +208,7 @@ export default function JoinTeamPage() {
         isLocked={joiningBlocked}
         onRespond={respondToInvite}
         showInlineCard
+        error={portalData.inviteStatusError}
       />
 
       {/* My Pending Join Requests */}
@@ -286,12 +293,12 @@ export default function JoinTeamPage() {
               <Input
                 placeholder="Search by team name, description, leader, college, or code..."
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => { setQuery(e.target.value); setPage(1); }}
                 className="pl-9"
               />
             </div>
 
-            <Select value={trackFilter} onValueChange={setTrackFilter}>
+            <Select value={trackFilter} onValueChange={(value) => { setTrackFilter(value); setPage(1); }}>
               <SelectTrigger>
                 <SelectValue placeholder="All Tracks" />
               </SelectTrigger>
@@ -308,22 +315,42 @@ export default function JoinTeamPage() {
         </CardHeader>
 
         <CardContent>
+          {teamsError && (
+            <Alert variant="destructive" className="mb-4">
+              <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+                <span>
+                  {availableTeams.length > 0
+                    ? `Showing the last loaded team list. ${teamsError}`
+                    : teamsError}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={teamsLoading}
+                  onClick={() => void refreshTeams(true)}
+                >
+                  {teamsLoading ? "Retrying..." : "Retry"}
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
           {teamsLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {[1, 2, 3, 4].map((idx) => (
                 <Skeleton key={idx} className="h-44 rounded-lg" />
               ))}
             </div>
-          ) : filteredTeams.length === 0 ? (
+          ) : filteredTeams.length === 0 && !teamsError ? (
             <div className="rounded-lg border bg-muted/20 p-10 text-center space-y-1.5">
               <p className="text-sm font-medium">No matching open teams right now</p>
               <p className="text-xs text-muted-foreground">
                 Try clearing your filters or create your own team.
               </p>
             </div>
-          ) : (
+          ) : filteredTeams.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredTeams.map((t) => {
+              {pagedTeams.map((t) => {
                 const alreadyRequested = sentRequestTeamIds.has(t.id);
                 const seatsLeft = t.remaining_slots ?? Math.max(0, t.max_members - t.member_count);
                 const disabledReason = hasTeam
@@ -399,6 +426,18 @@ export default function JoinTeamPage() {
                   </div>
                 );
               })}
+            </div>
+          ) : null}
+          {!teamsLoading && filteredTeams.length > 0 && (
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+              <p className="text-xs text-muted-foreground" aria-live="polite">
+                Showing {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, filteredTeams.length)} of {filteredTeams.length} teams
+              </p>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="outline" disabled={currentPage <= 1} onClick={() => setPage(Math.max(1, currentPage - 1))}>Previous</Button>
+                <span className="text-xs tabular-nums text-muted-foreground">Page {currentPage} of {totalPages}</span>
+                <Button size="sm" variant="outline" disabled={currentPage >= totalPages} onClick={() => setPage(Math.min(totalPages, currentPage + 1))}>Next</Button>
+              </div>
             </div>
           )}
         </CardContent>

@@ -63,8 +63,9 @@ export async function PATCH(req: NextRequest) {
     .single();
 
   if (updateErr || !updatedReg) {
+    console.error("[Portal Profile API] Failed to update profile:", updateErr);
     return NextResponse.json(
-      { success: false, error: updateErr?.message || "Could not save profile changes." },
+      { success: false, error: "Could not save profile changes right now. Please try again." },
       { status: 500 }
     );
   }

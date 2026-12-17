@@ -620,6 +620,7 @@ export async function invalidateParticipantMembershipCache(
 export interface CachedParticipantInvites {
   incomingInvites: Record<string, unknown>[];
   myJoinRequests: Record<string, unknown>[];
+  error?: boolean;
 }
 
 export async function getCachedParticipantInvites(
@@ -628,7 +629,7 @@ export async function getCachedParticipantInvites(
 ): Promise<CachedParticipantInvites> {
   const supabase = getSupabaseAdminClient();
   if (!supabase) {
-    return { incomingInvites: [], myJoinRequests: [] };
+    return { incomingInvites: [], myJoinRequests: [], error: true };
   }
 
   const sanitizedEmails = emailCandidates
@@ -639,6 +640,7 @@ export async function getCachedParticipantInvites(
     key: CACHE_KEYS.participantInvites(regId),
     tag: CACHE_TAGS.participantInvites(regId),
     ttlSeconds: CACHE_TTLS.participantInvitesSeconds,
+    shouldCache: (value) => !value.error,
     fetcher: async () => {
       let incomingFilter = `invitee_registration_row_id.eq.${regId}`;
       for (const em of sanitizedEmails) {
@@ -667,6 +669,7 @@ export async function getCachedParticipantInvites(
       ]);
 
       let incomingData: unknown[] | null = incomingRes.data;
+      let incomingError = incomingRes.error;
       if (
         incomingRes.error &&
         (incomingRes.error.message.includes("title") ||
@@ -682,11 +685,21 @@ export async function getCachedParticipantInvites(
           .or(incomingFilter)
           .order("created_at", { ascending: false });
         incomingData = legacyIncoming.data;
+        incomingError = legacyIncoming.error;
+      }
+
+      if (incomingError || sentRes.error) {
+        console.error("[Participant Invites] Query failed:", {
+          incoming: incomingError?.message,
+          sentRequests: sentRes.error?.message,
+          registrationRowId: regId,
+        });
       }
 
       return {
         incomingInvites: (incomingData || []) as Record<string, unknown>[],
         myJoinRequests: (sentRes.data || []) as Record<string, unknown>[],
+        error: Boolean(incomingError || sentRes.error),
       };
     },
   });

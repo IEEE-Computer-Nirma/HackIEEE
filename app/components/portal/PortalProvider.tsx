@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
@@ -21,6 +21,7 @@ interface PortalContextValue {
   portalData: PortalMePayload | null;
   availableTeams: DirectoryTeamSummary[];
   teamsLoading: boolean;
+  teamsError: string | null;
   teamsCacheSource: string | null;
   realtimeConnected: boolean;
   tutorialOpen: boolean;
@@ -56,20 +57,26 @@ export default function PortalProvider({ children }: { children: React.ReactNode
 
   const [availableTeams, setAvailableTeams] = useState<DirectoryTeamSummary[]>([]);
   const [teamsLoading, setTeamsLoading] = useState(true);
+  const [teamsError, setTeamsError] = useState<string | null>(null);
   const [teamsCacheSource, setTeamsCacheSource] = useState<string | null>(null);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
 
   const [tutorialOpen, setTutorialOpen] = useState(false);
+  const profileRequestId = useRef(0);
+  const teamsRequestId = useRef(0);
 
   const fetchProfile = useCallback(async () => {
+    const requestId = ++profileRequestId.current;
     try {
       const res = await fetch("/api/portal/me", { cache: "no-store" });
+      if (requestId !== profileRequestId.current) return;
       if (res.status === 401) {
         router.replace("/login");
         return;
       }
 
       const json = await res.json();
+      if (requestId !== profileRequestId.current) return;
       if (!res.ok || !json.success) {
         setAuthError({
           code: json.code,
@@ -93,27 +100,37 @@ export default function PortalProvider({ children }: { children: React.ReactNode
         }
       }
     } catch (err: unknown) {
+      if (requestId !== profileRequestId.current) return;
       setAuthError({
         message: err instanceof Error ? err.message : "Network error loading portal.",
       });
     } finally {
-      setLoading(false);
+      if (requestId === profileRequestId.current) setLoading(false);
     }
   }, [router]);
 
   const fetchTeams = useCallback(async (showSpinner = true) => {
+    const requestId = ++teamsRequestId.current;
     if (showSpinner) setTeamsLoading(true);
     try {
-      const res = await fetch("/api/teams");
+      const res = await fetch("/api/teams", { cache: "no-store" });
       const json = await res.json();
-      if (res.ok && json.success) {
+      if (requestId === teamsRequestId.current) {
+        if (!res.ok || !json.success) {
+          setTeamsError("Unable to refresh the team directory. Please try again.");
+          return;
+        }
         setAvailableTeams(json.teams || []);
         setTeamsCacheSource(json.cacheSource || null);
+        setTeamsError(null);
       }
     } catch (err) {
-      console.warn("[Portal] Failed fetching teams directory:", err);
+      if (requestId === teamsRequestId.current) {
+        console.warn("[Portal] Failed fetching teams directory:", err);
+        setTeamsError("Unable to refresh the team directory. Please check your connection and try again.");
+      }
     } finally {
-      setTeamsLoading(false);
+      if (requestId === teamsRequestId.current) setTeamsLoading(false);
     }
   }, []);
 
@@ -146,33 +163,37 @@ export default function PortalProvider({ children }: { children: React.ReactNode
 
     let realtimeDebounce: ReturnType<typeof setTimeout> | null = null;
     const supabase = getSupabaseBrowserClient();
-    const channel = supabase
-      .channel("portal-team-invites")
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "team_invites",
-        },
-        () => {
-          if (realtimeDebounce) clearTimeout(realtimeDebounce);
-          realtimeDebounce = setTimeout(() => {
-            if (active) {
-              void fetchProfile();
-              void fetchTeams(false);
-            }
-          }, 250);
+    const refreshChangedData = () => {
+      if (realtimeDebounce) clearTimeout(realtimeDebounce);
+      realtimeDebounce = setTimeout(() => {
+        if (active) {
+          void fetchProfile();
+          void fetchTeams(false);
         }
-      )
+      }, 250);
+    };
+    const channel = supabase.channel("portal-live-data");
+    for (const table of ["teams", "team_members", "team_invites", "project_submissions", "tracks", "portal_config"]) {
+      channel.on("postgres_changes", { event: "*", schema: "public", table }, refreshChangedData);
+    }
+    channel
       .subscribe((status: string) => {
         if (active) {
           setRealtimeConnected(status === "SUBSCRIBED");
+          if (status === "SUBSCRIBED") refreshChangedData();
         }
       });
 
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") refreshChangedData();
+    };
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("focus", refreshChangedData);
+
     return () => {
       active = false;
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("focus", refreshChangedData);
       if (realtimeDebounce) clearTimeout(realtimeDebounce);
       supabase.removeChannel(channel);
     };
@@ -225,6 +246,7 @@ export default function PortalProvider({ children }: { children: React.ReactNode
       portalData,
       availableTeams,
       teamsLoading,
+      teamsError,
       teamsCacheSource,
       realtimeConnected,
       tutorialOpen,
@@ -243,6 +265,7 @@ export default function PortalProvider({ children }: { children: React.ReactNode
       portalData,
       availableTeams,
       teamsLoading,
+      teamsError,
       teamsCacheSource,
       realtimeConnected,
       tutorialOpen,

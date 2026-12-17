@@ -22,6 +22,7 @@ interface InviteNotificationsProps {
   isLocked: boolean;
   onRespond: (inviteId: string, action: "accept" | "decline") => Promise<unknown>;
   showInlineCard?: boolean;
+  error?: string | null;
 }
 
 export default function InviteNotifications({
@@ -30,6 +31,7 @@ export default function InviteNotifications({
   isLocked,
   onRespond,
   showInlineCard = true,
+  error = null,
 }: InviteNotificationsProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
@@ -38,7 +40,7 @@ export default function InviteNotifications({
     return invites.find((inv) => inv.team && !dismissedIds.has(inv.id)) ?? null;
   }, [invites, dismissedIds]);
 
-  if (invites.length === 0) return null;
+  if (invites.length === 0 && !showInlineCard) return null;
 
   const handleAction = async (inviteId: string, action: "accept" | "decline") => {
     setBusyId(`${inviteId}:${action}`);
@@ -72,11 +74,13 @@ export default function InviteNotifications({
               <Sparkles className="h-3.5 w-3.5" />
               Team Invitation Received
             </div>
-            <DialogTitle className="text-xl">
+            <DialogTitle className="break-words [overflow-wrap:anywhere] text-xl">
               You have been invited to {popupTeam?.name}
             </DialogTitle>
             <DialogDescription>
-              {popupTeam?.leader_name} ({popupTeam?.leader_university}) invited you to join their team. Accepting requires your confirmation.
+              <span className="break-words [overflow-wrap:anywhere]">
+                {popupTeam?.leader_name} ({popupTeam?.leader_university}) invited you to join their team. Accepting requires your confirmation.
+              </span>
             </DialogDescription>
           </DialogHeader>
 
@@ -87,7 +91,7 @@ export default function InviteNotifications({
                   <TeamAvatarBadge avatar={popupTeam.avatar} size="md" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-base">{popupTeam.name}</span>
+                      <span className="min-w-0 break-words [overflow-wrap:anywhere] font-semibold text-base">{popupTeam.name}</span>
                       <Badge variant="outline" className="font-mono text-[10px]">
                         {popupTeam.team_code}
                       </Badge>
@@ -182,15 +186,37 @@ export default function InviteNotifications({
                 <div>
                   <CardTitle className="text-base">Pending Team Invitations</CardTitle>
                   <CardDescription className="text-xs">
-                    {invites.length} pending {invites.length === 1 ? "invitation" : "invitations"} waiting for your response
+                    {error
+                      ? "Invitation status could not be fully refreshed."
+                      : invites.length > 0
+                      ? `${invites.length} pending ${invites.length === 1 ? "invitation" : "invitations"} waiting for your response`
+                      : "Your in-portal invitations will appear here."}
                   </CardDescription>
                 </div>
               </div>
-              <Badge variant="warning">Action Required</Badge>
+              <Badge variant={error ? "warning" : invites.length > 0 ? "warning" : "secondary"}>
+                {error ? "Status Unavailable" : invites.length > 0 ? "Action Required" : "All Caught Up"}
+              </Badge>
             </div>
           </CardHeader>
 
           <CardContent className="space-y-3">
+            {error && invites.length > 0 && (
+              <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
+                {error}
+              </p>
+            )}
+            {invites.length === 0 && (
+              error ? (
+                <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-5 text-center text-xs text-amber-700 dark:text-amber-300">
+                  {error}
+                </p>
+              ) : (
+                <p className="rounded-lg border border-dashed border-border px-4 py-5 text-center text-xs text-muted-foreground">
+                  No pending team invitations.
+                </p>
+              )
+            )}
             {invites.map((inv) => {
               const team = inv.team;
               if (!team) return null;
@@ -201,11 +227,11 @@ export default function InviteNotifications({
                   key={inv.id}
                   className="rounded-lg border bg-muted/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
-                  <div className="flex items-start gap-3">
+                  <div className="flex min-w-0 items-start gap-3">
                     <TeamAvatarBadge avatar={team.avatar} size="md" />
-                    <div className="space-y-1">
+                    <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-semibold text-sm">{team.name}</span>
+                        <span className="min-w-0 break-words font-semibold text-sm">{team.name}</span>
                         <Badge variant="outline" className="font-mono text-[10px]">
                           {team.team_code}
                         </Badge>
@@ -219,8 +245,11 @@ export default function InviteNotifications({
                         <p className="text-xs text-muted-foreground">{team.title}</p>
                       )}
 
-                      <p className="text-xs text-muted-foreground">
-                        Leader: <span className="font-medium text-foreground">{team.leader_name}</span> ({team.leader_university})
+                      <p className="break-words text-xs text-muted-foreground">
+                        Invited by <span className="font-medium text-foreground">{team.leader_name}</span> ({team.leader_university})
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Sent {new Date(inv.created_at).toLocaleDateString()} · Status: {inv.status}
                       </p>
 
                       {inv.message && (
@@ -231,7 +260,7 @@ export default function InviteNotifications({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
                     <Button
                       size="sm"
                       variant="outline"

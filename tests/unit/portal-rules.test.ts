@@ -16,6 +16,7 @@ import {
   updateParticipantProfileSchema,
 } from "@/app/lib/team-schema";
 import { resolveSubmissionWindowState } from "@/app/lib/timeline-config";
+import { getSubmissionSaveVersion } from "@/app/lib/submission-version";
 
 const ML_TRACK = {
   id: "11111111-1111-1111-1111-111111111111",
@@ -38,6 +39,19 @@ const SWE_TRACK = {
 };
 
 describe("Portal Business Rules", () => {
+  it("rejects stale submission versions and produces a monotonic update timestamp", () => {
+    const current = "2026-12-17T10:00:00.000Z";
+    expect(getSubmissionSaveVersion(current, "2026-12-17T09:59:00.000Z", 1000).conflict).toBe(true);
+
+    const matched = getSubmissionSaveVersion(current, current, Date.parse(current));
+    expect(matched.conflict).toBe(false);
+    expect(matched.updatedAt).toBe("2026-12-17T10:00:00.001Z");
+
+    const firstSave = getSubmissionSaveVersion(null, null, Date.parse(current));
+    expect(firstSave.conflict).toBe(false);
+    expect(firstSave.updatedAt).toBe(current);
+  });
+
   it("flags team Incomplete until track is chosen", () => {
     const res = evaluateTeamChecklist({
       track: null,

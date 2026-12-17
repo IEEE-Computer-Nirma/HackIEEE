@@ -100,8 +100,9 @@ export async function POST(req: NextRequest) {
   });
 
   if (updateErr) {
+    console.error("[Portal Password API] Failed to update password:", updateErr);
     return NextResponse.json(
-      { success: false, error: updateErr.message || "Could not update password." },
+      { success: false, error: "Could not update the password right now. Please try again." },
       { status: 500 }
     );
   }

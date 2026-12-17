@@ -82,6 +82,7 @@ export default function PortalOverviewPage() {
           isLocked={isLocked || !teamJoiningOpen}
           onRespond={respondToInvite}
           showInlineCard
+          error={portalData.inviteStatusError}
         />
 
         {/* Visible Action Cards (only when the corresponding feature flag is active) */}

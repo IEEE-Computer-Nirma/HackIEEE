@@ -48,8 +48,8 @@ export function getSupabaseServerClient() {
 
 /**
  * Returns a Supabase client with administrative / service-role privileges.
- * Prefers SUPABASE_SERVICE_ROLE_KEY to bypass RLS for server-side registration writes.
- * Falls back to NEXT_PUBLIC_SUPABASE_ANON_KEY if service role is not provided or invalid.
+ * Privileged server reads, writes, and portal RPCs must never fall back to the
+ * public anon key, which is subject to participant RLS policies.
  * Automatically sanitizes URLs ending in /rest/v1.
  */
 export function getSupabaseAdminClient() {
@@ -59,31 +59,26 @@ export function getSupabaseAdminClient() {
   }
 
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
-
-  // If serviceKey looks like a raw HMAC JWT secret (e.g. 88-char base64 ending in ==)
-  // rather than an API key JWT (starting with eyJ...) or Supabase secret key (sb_secret_...),
-  // we fallback to anonKey so PostgREST doesn't reject with "Invalid API key".
+  // A raw HMAC signing secret is not a Supabase API key and must not be
+  // substituted with the public anon key for privileged server operations.
   const isRawJwtSecret =
     Boolean(serviceKey) &&
     !serviceKey!.startsWith("eyJ") &&
     !serviceKey!.startsWith("sb_") &&
     serviceKey!.endsWith("==");
 
-  const activeKey = (!isRawJwtSecret && serviceKey) ? serviceKey : (anonKey || serviceKey);
-
   if (
     !supabaseUrl ||
-    !activeKey ||
+    !serviceKey ||
     supabaseUrl.trim() === "" ||
-    activeKey.trim() === "" ||
+    serviceKey.trim() === "" ||
     supabaseUrl.includes("placeholder.supabase.co") ||
-    activeKey === "placeholder-key"
+    isRawJwtSecret
   ) {
     return null;
   }
 
-  return createClient(supabaseUrl, activeKey, {
+  return createClient(supabaseUrl, serviceKey, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,

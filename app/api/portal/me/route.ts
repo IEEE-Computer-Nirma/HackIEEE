@@ -135,6 +135,9 @@ export async function GET(req: NextRequest) {
         : null,
       incomingInvites: invitesData.incomingInvites,
       myJoinRequests: invitesData.myJoinRequests,
+      inviteStatusError: invitesData.error
+        ? "Unable to load invitation status right now. Please refresh the portal."
+        : null,
       timeline: {
         teamFormationLocked,
         teamLockDate: effectiveLockDate,

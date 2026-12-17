@@ -158,6 +158,7 @@ export interface PortalMePayload {
   team: ActiveTeamDetails | null;
   incomingInvites: IncomingInviteRow[];
   myJoinRequests: MyJoinRequestRow[];
+  inviteStatusError?: string | null;
   timeline: {
     teamFormationLocked: boolean;
     teamLockDate: string;
