@@ -118,13 +118,13 @@ export const showKiroCollaboration = flag<boolean>({
 });
 
 /**
- * Variant 1: Hero Section 2-line badge above HACKIEEE title
+ * Variant 1: Hero Section 2-line TechX collaboration badge above HACKIEEE title
  */
 export function getFallbackShowKiroInHero(): boolean {
   if (process.env.SHOW_KIRO_COLLABORATION === "false") return false;
-  if (process.env.SHOW_KIRO_IN_HERO === "true") return true;
   if (process.env.SHOW_KIRO_IN_HERO === "false") return false;
-  return false; // Default OFF
+  if (process.env.SHOW_KIRO_IN_HERO === "true") return true;
+  return true; // Default ON (TechX collaboration badge)
 }
 
 export const showKiroInHero = flag<boolean>({
