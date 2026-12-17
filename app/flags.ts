@@ -91,6 +91,7 @@ export async function isLoginOpen(): Promise<boolean> {
 export const authNavMode = flag<AuthNavMode>({
   key: "AUTH_NAV_MODE",
   adapter: vercelAdapter(),
+  description: "Controls navbar buttons and access to /register, /login, and /portal routes.",
   defaultValue: getFallbackAuthNavMode(),
   options: [
     { value: "both", label: "Both Login & Register" },
@@ -114,22 +115,24 @@ export function getFallbackShowKiroCollaboration(): boolean {
 export const showKiroCollaboration = flag<boolean>({
   key: "showKiroCollaboration",
   adapter: vercelAdapter(),
+  description: "Master toggle for all Hero, About, and Navbar collaboration branding.",
   defaultValue: getFallbackShowKiroCollaboration(),
 });
 
 /**
- * Variant 1: Hero Section 2-line badge above HACKIEEE title
+ * Variant 1: Hero Section 2-line TechX collaboration badge above HACKIEEE title
  */
 export function getFallbackShowKiroInHero(): boolean {
   if (process.env.SHOW_KIRO_COLLABORATION === "false") return false;
-  if (process.env.SHOW_KIRO_IN_HERO === "true") return true;
   if (process.env.SHOW_KIRO_IN_HERO === "false") return false;
-  return false; // Default OFF
+  if (process.env.SHOW_KIRO_IN_HERO === "true") return true;
+  return true; // Default ON (TechX collaboration badge)
 }
 
 export const showKiroInHero = flag<boolean>({
   key: "SHOW_KIRO_IN_HERO",
   adapter: vercelAdapter(),
+  description: "Displays the IEEE CS SYP TechX collaboration badge above the HACKIEEE Hero title.",
   defaultValue: getFallbackShowKiroInHero(),
 });
 
@@ -145,6 +148,7 @@ export function getFallbackShowKiroInAbout(): boolean {
 export const showKiroInAbout = flag<boolean>({
   key: "SHOW_KIRO_IN_ABOUT",
   adapter: vercelAdapter(),
+  description: "Displays the Supported by KIRO block above Organised by in the About section.",
   defaultValue: getFallbackShowKiroInAbout(),
 });
 
@@ -161,6 +165,7 @@ export function getFallbackShowKiroInNav(): boolean {
 export const showKiroInNav = flag<boolean>({
   key: "SHOW_KIRO_IN_NAV",
   adapter: vercelAdapter(),
+  description: "Displays the Supported by KIRO pill badge in the top-left navigation bar.",
   defaultValue: getFallbackShowKiroInNav(),
 });
 

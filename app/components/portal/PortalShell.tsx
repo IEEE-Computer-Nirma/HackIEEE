@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   Menu,
   ArrowUpRight,
+  FileText,
 } from "lucide-react";
 import { useAuthNav } from "@/app/components/AuthProvider";
 import {
@@ -357,6 +358,19 @@ export default function PortalShell({ children }: { children: React.ReactNode })
             <span>Portal Guide</span>
           </button>
           <Link
+            href="/terms"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onNavigate}
+            className="flex items-center justify-between rounded-lg px-2.5 py-2 text-sm text-[#f3e6cf]/65 hover:bg-[#16100a] hover:text-[#f3e6cf]"
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <FileText className="h-4 w-4 shrink-0 text-[#f3e6cf]/50" />
+              <span className="truncate">Terms &amp; Conditions</span>
+            </span>
+            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[#f3e6cf]/45" />
+          </Link>
+          <Link
             href="/"
             onClick={onNavigate}
             className="flex items-center justify-between rounded-lg px-2.5 py-2 text-sm text-[#f3e6cf]/65 hover:bg-[#16100a] hover:text-[#f3e6cf]"
@@ -525,6 +539,18 @@ export default function PortalShell({ children }: { children: React.ReactNode })
             <div className="hidden md:block">
               <DeadlineCountdown lockAt={timeline.teamLockDate} isLocked={isLocked} compact />
             </div>
+
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 border-[#f8cf96]/20 bg-[#140e0a] text-[#f3e6cf] hover:bg-[#1f160e] hover:text-[#f8cf96]"
+            >
+              <Link href="/terms" target="_blank" rel="noopener noreferrer" aria-label="Official Rules and Terms & Conditions">
+                <FileText className="h-3.5 w-3.5 text-[#e2822f]" />
+                <span className="hidden sm:inline text-xs">Rules &amp; Terms</span>
+              </Link>
+            </Button>
 
             <Button
               type="button"
