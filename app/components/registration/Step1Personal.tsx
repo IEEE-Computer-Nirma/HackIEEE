@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { RegistrationFormData } from "@/app/lib/registration-schema";
+import { COUNTRY_CODE_OPTIONS } from "@/app/lib/country-codes";
 import CustomSelect from "./CustomSelect";
 
 interface Step1PersonalProps {
@@ -12,17 +13,6 @@ interface Step1PersonalProps {
   isDark?: boolean;
   onSetError?: (field: string, error: string | null) => void;
 }
-
-const COUNTRY_CODES = [
-  { code: "+91", label: "+91 (India)" },
-  { code: "+1", label: "+1 (US/Canada)" },
-  { code: "+44", label: "+44 (UK)" },
-  { code: "+61", label: "+61 (Australia)" },
-  { code: "+65", label: "+65 (Singapore)" },
-  { code: "+971", label: "+971 (UAE)" },
-  { code: "+49", label: "+49 (Germany)" },
-  { code: "+33", label: "+33 (France)" },
-];
 
 export default function Step1Personal({
   formData,
@@ -226,9 +216,13 @@ export default function Step1Personal({
               name="countryCode"
               value={formData.countryCode}
               onChange={(val) => updateFormData({ countryCode: val })}
-              options={COUNTRY_CODES.map((c) => ({ value: c.code, label: c.label }))}
+              options={COUNTRY_CODE_OPTIONS}
               placeholder="+91"
               isDark={isDark}
+              searchable
+              searchPlaceholder="Search country or code..."
+              aria-label="Country calling code"
+              dropdownClassName="w-80 max-w-[calc(100vw-2rem)]"
             />
           </div>
 
