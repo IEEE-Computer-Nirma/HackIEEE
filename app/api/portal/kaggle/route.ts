@@ -6,7 +6,7 @@ import {
 } from "@/app/lib/db-cache";
 import { requireVerifiedParticipant } from "@/app/lib/portal-auth";
 import { kaggleUsernameSchema } from "@/app/lib/team-schema";
-import { checkPortalDeadlineGuard } from "@/src/middleware/portal-guards";
+import { checkPortalDeadlineGuard, checkTrackSelectionGuard } from "@/src/middleware/portal-guards";
 import { callPortalRpc } from "@/src/dao/portal-dao";
 
 export const dynamic = "force-dynamic";
@@ -16,8 +16,12 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ success: false, error: "Portal is closed." }, { status: 404 });
   }
 
-  const deadlineResp = await checkPortalDeadlineGuard();
+  const [deadlineResp, trackResp] = await Promise.all([
+    checkPortalDeadlineGuard(),
+    checkTrackSelectionGuard(),
+  ]);
   if (deadlineResp) return deadlineResp;
+  if (trackResp) return trackResp;
 
   const auth = await requireVerifiedParticipant(req);
   if (!auth.ok) {

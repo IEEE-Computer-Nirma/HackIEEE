@@ -27,7 +27,15 @@ export async function POST(
   }
 
   const { id: inviteId } = await context.params;
-  const body = await req.json();
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json(
+      { success: false, error: "Invalid JSON request body." },
+      { status: 400 }
+    );
+  }
   const parsed = respondInviteSchema.safeParse(body);
 
   if (!parsed.success) {
@@ -71,11 +79,22 @@ export async function POST(
     const targetRegId =
       typeof rpcRes.target_reg_id === "number" ? rpcRes.target_reg_id : undefined;
     const affectedIds = [auth.registration.id, targetRegId];
+    const expiredTeamIds = Array.isArray(rpcRes.expired_team_ids)
+      ? Array.from(
+          new Set(
+            rpcRes.expired_team_ids.filter(
+              (tid: unknown): tid is string =>
+                typeof tid === "string" && tid.length > 0 && tid !== teamId
+            )
+          )
+        )
+      : [];
 
     await Promise.all([
       invalidateTeamsDirectoryCache(teamId),
       invalidateParticipantMembershipCache(affectedIds),
       invalidateParticipantInvitesCache(affectedIds),
+      ...expiredTeamIds.map((tid) => invalidateTeamBundleCache(tid)),
     ]);
 
     return NextResponse.json({

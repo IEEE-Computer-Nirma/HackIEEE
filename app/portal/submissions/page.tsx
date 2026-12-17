@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
@@ -11,19 +11,23 @@ import {
   ExternalLink,
   FolderGit2,
   Globe,
+  History,
   Lock,
   Radio,
   Save,
+  Sparkles,
   Video,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { usePortal } from "@/app/components/portal/PortalProvider";
 import type {
+  ProjectSubmissionLogRecord,
   SubmissionLinkPingStatus,
   SubmissionPingResults,
 } from "@/app/lib/team-schema";
@@ -107,33 +111,82 @@ function SubmissionsContent({
   const [techStack, setTechStack] = useState(savedSub?.tech_stack || "");
   const [description, setDescription] = useState(savedSub?.description || "");
   const [githubUrl, setGithubUrl] = useState(savedSub?.github_url || "");
-  const [youtubeUrl, setYoutubeUrl] = useState(savedSub?.youtube_url || "");
+  const [demoUrl, setDemoUrl] = useState(savedSub?.demo_url || savedSub?.youtube_url || "");
   const [liveDemoUrl, setLiveDemoUrl] = useState(savedSub?.live_demo_url || "");
   const [kaggleSubmissionUrl, setKaggleSubmissionUrl] = useState(
     savedSub?.kaggle_submission_url || ""
   );
+  const [usedKiro, setUsedKiro] = useState(Boolean(savedSub?.used_kiro));
+  const [kiroUsageVideoUrl, setKiroUsageVideoUrl] = useState(
+    savedSub?.kiro_usage_video_url || ""
+  );
+  const [kiroUsageWhere, setKiroUsageWhere] = useState(savedSub?.kiro_usage_where || "");
   const [pingResults, setPingResults] = useState<SubmissionPingResults | null>(
     savedSub?.ping_results || null
   );
+  const [editLogs, setEditLogs] = useState<ProjectSubmissionLogRecord[]>([]);
 
   const [pinging, setPinging] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  const fetchSubmissionLogs = useCallback(async () => {
+    if (!team) return;
+    try {
+      const res = await fetch("/api/submissions", { cache: "no-store" });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success && Array.isArray(json.logs)) {
+        setEditLogs(json.logs);
+      }
+    } catch {
+      // Ignore non-blocking log fetch error
+    }
+  }, [team]);
+
+  useEffect(() => {
+    if (!team) return;
+    let active = true;
+    fetch("/api/submissions", { cache: "no-store" })
+      .then((res) =>
+        res
+          .json()
+          .then((json) => ({ ok: res.ok, json }))
+          .catch(() => ({ ok: false, json: null }))
+      )
+      .then(({ ok, json }) => {
+        if (active && ok && json?.success && Array.isArray(json.logs)) {
+          setEditLogs(json.logs);
+        }
+      })
+      .catch(() => {
+        // Ignore non-blocking log fetch error
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [team]);
 
   const isWindowOpen = Boolean(submissionWindow?.open);
   const isSubmissionLocked = Boolean(submissionWindow?.locked);
   const isReadOnly = isSubmissionLocked || !isWindowOpen;
   const teamCreationOpen = flags?.teamCreationOpen ?? true;
   const teamJoiningOpen = flags?.teamJoiningOpen ?? true;
+  const trackSelectionOpen = flags?.trackSelectionOpen ?? true;
+  const showTracksRoute = trackSelectionOpen || portalData.timeline.teamFormationLocked;
   const isMlTrack = Boolean(team?.checklist?.requiresKaggle);
   const hasTrack = Boolean(team?.checklist?.hasTrack);
   const leaderMissingKaggle = Boolean(team?.checklist?.leaderMissingKaggle);
-  const prereqBlocked = !hasTrack || leaderMissingKaggle;
+  const prereqBlocked = trackSelectionOpen && (!hasTrack || leaderMissingKaggle);
 
   const handlePingLinks = async () => {
     setFormError(null);
-    if (!githubUrl.trim() || !youtubeUrl.trim()) {
-      setFormError("Enter both your GitHub repo URL and YouTube demo URL before pinging.");
+    if (!githubUrl.trim() || !demoUrl.trim()) {
+      setFormError("Enter both your GitHub repo URL and Demo (PPT/Video) URL before pinging.");
+      return;
+    }
+    if (usedKiro && !kiroUsageVideoUrl.trim()) {
+      setFormError("Enter your Kiro usage video URL before pinging.");
       return;
     }
 
@@ -144,8 +197,10 @@ function SubmissionsContent({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           githubUrl: githubUrl.trim(),
-          youtubeUrl: youtubeUrl.trim(),
+          demoUrl: demoUrl.trim(),
           liveDemoUrl: liveDemoUrl.trim() || "",
+          usedKiro,
+          kiroUsageVideoUrl: usedKiro ? kiroUsageVideoUrl.trim() || "" : "",
         }),
       });
       const json = await res.json();
@@ -155,8 +210,9 @@ function SubmissionsContent({
 
       setPingResults(json.pingResults);
       const ghOk = json.pingResults?.github?.ok;
-      const ytOk = json.pingResults?.youtube?.ok;
-      if (ghOk && ytOk) {
+      const demoOk = json.pingResults?.demo?.ok;
+      const kiroOk = !usedKiro || json.pingResults?.kiroVideo?.ok;
+      if (ghOk && demoOk && kiroOk) {
         toast.success("All required links responded cleanly.");
       } else {
         toast.warning("Link check finished — review any warnings on the right.");
@@ -186,9 +242,12 @@ function SubmissionsContent({
           techStack: techStack.trim(),
           description: description.trim(),
           githubUrl: githubUrl.trim(),
-          youtubeUrl: youtubeUrl.trim(),
+          demoUrl: demoUrl.trim(),
           liveDemoUrl: liveDemoUrl.trim() || "",
           kaggleSubmissionUrl: isMlTrack ? kaggleSubmissionUrl.trim() || "" : "",
+          usedKiro,
+          kiroUsageVideoUrl: usedKiro ? kiroUsageVideoUrl.trim() : "",
+          kiroUsageWhere: usedKiro ? kiroUsageWhere.trim() : "",
         }),
       });
       const json = await res.json();
@@ -200,7 +259,7 @@ function SubmissionsContent({
       }
 
       toast.success(savedSub ? "Project submission updated." : "Project submitted successfully.");
-      await refreshAll();
+      await Promise.all([refreshAll(), fetchSubmissionLogs()]);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Submission failed.";
       setFormError(msg);
@@ -230,8 +289,8 @@ function SubmissionsContent({
             Project Submission Window
           </h1>
           <p className="text-sm text-muted-foreground mt-1 max-w-[65ch]">
-            Submit your public GitHub repository, YouTube demo link, project overview, and run live
-            reachability checks for judges.
+            Submit your public GitHub repository, demo link (PPT or video), project overview,
+            technologies used, and Kiro usage details if applicable.
           </p>
         </div>
 
@@ -304,9 +363,11 @@ function SubmissionsContent({
                     ? "Select either ML or SWE for your team on the Tracks page before submitting."
                     : "Your Team Leader must save a Kaggle ID on the Tracks page for the ML track."}
                 </span>
-                <Button asChild size="sm" variant="outline" className="shrink-0">
-                  <Link href="/portal/tracks">Go to Tracks</Link>
-                </Button>
+                {showTracksRoute && (
+                  <Button asChild size="sm" variant="outline" className="shrink-0">
+                    <Link href="/portal/tracks">Go to Tracks</Link>
+                  </Button>
+                )}
               </AlertDescription>
             </Alert>
           )}
@@ -332,9 +393,9 @@ function SubmissionsContent({
                   <div className="py-3.5 flex items-start gap-3">
                     <Video className="h-4 w-4 text-[#e2822f] mt-0.5 shrink-0" />
                     <div>
-                      <p className="font-medium">YouTube Demo Video Link</p>
+                      <p className="font-medium">Demo / Presentation Link</p>
                       <p className="text-xs text-muted-foreground">
-                        Public or Unlisted walkthrough demonstrating your working build.
+                        Public presentation (Google Slides, Canva, PPT/PDF) or demo video (YouTube, Loom, Vimeo).
                       </p>
                     </div>
                   </div>
@@ -467,21 +528,21 @@ function SubmissionsContent({
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="sub-youtube" className="flex items-center gap-1.5">
+                      <Label htmlFor="sub-demo" className="flex items-center gap-1.5">
                         <Video className="h-3.5 w-3.5 text-[#e2822f]" />
-                        YouTube Demo Video URL *
+                        Demo / Presentation URL *
                       </Label>
                       <Input
-                        id="sub-youtube"
+                        id="sub-demo"
                         type="url"
                         required
-                        placeholder="https://www.youtube.com/watch?v=..."
+                        placeholder="https://www.youtube.com/watch?v=... or Google Slides / Loom / Drive link"
                         disabled={isReadOnly || prereqBlocked || saving}
-                        value={youtubeUrl}
-                        onChange={(e) => setYoutubeUrl(e.target.value)}
+                        value={demoUrl}
+                        onChange={(e) => setDemoUrl(e.target.value)}
                       />
                       <p className="text-xs text-muted-foreground">
-                        Use a Public or Unlisted YouTube demo link (`youtube.com` or `youtu.be`).
+                        Public presentation (Google Slides, Canva, Pitch, Drive PPT/PDF) or demo video (YouTube, Loom, Vimeo).
                       </p>
                     </div>
 
@@ -515,6 +576,70 @@ function SubmissionsContent({
                         />
                       </div>
                     )}
+
+                    <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-4">
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="space-y-0.5">
+                          <Label htmlFor="sub-used-kiro" className="flex items-center gap-1.5">
+                            <Sparkles className="h-3.5 w-3.5 text-[#e2822f]" />
+                            Did your team use Kiro?
+                          </Label>
+                          <p className="text-xs text-muted-foreground">
+                            If yes, provide a Kiro usage video and describe where Kiro was used.
+                          </p>
+                        </div>
+                        <Switch
+                          id="sub-used-kiro"
+                          checked={usedKiro}
+                          disabled={isReadOnly || prereqBlocked || saving}
+                          onCheckedChange={setUsedKiro}
+                        />
+                      </div>
+
+                      {usedKiro && (
+                        <div className="space-y-4 border-t border-border pt-4">
+                          <div className="space-y-1.5">
+                            <Label htmlFor="sub-kiro-video">
+                              Kiro Usage Video URL *
+                            </Label>
+                            <Input
+                              id="sub-kiro-video"
+                              type="url"
+                              required={usedKiro}
+                              placeholder="https://www.youtube.com/watch?v=... or Loom / Drive video link"
+                              disabled={isReadOnly || prereqBlocked || saving}
+                              value={kiroUsageVideoUrl}
+                              onChange={(e) => setKiroUsageVideoUrl(e.target.value)}
+                            />
+                            <p className="text-xs text-muted-foreground">
+                              Public or unlisted video demonstrating your Kiro workflow.
+                            </p>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <Label htmlFor="sub-kiro-where">
+                                Where &amp; How Was Kiro Used? *
+                              </Label>
+                              <span className="font-mono text-[11px] text-muted-foreground">
+                                {kiroUsageWhere.length}/2000
+                              </span>
+                            </div>
+                            <Textarea
+                              id="sub-kiro-where"
+                              required={usedKiro}
+                              minLength={10}
+                              maxLength={2000}
+                              rows={3}
+                              placeholder="Describe which parts of the project used Kiro (e.g., specs, hooks, architecture, code generation, debugging)..."
+                              disabled={isReadOnly || prereqBlocked || saving}
+                              value={kiroUsageWhere}
+                              onChange={(e) => setKiroUsageWhere(e.target.value)}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {!isReadOnly && (
@@ -553,15 +678,18 @@ function SubmissionsContent({
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Server verification confirms your GitHub repository is public and your YouTube
-                    demo link resolves cleanly.
+                    Server verification confirms your GitHub repository is public and your demo
+                    link resolves cleanly.
                   </p>
 
                   <div className="border-y border-border divide-y divide-border">
                     <PingStatusRow label="GitHub Repository" ping={pingResults?.github} />
-                    <PingStatusRow label="YouTube Demo" ping={pingResults?.youtube} />
+                    <PingStatusRow label="Demo / Presentation" ping={pingResults?.demo ?? pingResults?.youtube} />
                     {(liveDemoUrl.trim() || pingResults?.liveDemo) && (
                       <PingStatusRow label="Live Deployment" ping={pingResults?.liveDemo} />
+                    )}
+                    {(usedKiro || pingResults?.kiroVideo) && (
+                      <PingStatusRow label="Kiro Usage Video" ping={pingResults?.kiroVideo} />
                     )}
                   </div>
                 </section>
@@ -590,6 +718,14 @@ function SubmissionsContent({
                           <dt className="text-muted-foreground">Updated By</dt>
                           <dd className="font-medium">{savedSub.submitted_by_name || "Teammate"}</dd>
                         </div>
+                        {savedSub.used_kiro && (
+                          <div className="py-2.5 space-y-1">
+                            <dt className="text-muted-foreground">Kiro Usage</dt>
+                            <dd className="text-foreground break-words leading-relaxed">
+                              {savedSub.kiro_usage_where || "Used Kiro during development"}
+                            </dd>
+                          </div>
+                        )}
                       </dl>
 
                       <div className="flex flex-wrap gap-2">
@@ -599,14 +735,25 @@ function SubmissionsContent({
                           </a>
                         </Button>
                         <Button asChild size="sm" variant="outline">
-                          <a href={savedSub.youtube_url} target="_blank" rel="noopener noreferrer">
-                            YouTube <ExternalLink className="h-3 w-3" />
+                          <a
+                            href={savedSub.demo_url || savedSub.youtube_url || "#"}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            Demo / Slides <ExternalLink className="h-3 w-3" />
                           </a>
                         </Button>
                         {savedSub.live_demo_url && (
                           <Button asChild size="sm" variant="outline">
                             <a href={savedSub.live_demo_url} target="_blank" rel="noopener noreferrer">
                               Live App <ExternalLink className="h-3 w-3" />
+                            </a>
+                          </Button>
+                        )}
+                        {savedSub.used_kiro && savedSub.kiro_usage_video_url && (
+                          <Button asChild size="sm" variant="outline">
+                            <a href={savedSub.kiro_usage_video_url} target="_blank" rel="noopener noreferrer">
+                              Kiro Video <ExternalLink className="h-3 w-3" />
                             </a>
                           </Button>
                         )}
@@ -619,6 +766,44 @@ function SubmissionsContent({
                     </p>
                   )}
                 </section>
+
+                {editLogs.length > 0 && (
+                  <section className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      <History className="h-4 w-4 text-[#e2822f]" />
+                      <h2 className="text-base font-semibold">Edit History</h2>
+                    </div>
+                    <div className="border-y border-border divide-y divide-border text-xs">
+                      {editLogs.map((log) => {
+                        const changedKeys = log.previous_values
+                          ? Object.keys(log.new_values).filter(
+                              (k) =>
+                                JSON.stringify(log.new_values[k]) !==
+                                JSON.stringify(log.previous_values?.[k])
+                            )
+                          : [];
+
+                        return (
+                          <div key={log.id} className="py-2.5 space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-medium text-foreground capitalize">
+                                {log.action} by {log.actor_name || "Teammate"}
+                              </span>
+                              <span className="font-mono text-[10px] text-muted-foreground shrink-0">
+                                {formatIstDateTime(log.created_at)}
+                              </span>
+                            </div>
+                            {changedKeys.length > 0 && (
+                              <p className="font-mono text-[10px] text-muted-foreground break-words">
+                                Fields: {changedKeys.join(", ")}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
               </aside>
             </div>
           )}

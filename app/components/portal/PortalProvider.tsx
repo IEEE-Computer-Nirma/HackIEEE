@@ -20,13 +20,16 @@ interface PortalContextValue {
   authError: PortalAuthError | null;
   portalData: PortalMePayload | null;
   availableTeams: DirectoryTeamSummary[];
+  totalOpenTeams: number;
   teamsLoading: boolean;
   teamsCacheSource: string | null;
   realtimeConnected: boolean;
   tutorialOpen: boolean;
+  dismissedInviteIds: Set<string>;
   setTutorialOpen: (open: boolean) => void;
   dismissTutorial: () => void;
   openTutorial: () => void;
+  dismissInvite: (inviteId: string) => void;
   refreshProfile: () => Promise<void>;
   refreshTeams: (showSpinner?: boolean) => Promise<void>;
   refreshAll: () => Promise<void>;
@@ -55,16 +58,30 @@ export default function PortalProvider({ children }: { children: React.ReactNode
   const [portalData, setPortalData] = useState<PortalMePayload | null>(null);
 
   const [availableTeams, setAvailableTeams] = useState<DirectoryTeamSummary[]>([]);
+  const [totalOpenTeams, setTotalOpenTeams] = useState(0);
   const [teamsLoading, setTeamsLoading] = useState(true);
   const [teamsCacheSource, setTeamsCacheSource] = useState<string | null>(null);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
 
   const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [dismissedInviteIds, setDismissedInviteIds] = useState<Set<string>>(
+    () => new Set()
+  );
+
+  const dismissInvite = useCallback((inviteId: string) => {
+    setDismissedInviteIds((prev) => {
+      if (prev.has(inviteId)) return prev;
+      const next = new Set(prev);
+      next.add(inviteId);
+      return next;
+    });
+  }, []);
 
   const fetchProfile = useCallback(async () => {
     try {
       const res = await fetch("/api/portal/me", { cache: "no-store" });
       if (res.status === 401) {
+        setDismissedInviteIds(new Set());
         router.replace("/login");
         return;
       }
@@ -77,12 +94,27 @@ export default function PortalProvider({ children }: { children: React.ReactNode
           userEmail: json.userEmail,
         });
         setPortalData(null);
+        setDismissedInviteIds(new Set());
         return;
       }
 
       setAuthError(null);
       const nextData = json as PortalMePayload;
       setPortalData(nextData);
+      const activeInviteIds = new Set((nextData.incomingInvites ?? []).map((inv) => inv.id));
+      setDismissedInviteIds((prev) => {
+        if (prev.size === 0) return prev;
+        let changed = false;
+        const next = new Set<string>();
+        for (const id of prev) {
+          if (activeInviteIds.has(id)) {
+            next.add(id);
+          } else {
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
       if (!nextData.team) {
         try {
           if (!window.localStorage.getItem(TUTORIAL_STORAGE_KEY)) {
@@ -104,10 +136,12 @@ export default function PortalProvider({ children }: { children: React.ReactNode
   const fetchTeams = useCallback(async (showSpinner = true) => {
     if (showSpinner) setTeamsLoading(true);
     try {
-      const res = await fetch("/api/teams");
+      const res = await fetch("/api/teams?page=1&limit=12");
       const json = await res.json();
       if (res.ok && json.success) {
-        setAvailableTeams(json.teams || []);
+        const list = json.teams || [];
+        setAvailableTeams(list);
+        setTotalOpenTeams(json.totalOpenTeams ?? list.length ?? 0);
         setTeamsCacheSource(json.cacheSource || null);
       }
     } catch (err) {
@@ -189,9 +223,14 @@ export default function PortalProvider({ children }: { children: React.ReactNode
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action }),
         });
-        const json = await res.json();
+        const json = await res.json().catch(() => ({}));
+        if (res.status === 409) {
+          toast.error(json?.error || "This invitation is no longer active.");
+          await refreshAll();
+          return false;
+        }
         if (!res.ok || !json.success) {
-          throw new Error(json.error || "Failed to process action.");
+          throw new Error(json?.error || "Failed to process action.");
         }
 
         const messages: Record<typeof action, string> = {
@@ -212,6 +251,7 @@ export default function PortalProvider({ children }: { children: React.ReactNode
   );
 
   const signOut = useCallback(async () => {
+    setDismissedInviteIds(new Set());
     const supabase = getSupabaseBrowserClient();
     await supabase.auth.signOut();
     router.replace("/login");
@@ -224,13 +264,16 @@ export default function PortalProvider({ children }: { children: React.ReactNode
       authError,
       portalData,
       availableTeams,
+      totalOpenTeams,
       teamsLoading,
       teamsCacheSource,
       realtimeConnected,
       tutorialOpen,
+      dismissedInviteIds,
       setTutorialOpen,
       dismissTutorial,
       openTutorial,
+      dismissInvite,
       refreshProfile: fetchProfile,
       refreshTeams: fetchTeams,
       refreshAll,
@@ -242,12 +285,15 @@ export default function PortalProvider({ children }: { children: React.ReactNode
       authError,
       portalData,
       availableTeams,
+      totalOpenTeams,
       teamsLoading,
       teamsCacheSource,
       realtimeConnected,
       tutorialOpen,
+      dismissedInviteIds,
       dismissTutorial,
       openTutorial,
+      dismissInvite,
       fetchProfile,
       fetchTeams,
       refreshAll,

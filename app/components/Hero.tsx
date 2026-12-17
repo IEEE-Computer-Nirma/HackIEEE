@@ -5,9 +5,9 @@ import HeroTitle from "./HeroTitle";
 import SmoothLink from "./SmoothLink";
 import { showKiroInHero, getFallbackShowKiroInHero, authNavMode, getFallbackAuthNavMode } from "../flags";
 
-/* The Kiro logo exactly as supplied: horizontal lockup (2000 x 511),
-   CSS sets the height (.hero-collab__logo). */
-const KIRO_LOGO = { src: "/collab/kiro-logo.png", width: 2000, height: 511 };
+/* The TechX 2564 logo exactly as supplied (1362 x 589),
+   CSS sets the height (.hero-collab__logo--techx). */
+const TECHX_LOGO = { src: "/collab/techx-2564.png", width: 1362, height: 589 };
 
 function Backdrop() {
   const common = { alt: "", sizes: "100vw", quality: 80 };
@@ -80,30 +80,18 @@ export default async function Hero() {
       <Decorations />
 
       <div className="hero__content">
-        <div className="hero__lift flex w-full flex-col items-center pt-5 md:pt-12">
+        <div className="hero__lift flex w-full flex-col items-center pt-2 md:pt-4">
           {showCollaboration && (
-            /* Kiro stands alone: prominent 2-line obsidian supporter badge on solid black. */
             <div className="hero-collab rise" style={{ "--d": "200ms" } as React.CSSProperties}>
-              <a
-                href="https://kiro.dev"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hero-collab__badge"
-                aria-label="Supported by KIRO - kiro.dev"
-              >
-                <span className="hero-collab__label">Supported by</span>
-                <span className="hero-collab__logo-wrap">
-                  <Image
-                    src={KIRO_LOGO.src}
-                    alt="KIRO"
-                    width={KIRO_LOGO.width}
-                    height={KIRO_LOGO.height}
-                    unoptimized
-                    priority
-                    className="hero-collab__logo"
-                  />
-                </span>
-              </a>
+              <Image
+                src={TECHX_LOGO.src}
+                alt="IEEE CS SYP TechX"
+                width={TECHX_LOGO.width}
+                height={TECHX_LOGO.height}
+                unoptimized
+                priority
+                className="hero-collab__logo hero-collab__logo--techx"
+              />
             </div>
           )}
 

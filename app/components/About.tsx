@@ -177,31 +177,47 @@ export default async function About() {
             Organised by
             <span className="h-px w-10 bg-line-strong md:w-20" />
           </h3>
-          <a
-            href="https://ieee-computer-nirma.github.io/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-8 flex flex-col items-center gap-5 text-center"
-          >
-            {/* Full lockup; the day theme swaps in the dark-text version. */}
-            <Image
-              src="/organisers/ieee-cs-nirma-dark.svg"
-              alt="IEEE Computer Society, Nirma University"
-              width={400}
-              height={100}
-              unoptimized
-              className="org-logo org-logo--night"
-            />
-            <Image
-              src="/organisers/ieee-cs-nirma.svg"
-              alt="IEEE Computer Society, Nirma University"
-              width={400}
-              height={100}
-              unoptimized
-              className="org-logo org-logo--day"
-            />
-            <span className="text-[0.95rem] font-medium text-ink">IEEE Computer Society at Nirma University</span>
-          </a>
+          <div className="org-logos mt-8 flex flex-col items-center justify-center gap-10 md:flex-row md:items-end md:gap-14 lg:gap-20">
+            <div className="org-item org-item--syp flex flex-col items-center gap-4 text-center">
+              <div className="org-syp-wrap">
+                <Image
+                  src="/organisers/ieee-syp-white.png"
+                  alt="IEEE Computer Society SYP Activities"
+                  width={531}
+                  height={101}
+                  unoptimized
+                  className="org-syp-logo"
+                />
+              </div>
+              <span className="text-[0.95rem] font-medium text-ink">IEEE Computer Society SYP Activities</span>
+            </div>
+
+            <a
+              href="https://ieee-computer-nirma.github.io/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="org-item flex flex-col items-center gap-5 text-center"
+            >
+              {/* Full lockup; the day theme swaps in the dark-text version. */}
+              <Image
+                src="/organisers/ieee-cs-nirma-dark.svg"
+                alt="IEEE Computer Society, Nirma University"
+                width={400}
+                height={100}
+                unoptimized
+                className="org-logo org-logo--night"
+              />
+              <Image
+                src="/organisers/ieee-cs-nirma.svg"
+                alt="IEEE Computer Society, Nirma University"
+                width={400}
+                height={100}
+                unoptimized
+                className="org-logo org-logo--day"
+              />
+              <span className="text-[0.95rem] font-medium text-ink">IEEE Computer Society at Nirma University</span>
+            </a>
+          </div>
         </div>
 
         <div className="reveal mt-16 md:mt-24 max-w-3xl mx-auto flex flex-col gap-10 md:gap-14">

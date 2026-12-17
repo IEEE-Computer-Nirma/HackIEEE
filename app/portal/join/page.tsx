@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
-import { Search, UserPlus, RefreshCw, Undo2, Lock } from "lucide-react";
+import { Search, UserPlus, RefreshCw, Undo2, Lock, ChevronLeft, ChevronRight } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Card,
@@ -57,22 +57,28 @@ import { joinRequestSchema } from "@/app/lib/team-schema";
 import { usePortal } from "@/app/components/portal/PortalProvider";
 import TeamAvatarBadge from "@/app/components/portal/TeamAvatarBadge";
 import InviteNotifications from "@/app/components/portal/InviteNotifications";
-import type { DirectoryTeamSummary } from "@/app/components/portal/types";
+import type { DirectoryTeamSummary, PaginatedTeamsResponse } from "@/app/components/portal/types";
 
 type JoinRequestValues = z.infer<typeof joinRequestSchema>;
+
+const DIRECTORY_PAGE_SIZE = 12;
 
 export default function JoinTeamPage() {
   const {
     portalData,
-    availableTeams,
-    teamsLoading,
     refreshTeams,
     refreshAll,
     respondToInvite,
   } = usePortal();
 
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [trackFilter, setTrackFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const [directoryTeams, setDirectoryTeams] = useState<DirectoryTeamSummary[]>([]);
+  const [totalOpenTeams, setTotalOpenTeams] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const [selectedTeam, setSelectedTeam] = useState<DirectoryTeamSummary | null>(null);
@@ -83,27 +89,91 @@ export default function JoinTeamPage() {
     defaultValues: { message: "" },
   });
 
-  const filteredTeams = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return availableTeams.filter((t) => {
-      if (trackFilter !== "all") {
-        const matchesTrack =
-          t.track_id === trackFilter ||
-          (t.track_slug || "").toLowerCase() === trackFilter.toLowerCase() ||
-          (t.track_preference || "").toLowerCase().startsWith(trackFilter.toLowerCase());
-        if (!matchesTrack) return false;
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(query.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const activeRequestKey = `${page}:${debouncedQuery}:${trackFilter}`;
+  const directoryLoading = loadedKey !== activeRequestKey;
+
+  const loadDirectoryPage = useCallback(
+    async (targetPage: number, searchStr: string, trackStr: string) => {
+      const reqKey = `${targetPage}:${searchStr}:${trackStr}`;
+      try {
+        const params = new URLSearchParams({
+          page: String(targetPage),
+          limit: String(DIRECTORY_PAGE_SIZE),
+        });
+        if (searchStr) params.set("q", searchStr);
+        if (trackStr && trackStr !== "all") params.set("track", trackStr);
+
+        const res = await fetch(`/api/teams?${params.toString()}`, { cache: "no-store" });
+        const json = (await res.json().catch(() => null)) as PaginatedTeamsResponse | null;
+        if (res.ok && json?.success) {
+          setDirectoryTeams(json.teams || []);
+          setTotalOpenTeams(json.totalOpenTeams ?? 0);
+          setTotalPages(Math.max(1, json.totalPages ?? 1));
+          const resolvedPage = json.page || targetPage;
+          setLoadedKey(`${resolvedPage}:${searchStr}:${trackStr}`);
+          if (json.page && json.page !== targetPage) {
+            setPage(json.page);
+          }
+          return;
+        }
+        setLoadedKey(reqKey);
+      } catch (err) {
+        console.warn("[JoinTeamPage] Failed fetching paginated directory:", err);
+        setLoadedKey(reqKey);
       }
-      if (!q) return true;
-      return (
-        t.name.toLowerCase().includes(q) ||
-        (t.title || "").toLowerCase().includes(q) ||
-        t.description.toLowerCase().includes(q) ||
-        t.leader_name.toLowerCase().includes(q) ||
-        t.leader_university.toLowerCase().includes(q) ||
-        t.team_code.toLowerCase().includes(q)
-      );
+    },
+    []
+  );
+
+  useEffect(() => {
+    let active = true;
+    const reqKey = `${page}:${debouncedQuery}:${trackFilter}`;
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: String(DIRECTORY_PAGE_SIZE),
     });
-  }, [availableTeams, query, trackFilter]);
+    if (debouncedQuery) params.set("q", debouncedQuery);
+    if (trackFilter && trackFilter !== "all") params.set("track", trackFilter);
+
+    fetch(`/api/teams?${params.toString()}`, { cache: "no-store" })
+      .then((res) =>
+        res
+          .json()
+          .then((json: PaginatedTeamsResponse | null) => ({ ok: res.ok, json }))
+          .catch(() => ({ ok: false, json: null }))
+      )
+      .then(({ ok, json }) => {
+        if (!active) return;
+        if (ok && json?.success) {
+          setDirectoryTeams(json.teams || []);
+          setTotalOpenTeams(json.totalOpenTeams ?? 0);
+          setTotalPages(Math.max(1, json.totalPages ?? 1));
+          const resolvedPage = json.page || page;
+          setLoadedKey(`${resolvedPage}:${debouncedQuery}:${trackFilter}`);
+          if (json.page && json.page !== page) {
+            setPage(json.page);
+          }
+          return;
+        }
+        setLoadedKey(reqKey);
+      })
+      .catch((err) => {
+        if (!active) return;
+        console.warn("[JoinTeamPage] Failed fetching paginated directory:", err);
+        setLoadedKey(reqKey);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [page, debouncedQuery, trackFilter]);
 
   if (!portalData) return null;
 
@@ -121,7 +191,10 @@ export default function JoinTeamPage() {
   const handleManualRefresh = async () => {
     setRefreshing(true);
     try {
-      await refreshTeams(true);
+      await Promise.all([
+        refreshTeams(false),
+        loadDirectoryPage(page, debouncedQuery, trackFilter),
+      ]);
     } finally {
       setRefreshing(false);
     }
@@ -147,7 +220,10 @@ export default function JoinTeamPage() {
 
       toast.success(`Join request sent to ${selectedTeam.name}.`);
       setSelectedTeam(null);
-      await refreshAll();
+      await Promise.all([
+        refreshAll(),
+        loadDirectoryPage(page, debouncedQuery, trackFilter),
+      ]);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to send join request.");
     }
@@ -202,6 +278,7 @@ export default function JoinTeamPage() {
         isLocked={joiningBlocked}
         onRespond={respondToInvite}
         showInlineCard
+        disablePopup
       />
 
       {/* My Pending Join Requests */}
@@ -286,12 +363,21 @@ export default function JoinTeamPage() {
               <Input
                 placeholder="Search by team name, description, leader, college, or code..."
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(1);
+                }}
                 className="pl-9"
               />
             </div>
 
-            <Select value={trackFilter} onValueChange={setTrackFilter}>
+            <Select
+              value={trackFilter}
+              onValueChange={(val) => {
+                setTrackFilter(val);
+                setPage(1);
+              }}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="All Tracks" />
               </SelectTrigger>
@@ -307,14 +393,14 @@ export default function JoinTeamPage() {
           </div>
         </CardHeader>
 
-        <CardContent>
-          {teamsLoading ? (
+        <CardContent className="space-y-5">
+          {directoryLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {[1, 2, 3, 4].map((idx) => (
                 <Skeleton key={idx} className="h-44 rounded-lg" />
               ))}
             </div>
-          ) : filteredTeams.length === 0 ? (
+          ) : directoryTeams.length === 0 ? (
             <div className="rounded-lg border bg-muted/20 p-10 text-center space-y-1.5">
               <p className="text-sm font-medium">No matching open teams right now</p>
               <p className="text-xs text-muted-foreground">
@@ -322,8 +408,9 @@ export default function JoinTeamPage() {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredTeams.map((t) => {
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {directoryTeams.map((t) => {
                 const alreadyRequested = sentRequestTeamIds.has(t.id);
                 const seatsLeft = t.remaining_slots ?? Math.max(0, t.max_members - t.member_count);
                 const disabledReason = hasTeam
@@ -399,7 +486,45 @@ export default function JoinTeamPage() {
                   </div>
                 );
               })}
-            </div>
+              </div>
+
+              {totalOpenTeams > 0 && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-border pt-4">
+                  <p className="text-xs font-mono text-muted-foreground">
+                    Showing {(page - 1) * DIRECTORY_PAGE_SIZE + 1}&ndash;
+                    {Math.min(page * DIRECTORY_PAGE_SIZE, totalOpenTeams)} of {totalOpenTeams} open{" "}
+                    {totalOpenTeams === 1 ? "team" : "teams"}
+                  </p>
+                  {totalPages > 1 && (
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={page <= 1 || directoryLoading}
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                        Previous
+                      </Button>
+                      <span className="text-xs font-mono px-2 text-muted-foreground">
+                        Page {page} / {totalPages}
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={page >= totalPages || directoryLoading}
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      >
+                        Next
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </CardContent>
       </Card>

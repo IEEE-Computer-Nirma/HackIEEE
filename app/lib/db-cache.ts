@@ -617,6 +617,17 @@ export async function invalidateParticipantMembershipCache(
 
 // ── 4. Participant Incoming Invites & Sent Join Requests Cache ──
 
+export function formatPostgrestIlikeValue(rawEmail: string): string {
+  const escaped = rawEmail
+    .trim()
+    .toLowerCase()
+    .replace(/\\/g, "\\\\")
+    .replace(/%/g, "\\%")
+    .replace(/_/g, "\\_")
+    .replace(/"/g, '\\"');
+  return `"${escaped}"`;
+}
+
 export interface CachedParticipantInvites {
   incomingInvites: Record<string, unknown>[];
   myJoinRequests: Record<string, unknown>[];
@@ -631,9 +642,9 @@ export async function getCachedParticipantInvites(
     return { incomingInvites: [], myJoinRequests: [] };
   }
 
-  const sanitizedEmails = emailCandidates
-    .map((e) => e.toLowerCase().trim().replace(/[,()]/g, ""))
-    .filter(Boolean);
+  const sanitizedEmails = Array.from(
+    new Set(emailCandidates.map((e) => e.toLowerCase().trim()).filter(Boolean))
+  );
 
   const res = await readThroughCache<CachedParticipantInvites>({
     key: CACHE_KEYS.participantInvites(regId),
@@ -642,14 +653,14 @@ export async function getCachedParticipantInvites(
     fetcher: async () => {
       let incomingFilter = `invitee_registration_row_id.eq.${regId}`;
       for (const em of sanitizedEmails) {
-        incomingFilter += `,invitee_email.ilike.${em}`;
+        incomingFilter += `,invitee_email.ilike.${formatPostgrestIlikeValue(em)}`;
       }
 
       const [incomingRes, sentRes] = await Promise.all([
         supabase
           .from("team_invites")
           .select(
-            "id, team_id, invitee_email, direction, status, message, created_at, team:team_id(id, team_code, name, title, avatar, description, track_preference, leader_name, leader_university, member_count, max_members)"
+            "id, team_id, invitee_email, direction, status, message, created_at, team:team_id(id, team_code, name, title, avatar, description, track_id, track_preference, leader_name, leader_university, member_count, max_members)"
           )
           .eq("direction", "invite")
           .eq("status", "pending")
@@ -658,7 +669,7 @@ export async function getCachedParticipantInvites(
         supabase
           .from("team_invites")
           .select(
-            "id, team_id, status, message, created_at, team:team_id(id, team_code, name, title, avatar, track_preference, leader_name, leader_university, member_count, max_members)"
+            "id, team_id, status, message, created_at, team:team_id(id, team_code, name, title, avatar, track_id, track_preference, leader_name, leader_university, member_count, max_members)"
           )
           .eq("direction", "request")
           .eq("status", "pending")
@@ -670,7 +681,8 @@ export async function getCachedParticipantInvites(
       if (
         incomingRes.error &&
         (incomingRes.error.message.includes("title") ||
-          incomingRes.error.message.includes("avatar"))
+          incomingRes.error.message.includes("avatar") ||
+          incomingRes.error.message.includes("track_id"))
       ) {
         const legacyIncoming = await supabase
           .from("team_invites")
@@ -682,11 +694,34 @@ export async function getCachedParticipantInvites(
           .or(incomingFilter)
           .order("created_at", { ascending: false });
         incomingData = legacyIncoming.data;
+      } else if (incomingRes.error) {
+        console.warn("[Invites Cache] Incoming invites query failed:", incomingRes.error.message);
+      }
+
+      let sentData: unknown[] | null = sentRes.data;
+      if (
+        sentRes.error &&
+        (sentRes.error.message.includes("title") ||
+          sentRes.error.message.includes("avatar") ||
+          sentRes.error.message.includes("track_id"))
+      ) {
+        const legacySent = await supabase
+          .from("team_invites")
+          .select(
+            "id, team_id, status, message, created_at, team:team_id(id, team_code, name, track_preference, leader_name, leader_university, member_count, max_members)"
+          )
+          .eq("direction", "request")
+          .eq("status", "pending")
+          .eq("invitee_registration_row_id", regId)
+          .order("created_at", { ascending: false });
+        sentData = legacySent.data;
+      } else if (sentRes.error) {
+        console.warn("[Invites Cache] Sent join requests query failed:", sentRes.error.message);
       }
 
       return {
         incomingInvites: (incomingData || []) as Record<string, unknown>[],
-        myJoinRequests: (sentRes.data || []) as Record<string, unknown>[],
+        myJoinRequests: (sentData || []) as Record<string, unknown>[],
       };
     },
   });
@@ -719,11 +754,12 @@ export async function getCachedRegistrationByEmail(
     return { registration: null, error: "Supabase server credentials are not configured." };
   }
 
-  const normalizedEmail = rawEmail.toLowerCase().trim().replace(/[,()]/g, "");
+  const normalizedEmail = rawEmail.toLowerCase().trim();
   if (!normalizedEmail) {
     return { registration: null };
   }
 
+  const quotedEmail = formatPostgrestIlikeValue(normalizedEmail);
   let queryError: string | undefined;
 
   const res = await readThroughCache<VerifiedRegistration | null>({
@@ -738,7 +774,7 @@ export async function getCachedRegistrationByEmail(
         .select(
           "id, registration_id, email, college_email, full_name, city, state, university, degree, branch, year_of_study, is_ieee_member, is_ieee_cs_member, linkedin_url, github_url"
         )
-        .or(`email.ilike.${normalizedEmail},college_email.ilike.${normalizedEmail}`)
+        .or(`email.ilike.${quotedEmail},college_email.ilike.${quotedEmail}`)
         .limit(1)
         .maybeSingle();
 
@@ -759,7 +795,7 @@ export async function invalidateRegistrationEmailCache(
   emails: Array<string | null | undefined>
 ): Promise<void> {
   const entries = emails
-    .map((e) => e?.toLowerCase().trim().replace(/[,()]/g, ""))
+    .map((e) => e?.toLowerCase().trim())
     .filter((e): e is string => Boolean(e))
     .map((e) => ({
       key: CACHE_KEYS.registrationByEmail(e),

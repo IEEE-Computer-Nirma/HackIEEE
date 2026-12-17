@@ -59,7 +59,7 @@ export default function TracksPage() {
   const isMlTrackActive = Boolean(team && checklist?.requiresKaggle);
 
   const openKaggleModalForTrack = (track: DatabaseTrack) => {
-    if (!team || !isLeader) return;
+    if (!team || !isLeader || isLocked || !trackSelectionOpen) return;
     setModalError(null);
     setLeaderKaggleDraft(leaderRow?.kaggle_username || "");
     const nextTeammates: Record<number, string> = {};
@@ -71,7 +71,7 @@ export default function TracksPage() {
   };
 
   const handleSelectTrackClick = async (track: DatabaseTrack) => {
-    if (!team || !isLeader) return;
+    if (!team || !isLeader || isLocked || !trackSelectionOpen) return;
 
     if (track.requires_kaggle) {
       openKaggleModalForTrack(track);
@@ -162,6 +162,7 @@ export default function TracksPage() {
 
   const handleSaveMyKaggle = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLocked || !trackSelectionOpen) return;
     setSavingKaggle(true);
     try {
       const res = await fetch("/api/portal/kaggle", {
@@ -294,7 +295,7 @@ export default function TracksPage() {
                 <p className="text-xs text-[#f3e6cf]/70 pt-1">
                   {track.requires_kaggle
                     ? "Kaggle ID: Compulsory for Team Leader \u2022 Optional for teammates"
-                    : "Deliverables: Public GitHub Repo + YouTube Demo in Submission Window"}
+                    : "Deliverables: Public GitHub Repo + Demo / Presentation Link in Submission Window"}
                 </p>
               </div>
 
@@ -302,7 +303,7 @@ export default function TracksPage() {
                 {isSelected ? (
                   <>
                     <span className="text-xs font-medium text-[#f8cf96]">Selected track</span>
-                    {track.requires_kaggle && isLeader && !isLocked && (
+                    {track.requires_kaggle && isLeader && !isLocked && trackSelectionOpen && (
                       <Button
                         type="button"
                         variant="outline"
@@ -355,7 +356,7 @@ export default function TracksPage() {
               <Badge variant={checklist?.isComplete ? "success" : "warning"}>
                 {checklist?.isComplete ? "Leader Verified" : "Leader ID Required"}
               </Badge>
-              {isLeader && !isLocked && (
+              {isLeader && !isLocked && trackSelectionOpen && (
                 <Button
                   type="button"
                   size="sm"
@@ -397,7 +398,7 @@ export default function TracksPage() {
                 id="my-kaggle-id"
                 placeholder="e.g. priyansh_ml"
                 maxLength={60}
-                disabled={isLocked || savingKaggle}
+                disabled={isLocked || !trackSelectionOpen || savingKaggle}
                 value={effectiveKaggle}
                 onChange={(e) => setKaggleInput(e.target.value)}
               />
@@ -406,7 +407,7 @@ export default function TracksPage() {
               type="submit"
               size="sm"
               className="h-9 sm:w-auto w-full"
-              disabled={isLocked || savingKaggle}
+              disabled={isLocked || !trackSelectionOpen || savingKaggle}
             >
               {savingKaggle ? "Saving..." : "Save Handle"}
             </Button>

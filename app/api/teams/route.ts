@@ -51,6 +51,15 @@ export async function GET(req: NextRequest) {
   const query = url.searchParams.get("q")?.trim().toLowerCase();
   const trackFilter = url.searchParams.get("track")?.trim().toLowerCase();
 
+  const rawPage = Number.parseInt(url.searchParams.get("page") || "1", 10);
+  const page = Number.isFinite(rawPage) && rawPage >= 1 ? rawPage : 1;
+
+  const rawLimitParam = url.searchParams.get("limit") ?? url.searchParams.get("pageSize");
+  const parsedLimit = rawLimitParam ? Number.parseInt(rawLimitParam, 10) : 12;
+  const limit = Number.isFinite(parsedLimit)
+    ? Math.min(50, Math.max(1, parsedLimit))
+    : 12;
+
   let filtered = teams
     .filter((t) => t.member_count < t.max_members)
     .map((t) => {
@@ -83,19 +92,30 @@ export async function GET(req: NextRequest) {
     filtered = filtered.filter((t) => {
       const parsed = parseTeamTrackPreference(t.track_preference);
       return (
-        t.track_id === trackFilter ||
+        (t.track_id || "").toLowerCase() === trackFilter ||
         (t.track_slug || "").toLowerCase() === trackFilter ||
         (parsed.track || "").toLowerCase() === trackFilter
       );
     });
   }
 
+  const totalOpenTeams = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(totalOpenTeams / limit));
+  const safePage = Math.min(page, totalPages);
+  const startIndex = (safePage - 1) * limit;
+  const paginatedTeams = filtered.slice(startIndex, startIndex + limit);
+
   return NextResponse.json(
     {
       success: true,
       cacheSource,
-      totalOpenTeams: filtered.length,
-      teams: filtered,
+      totalOpenTeams,
+      page: safePage,
+      limit,
+      totalPages,
+      hasNextPage: safePage < totalPages,
+      hasPrevPage: safePage > 1,
+      teams: paginatedTeams,
     },
     {
       headers: {

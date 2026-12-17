@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getResolvedSubmissionWindow, isLoginOpen } from "@/app/flags";
+import { getResolvedSubmissionWindow, isLoginOpen, isTrackSelectionOpen } from "@/app/flags";
 import {
   getCachedActiveTracks,
   getCachedParticipantMembership,
@@ -11,10 +11,33 @@ import { requireVerifiedParticipant } from "@/app/lib/portal-auth";
 import { checkRateLimit } from "@/app/lib/redis";
 import { pingSubmissionLinks } from "@/app/lib/submission-ping";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
-import { projectSubmissionSchema, type DatabaseTrack } from "@/app/lib/team-schema";
+import {
+  isValidYouTubeVideoUrl,
+  projectSubmissionSchema,
+  type DatabaseTrack,
+} from "@/app/lib/team-schema";
 import { evaluateTeamChecklist } from "@/src/services/portal-rules";
 
 export const dynamic = "force-dynamic";
+
+function buildSubmissionAuditSnapshot(row: Record<string, unknown>): Record<string, unknown> {
+  return {
+    track_id: row.track_id ?? null,
+    track_slug: row.track_slug ?? null,
+    project_title: row.project_title ?? null,
+    tagline: row.tagline ?? null,
+    description: row.description ?? null,
+    tech_stack: row.tech_stack ?? null,
+    github_url: row.github_url ?? null,
+    demo_url: row.demo_url ?? row.youtube_url ?? null,
+    youtube_url: row.youtube_url ?? null,
+    live_demo_url: row.live_demo_url ?? null,
+    kaggle_submission_url: row.kaggle_submission_url ?? null,
+    used_kiro: Boolean(row.used_kiro),
+    kiro_usage_video_url: row.kiro_usage_video_url ?? null,
+    kiro_usage_where: row.kiro_usage_where ?? null,
+  };
+}
 
 export async function GET(req: NextRequest) {
   if (!(await isLoginOpen())) {
@@ -36,6 +59,7 @@ export async function GET(req: NextRequest) {
       success: true,
       submission: null,
       submissionWindow,
+      logs: [],
     });
   }
 
@@ -44,11 +68,19 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, error: "Database unavailable." }, { status: 500 });
   }
 
-  const { data, error } = await supabase
-    .from("project_submissions")
-    .select("*")
-    .eq("team_id", membership.team_id)
-    .maybeSingle();
+  const [{ data, error }, logsRes] = await Promise.all([
+    supabase
+      .from("project_submissions")
+      .select("*")
+      .eq("team_id", membership.team_id)
+      .maybeSingle(),
+    supabase
+      .from("project_submission_logs")
+      .select("id, submission_id, team_id, action, actor_reg_id, actor_name, previous_values, new_values, created_at")
+      .eq("team_id", membership.team_id)
+      .order("created_at", { ascending: false })
+      .limit(20),
+  ]);
 
   if (error) {
     const missingTable =
@@ -58,16 +90,20 @@ export async function GET(req: NextRequest) {
         success: true,
         submission: null,
         submissionWindow,
+        logs: [],
         schemaMissing: true,
       });
     }
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 
+  const logs = logsRes.error ? [] : (logsRes.data ?? []);
+
   return NextResponse.json({
     success: true,
     submission: data ?? null,
     submissionWindow,
+    logs,
   });
 }
 
@@ -122,9 +158,10 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ success: false, error: "Database unavailable." }, { status: 500 });
   }
 
-  const [bundle, tracks] = await Promise.all([
+  const [bundle, tracks, trackSelectionOpen] = await Promise.all([
     getCachedTeamBundle(membership.team_id),
     getCachedActiveTracks(),
+    isTrackSelectionOpen(),
   ]);
 
   if (!bundle?.team) {
@@ -145,7 +182,7 @@ export async function PUT(req: NextRequest) {
   const checklist = evaluateTeamChecklist({
     track: resolvedTrack,
     trackPreference: teamTrackPref,
-    trackSelectionOpen: true,
+    trackSelectionOpen,
     members: bundle.members.map((m) => {
       const regRow = m.registrations as Record<string, unknown> | null;
       return {
@@ -157,7 +194,7 @@ export async function PUT(req: NextRequest) {
     }),
   });
 
-  if (!checklist.hasTrack) {
+  if (trackSelectionOpen && !checklist.hasTrack) {
     return NextResponse.json(
       {
         success: false,
@@ -167,7 +204,7 @@ export async function PUT(req: NextRequest) {
     );
   }
 
-  if (checklist.leaderMissingKaggle) {
+  if (trackSelectionOpen && checklist.leaderMissingKaggle) {
     return NextResponse.json(
       {
         success: false,
@@ -180,8 +217,9 @@ export async function PUT(req: NextRequest) {
 
   const pingResults = await pingSubmissionLinks({
     githubUrl: parsed.data.githubUrl,
-    youtubeUrl: parsed.data.youtubeUrl,
+    demoUrl: parsed.data.demoUrl,
     liveDemoUrl: parsed.data.liveDemoUrl,
+    kiroUsageVideoUrl: parsed.data.usedKiro ? parsed.data.kiroUsageVideoUrl : null,
   });
 
   if (pingResults.github && !pingResults.github.ok && pingResults.github.status === 404) {
@@ -198,23 +236,60 @@ export async function PUT(req: NextRequest) {
   }
 
   if (
-    pingResults.youtube &&
-    !pingResults.youtube.ok &&
-    (pingResults.youtube.status === 404 || pingResults.youtube.status === 400)
+    pingResults.demo &&
+    !pingResults.demo.ok &&
+    (pingResults.demo.status === 404 || pingResults.demo.status === 400)
   ) {
     return NextResponse.json(
       {
         success: false,
         error:
-          pingResults.youtube.message ||
-          "YouTube demo URL appears unavailable or private. Use a Public or Unlisted video.",
+          pingResults.demo.message ||
+          "Demo / presentation URL appears unavailable or private. Ensure reviewers can open the link.",
         pingResults,
       },
       { status: 400 }
     );
   }
 
+  if (
+    parsed.data.usedKiro &&
+    pingResults.kiroVideo &&
+    !pingResults.kiroVideo.ok &&
+    (pingResults.kiroVideo.status === 404 || pingResults.kiroVideo.status === 400)
+  ) {
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          pingResults.kiroVideo.message ||
+          "Kiro usage video URL appears unavailable or private. Ensure reviewers can open the link.",
+        pingResults,
+      },
+      { status: 400 }
+    );
+  }
+
+  const { data: existingSubmission } = await supabase
+    .from("project_submissions")
+    .select("*")
+    .eq("team_id", membership.team_id)
+    .maybeSingle();
+
+  const action = existingSubmission ? "updated" : "created";
+  const previousValues = existingSubmission
+    ? buildSubmissionAuditSnapshot(existingSubmission as Record<string, unknown>)
+    : null;
+
   const nowIso = new Date().toISOString();
+  const demoUrl = parsed.data.demoUrl.trim();
+  const kiroUsageVideoUrl = parsed.data.usedKiro
+    ? parsed.data.kiroUsageVideoUrl?.trim() || null
+    : null;
+  const kiroUsageWhere = parsed.data.usedKiro
+    ? parsed.data.kiroUsageWhere?.trim() || null
+    : null;
+
   const payload = {
     team_id: membership.team_id,
     track_id: resolvedTrack && !resolvedTrack.id.startsWith("fallback-") ? resolvedTrack.id : null,
@@ -224,11 +299,15 @@ export async function PUT(req: NextRequest) {
     description: parsed.data.description,
     tech_stack: parsed.data.techStack,
     github_url: parsed.data.githubUrl,
-    youtube_url: parsed.data.youtubeUrl,
+    demo_url: demoUrl,
+    youtube_url: isValidYouTubeVideoUrl(demoUrl) ? demoUrl : null,
     live_demo_url: parsed.data.liveDemoUrl?.trim() || null,
     kaggle_submission_url: checklist.requiresKaggle
       ? parsed.data.kaggleSubmissionUrl?.trim() || null
       : null,
+    used_kiro: Boolean(parsed.data.usedKiro),
+    kiro_usage_video_url: kiroUsageVideoUrl,
+    kiro_usage_where: kiroUsageWhere,
     ping_results: pingResults,
     last_verified_at: nowIso,
     submitted_by_reg_id: auth.registration.id,
@@ -255,6 +334,21 @@ export async function PUT(req: NextRequest) {
       },
       { status: 500 }
     );
+  }
+
+  const newValues = buildSubmissionAuditSnapshot(saved as Record<string, unknown>);
+  const { error: logErr } = await supabase.from("project_submission_logs").insert({
+    submission_id: saved.id,
+    team_id: membership.team_id,
+    action,
+    actor_reg_id: auth.registration.id,
+    actor_name: auth.registration.full_name,
+    previous_values: previousValues,
+    new_values: newValues,
+  });
+
+  if (logErr) {
+    console.warn("[Submission Log Warning]", logErr.message);
   }
 
   await invalidateTeamBundleCache(membership.team_id);

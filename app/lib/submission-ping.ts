@@ -225,22 +225,29 @@ export async function pingYouTubeUrl(youtubeUrl: string): Promise<SubmissionLink
   }
 }
 
-export async function pingLiveDemoUrl(liveDemoUrl: string): Promise<SubmissionLinkPingStatus> {
+async function pingPublicWebEndpoint(
+  rawUrl: string,
+  options: {
+    invalidMessage: string;
+    reachablePrefix: string;
+    timeoutMessage: string;
+  }
+): Promise<SubmissionLinkPingStatus> {
   const startedAt = Date.now();
   const checkedAt = new Date().toISOString();
 
-  if (!isValidPublicWebUrl(liveDemoUrl)) {
+  if (!isValidPublicWebUrl(rawUrl)) {
     return {
       ok: false,
       status: null,
-      message: "Live URL must be a public web domain.",
+      message: options.invalidMessage,
       latencyMs: Date.now() - startedAt,
       checkedAt,
     };
   }
 
   try {
-    let res = await fetch(liveDemoUrl.trim(), {
+    let res = await fetch(rawUrl.trim(), {
       method: "HEAD",
       headers: { "User-Agent": USER_AGENT },
       redirect: "manual",
@@ -249,7 +256,7 @@ export async function pingLiveDemoUrl(liveDemoUrl: string): Promise<SubmissionLi
     });
 
     if (res.status === 405) {
-      res = await fetch(liveDemoUrl.trim(), {
+      res = await fetch(rawUrl.trim(), {
         method: "GET",
         headers: { "User-Agent": USER_AGENT },
         redirect: "manual",
@@ -263,7 +270,7 @@ export async function pingLiveDemoUrl(liveDemoUrl: string): Promise<SubmissionLi
       ok,
       status: res.status,
       message: ok
-        ? `Endpoint reachable (HTTP ${res.status}).`
+        ? `${options.reachablePrefix} (HTTP ${res.status}).`
         : `Endpoint returned HTTP ${res.status}.`,
       latencyMs: Date.now() - startedAt,
       checkedAt,
@@ -272,28 +279,90 @@ export async function pingLiveDemoUrl(liveDemoUrl: string): Promise<SubmissionLi
     return {
       ok: false,
       status: null,
-      message: err instanceof Error ? `Ping error: ${err.message}` : "Live demo ping timed out.",
+      message: err instanceof Error ? `Ping error: ${err.message}` : options.timeoutMessage,
       latencyMs: Date.now() - startedAt,
       checkedAt,
     };
   }
 }
 
+export async function pingDemoUrl(demoUrl: string): Promise<SubmissionLinkPingStatus> {
+  const startedAt = Date.now();
+  const checkedAt = new Date().toISOString();
+
+  if (!isValidPublicWebUrl(demoUrl)) {
+    return {
+      ok: false,
+      status: null,
+      message: "Demo / presentation URL must be a public web domain.",
+      latencyMs: Date.now() - startedAt,
+      checkedAt,
+    };
+  }
+
+  if (isValidYouTubeVideoUrl(demoUrl)) {
+    return pingYouTubeUrl(demoUrl);
+  }
+
+  return pingPublicWebEndpoint(demoUrl, {
+    invalidMessage: "Demo / presentation URL must be a public web domain.",
+    reachablePrefix: "Demo / presentation link reachable",
+    timeoutMessage: "Demo / presentation ping timed out.",
+  });
+}
+
+export async function pingKiroUsageVideoUrl(url: string): Promise<SubmissionLinkPingStatus> {
+  const startedAt = Date.now();
+  const checkedAt = new Date().toISOString();
+
+  if (!isValidPublicWebUrl(url)) {
+    return {
+      ok: false,
+      status: null,
+      message: "Kiro usage video URL must be a public web domain.",
+      latencyMs: Date.now() - startedAt,
+      checkedAt,
+    };
+  }
+
+  if (isValidYouTubeVideoUrl(url)) {
+    return pingYouTubeUrl(url);
+  }
+
+  return pingPublicWebEndpoint(url, {
+    invalidMessage: "Kiro usage video URL must be a public web domain.",
+    reachablePrefix: "Kiro usage video reachable",
+    timeoutMessage: "Kiro usage video ping timed out.",
+  });
+}
+
+export async function pingLiveDemoUrl(liveDemoUrl: string): Promise<SubmissionLinkPingStatus> {
+  return pingPublicWebEndpoint(liveDemoUrl, {
+    invalidMessage: "Live URL must be a public web domain.",
+    reachablePrefix: "Endpoint reachable",
+    timeoutMessage: "Live demo ping timed out.",
+  });
+}
+
 export async function pingSubmissionLinks(input: {
   githubUrl: string;
-  youtubeUrl: string;
+  demoUrl: string;
   liveDemoUrl?: string | null;
+  kiroUsageVideoUrl?: string | null;
 }): Promise<SubmissionPingResults> {
   const cleanLive = input.liveDemoUrl?.trim();
-  const [github, youtube, liveDemo] = await Promise.all([
+  const cleanKiroVideo = input.kiroUsageVideoUrl?.trim();
+  const [github, demo, liveDemo, kiroVideo] = await Promise.all([
     pingGitHubRepo(input.githubUrl),
-    pingYouTubeUrl(input.youtubeUrl),
+    pingDemoUrl(input.demoUrl),
     cleanLive ? pingLiveDemoUrl(cleanLive) : Promise.resolve(undefined),
+    cleanKiroVideo ? pingKiroUsageVideoUrl(cleanKiroVideo) : Promise.resolve(undefined),
   ]);
 
   return {
     github,
-    youtube,
+    demo,
     ...(liveDemo ? { liveDemo } : {}),
+    ...(kiroVideo ? { kiroVideo } : {}),
   };
 }

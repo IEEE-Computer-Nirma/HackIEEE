@@ -175,7 +175,7 @@ CREATE INDEX IF NOT EXISTS idx_team_invites_invitee_email
 CREATE INDEX IF NOT EXISTS idx_team_invites_team_status
   ON public.team_invites (team_id, status);
 
--- 4b. Project Submissions Table (1 submission row per team: GitHub repo + YouTube demo + ping telemetry)
+-- 4b. Project Submissions Table (1 submission row per team: GitHub repo + flexible Demo/Slides/Video + Kiro usage + ping telemetry)
 CREATE TABLE IF NOT EXISTS public.project_submissions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   team_id UUID UNIQUE NOT NULL REFERENCES public.teams(id) ON DELETE CASCADE,
@@ -186,9 +186,13 @@ CREATE TABLE IF NOT EXISTS public.project_submissions (
   description TEXT NOT NULL,
   tech_stack TEXT NOT NULL DEFAULT '',
   github_url TEXT NOT NULL,
-  youtube_url TEXT NOT NULL,
+  youtube_url TEXT,
+  demo_url TEXT,
   live_demo_url TEXT,
   kaggle_submission_url TEXT,
+  used_kiro BOOLEAN NOT NULL DEFAULT false,
+  kiro_usage_video_url TEXT,
+  kiro_usage_where TEXT,
   ping_results JSONB NOT NULL DEFAULT '{}'::jsonb,
   last_verified_at TIMESTAMPTZ,
   submitted_by_reg_id BIGINT REFERENCES public.registrations(id) ON DELETE SET NULL,
@@ -197,8 +201,50 @@ CREATE TABLE IF NOT EXISTS public.project_submissions (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
 
+-- Idempotent column upgrades & backward-compatible migration for existing project_submissions
+ALTER TABLE public.project_submissions ALTER COLUMN youtube_url DROP NOT NULL;
+ALTER TABLE public.project_submissions ADD COLUMN IF NOT EXISTS demo_url TEXT;
+ALTER TABLE public.project_submissions ADD COLUMN IF NOT EXISTS used_kiro BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.project_submissions ADD COLUMN IF NOT EXISTS kiro_usage_video_url TEXT;
+ALTER TABLE public.project_submissions ADD COLUMN IF NOT EXISTS kiro_usage_where TEXT;
+
+UPDATE public.project_submissions
+SET demo_url = youtube_url
+WHERE demo_url IS NULL AND youtube_url IS NOT NULL;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'chk_project_submissions_kiro_where_len'
+  ) THEN
+    ALTER TABLE public.project_submissions
+      ADD CONSTRAINT chk_project_submissions_kiro_where_len
+      CHECK (kiro_usage_where IS NULL OR char_length(kiro_usage_where) <= 2000);
+  END IF;
+END $$;
+
 CREATE INDEX IF NOT EXISTS idx_project_submissions_track_id
   ON public.project_submissions (track_id);
+
+-- 4c. Project Submission Edit Audit Logs Table
+CREATE TABLE IF NOT EXISTS public.project_submission_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  submission_id UUID NOT NULL REFERENCES public.project_submissions(id) ON DELETE CASCADE,
+  team_id UUID NOT NULL REFERENCES public.teams(id) ON DELETE CASCADE,
+  action TEXT NOT NULL CHECK (action IN ('created', 'updated')),
+  actor_reg_id BIGINT REFERENCES public.registrations(id) ON DELETE SET NULL,
+  actor_name TEXT,
+  previous_values JSONB,
+  new_values JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_project_submission_logs_team_created
+  ON public.project_submission_logs (team_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_project_submission_logs_submission
+  ON public.project_submission_logs (submission_id, created_at DESC);
 
 -- 5. Helper: Check DB-stored deadline
 CREATE OR REPLACE FUNCTION public.is_portal_deadline_passed()
@@ -590,6 +636,7 @@ DECLARE
   v_is_invitee BOOLEAN;
   v_is_leader BOOLEAN;
   v_next_status TEXT;
+  v_expired_team_ids UUID[] := ARRAY[]::UUID[];
 BEGIN
   IF p_action NOT IN ('accept', 'decline', 'revoke', 'withdraw') THEN
     RETURN jsonb_build_object('success', false, 'error', 'Invalid invitation action.');
@@ -701,17 +748,23 @@ BEGIN
   WHERE id = v_inv.id;
 
   -- Joining a team cancels all other pending requests & invites for that participant
-  UPDATE public.team_invites ti
-  SET status = 'expired', responded_at = timezone('utc'::text, now())
-  FROM public.registrations r
-  WHERE r.id = v_target_reg_id
-    AND ti.id <> v_inv.id
-    AND ti.status = 'pending'
-    AND (
-      ti.invitee_registration_row_id = v_target_reg_id
-      OR lower(ti.invitee_email) = lower(r.email)
-      OR (r.college_email IS NOT NULL AND lower(ti.invitee_email) = lower(r.college_email))
-    );
+  WITH expired_rows AS (
+    UPDATE public.team_invites ti
+    SET status = 'expired', responded_at = timezone('utc'::text, now())
+    FROM public.registrations r
+    WHERE r.id = v_target_reg_id
+      AND ti.id <> v_inv.id
+      AND ti.status = 'pending'
+      AND (
+        ti.invitee_registration_row_id = v_target_reg_id
+        OR lower(ti.invitee_email) = lower(r.email)
+        OR (r.college_email IS NOT NULL AND lower(ti.invitee_email) = lower(r.college_email))
+      )
+    RETURNING ti.team_id
+  )
+  SELECT COALESCE(array_agg(DISTINCT team_id), ARRAY[]::UUID[])
+  INTO v_expired_team_ids
+  FROM expired_rows;
 
   SELECT member_count INTO v_new_count FROM public.teams WHERE id = v_team.id;
 
@@ -723,7 +776,8 @@ BEGIN
     'success', true,
     'team_id', v_team.id,
     'member_count', v_new_count,
-    'target_reg_id', v_target_reg_id
+    'target_reg_id', v_target_reg_id,
+    'expired_team_ids', COALESCE(to_jsonb(v_expired_team_ids), '[]'::jsonb)
   );
 EXCEPTION
   WHEN unique_violation THEN
@@ -1076,6 +1130,7 @@ ALTER TABLE public.teams ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.team_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.team_invites ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.project_submissions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.project_submission_logs ENABLE ROW LEVEL SECURITY;
 
 -- Service Role full access
 DROP POLICY IF EXISTS "Service role full access on portal_config" ON public.portal_config;
@@ -1105,6 +1160,10 @@ CREATE POLICY "Service role full access on team_invites"
 DROP POLICY IF EXISTS "Service role full access on project_submissions" ON public.project_submissions;
 CREATE POLICY "Service role full access on project_submissions"
   ON public.project_submissions FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Service role full access on project_submission_logs" ON public.project_submission_logs;
+CREATE POLICY "Service role full access on project_submission_logs"
+  ON public.project_submission_logs FOR ALL TO service_role USING (true) WITH CHECK (true);
 
 -- Authenticated user read policies (zero anon policies)
 DROP POLICY IF EXISTS "Authenticated users read portal_config" ON public.portal_config;
@@ -1164,6 +1223,17 @@ CREATE POLICY "Users read own team project submissions"
       SELECT 1 FROM public.participant_accounts pa
       JOIN public.team_members my_tm ON my_tm.registration_row_id = pa.registration_row_id
       WHERE pa.auth_user_id = auth.uid() AND my_tm.team_id = project_submissions.team_id
+    )
+  );
+
+DROP POLICY IF EXISTS "Users read own team project submission logs" ON public.project_submission_logs;
+CREATE POLICY "Users read own team project submission logs"
+  ON public.project_submission_logs FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.participant_accounts pa
+      JOIN public.team_members my_tm ON my_tm.registration_row_id = pa.registration_row_id
+      WHERE pa.auth_user_id = auth.uid() AND my_tm.team_id = project_submission_logs.team_id
     )
   );
 

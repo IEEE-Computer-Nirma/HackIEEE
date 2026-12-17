@@ -22,7 +22,7 @@ import DeadlineCountdown from "@/app/components/portal/DeadlineCountdown";
 import TeamAvatarBadge from "@/app/components/portal/TeamAvatarBadge";
 
 export default function PortalOverviewPage() {
-  const { portalData, availableTeams, respondToInvite } = usePortal();
+  const { portalData, totalOpenTeams, respondToInvite } = usePortal();
 
   if (!portalData) return null;
 
@@ -43,9 +43,7 @@ export default function PortalOverviewPage() {
   const submissionOpen = Boolean(submissionWindow?.open);
   const submissionLocked = Boolean(submissionWindow?.locked);
   const showTracksRoute = trackSelectionOpen || isLocked;
-  const showSubmissionsRoute = Boolean(
-    submissionOpen || submissionLocked || team?.submission
-  );
+  const showSubmissionsRoute = Boolean(submissionOpen || submissionLocked);
 
   // ── Solo Onboarding View ──
   if (!team) {
@@ -82,6 +80,7 @@ export default function PortalOverviewPage() {
           isLocked={isLocked || !teamJoiningOpen}
           onRespond={respondToInvite}
           showInlineCard
+          disablePopup
         />
 
         {/* Visible Action Cards (only when the corresponding feature flag is active) */}
@@ -124,7 +123,7 @@ export default function PortalOverviewPage() {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs font-mono text-muted-foreground">
                     <span className="uppercase tracking-wider text-[#e2822f]">Open Directory</span>
-                    <span>{availableTeams.length} open</span>
+                    <span>{totalOpenTeams} open</span>
                   </div>
                   <h2 className="text-lg font-semibold flex items-center gap-2 text-foreground">
                     <Search className="h-4 w-4 text-[#f8cf96]" />
@@ -329,9 +328,13 @@ export default function PortalOverviewPage() {
                         Optional:{" "}
                         {checklist?.optionalMissingTeammates.map((m) => m.fullName).join(", ")} can
                         still add a Kaggle handle on{" "}
-                        <Link href="/portal/tracks" className="text-[#f8cf96] hover:underline">
-                          Tracks
-                        </Link>
+                        {showTracksRoute ? (
+                          <Link href="/portal/tracks" className="text-[#f8cf96] hover:underline">
+                            Tracks
+                          </Link>
+                        ) : (
+                          "Tracks"
+                        )}
                         .
                       </p>
                     )}

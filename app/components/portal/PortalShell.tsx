@@ -88,7 +88,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
     loading,
     authError,
     portalData,
-    availableTeams,
+    totalOpenTeams,
     tutorialOpen,
     dismissTutorial,
     openTutorial,
@@ -190,7 +190,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
   const trackSelectionOpen = flags?.trackSelectionOpen ?? true;
   const showTracksNav = trackSelectionOpen || isLocked;
   const showSubmissionsNav = Boolean(
-    submissionWindow?.open || submissionWindow?.locked || team?.submission
+    submissionWindow?.open || submissionWindow?.locked
   );
   const pageTitle = ROUTE_TITLES[pathname] || "Portal";
   const isTrackActionNeeded = Boolean(
@@ -249,7 +249,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
           href: "/portal/join",
           label: "Join a Team",
           icon: Search,
-          badge: !team && availableTeams.length > 0 ? availableTeams.length : undefined,
+          badge: !team && totalOpenTeams > 0 ? totalOpenTeams : undefined,
           show: !team && teamJoiningOpen && !isLocked,
         },
         {
@@ -544,7 +544,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
           <InviteNotifications
             invites={incomingInvites}
             hasTeam={Boolean(team)}
-            isLocked={isLocked}
+            isLocked={isLocked || !teamJoiningOpen}
             onRespond={respondToInvite}
             showInlineCard={false}
           />

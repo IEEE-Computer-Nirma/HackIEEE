@@ -1,5 +1,6 @@
 import type {
   DatabaseTrack,
+  ProjectSubmissionLogRecord,
   ProjectSubmissionRecord,
   PublicTeamSummary,
 } from "@/app/lib/team-schema";
@@ -85,6 +86,7 @@ export interface MyJoinRequestRow {
     name: string;
     title?: string | null;
     avatar?: string | null;
+    track_id?: string | null;
     track_preference: string | null;
     leader_name: string;
     leader_university: string;
@@ -172,4 +174,21 @@ export interface DirectoryTeamSummary extends PublicTeamSummary {
   track_slug?: string | null;
 }
 
-export type { DatabaseTrack, PublicTeamSummary };
+export interface PaginatedTeamsResponse {
+  success: boolean;
+  cacheSource: "redis" | "nextjs-cache";
+  totalOpenTeams: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+  teams: DirectoryTeamSummary[];
+}
+
+export type {
+  DatabaseTrack,
+  ProjectSubmissionLogRecord,
+  ProjectSubmissionRecord,
+  PublicTeamSummary,
+};

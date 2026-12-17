@@ -57,8 +57,9 @@ export async function POST(req: NextRequest) {
 
   const pingResults = await pingSubmissionLinks({
     githubUrl: parsed.data.githubUrl,
-    youtubeUrl: parsed.data.youtubeUrl,
+    demoUrl: parsed.data.demoUrl,
     liveDemoUrl: parsed.data.liveDemoUrl,
+    kiroUsageVideoUrl: parsed.data.usedKiro ? parsed.data.kiroUsageVideoUrl : null,
   });
 
   return NextResponse.json({

@@ -404,8 +404,10 @@ export interface SubmissionLinkPingStatus {
 
 export interface SubmissionPingResults {
   github?: SubmissionLinkPingStatus;
+  demo?: SubmissionLinkPingStatus;
   youtube?: SubmissionLinkPingStatus;
   liveDemo?: SubmissionLinkPingStatus;
+  kiroVideo?: SubmissionLinkPingStatus;
 }
 
 export interface ProjectSubmissionRecord {
@@ -418,15 +420,31 @@ export interface ProjectSubmissionRecord {
   description: string;
   tech_stack: string;
   github_url: string;
-  youtube_url: string;
+  youtube_url: string | null;
+  demo_url: string | null;
   live_demo_url: string | null;
   kaggle_submission_url: string | null;
+  used_kiro: boolean;
+  kiro_usage_video_url: string | null;
+  kiro_usage_where: string | null;
   ping_results: SubmissionPingResults;
   last_verified_at: string | null;
   submitted_by_reg_id: number | null;
   submitted_by_name: string | null;
   submitted_at: string;
   updated_at: string;
+}
+
+export interface ProjectSubmissionLogRecord {
+  id: string;
+  submission_id: string;
+  team_id: string;
+  action: "created" | "updated";
+  actor_reg_id: number | null;
+  actor_name: string | null;
+  previous_values: Record<string, unknown> | null;
+  new_values: Record<string, unknown>;
+  created_at: string;
 }
 
 export function isValidGitHubRepoOrFolderUrl(raw: string): boolean {
@@ -468,16 +486,22 @@ export function isValidPublicWebUrl(raw: string): boolean {
   try {
     const parsed = new URL(raw.trim());
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
-    const host = parsed.hostname.toLowerCase();
+    const host = parsed.hostname.toLowerCase().replace(/\.+$/, "");
     if (
       !host ||
+      host.startsWith("[") ||
+      host.includes(":") ||
       host === "localhost" ||
+      host.endsWith(".localhost") ||
       host.endsWith(".local") ||
+      host.endsWith(".internal") ||
+      host === "0.0.0.0" ||
       host.startsWith("127.") ||
       host.startsWith("10.") ||
       host.startsWith("192.168.") ||
-      host === "0.0.0.0" ||
-      host.startsWith("169.254.")
+      host.startsWith("169.254.") ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+      /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host)
     ) {
       return false;
     }
@@ -487,76 +511,118 @@ export function isValidPublicWebUrl(raw: string): boolean {
   }
 }
 
-export const projectSubmissionSchema = z.object({
-  projectTitle: z
-    .string()
-    .trim()
-    .min(3, "Project title must be at least 3 characters.")
-    .max(100, "Project title cannot exceed 100 characters."),
-  tagline: z
-    .string()
-    .trim()
-    .max(140, "Tagline cannot exceed 140 characters.")
-    .optional()
-    .nullable()
-    .or(z.literal("")),
-  description: z
-    .string()
-    .trim()
-    .min(30, "Description must be at least 30 characters explaining your project.")
-    .max(3000, "Description cannot exceed 3000 characters."),
-  techStack: z
-    .string()
-    .trim()
-    .min(2, "List the primary technologies used (e.g. Next.js, PyTorch, Supabase).")
-    .max(250, "Tech stack summary cannot exceed 250 characters."),
-  githubUrl: z
-    .string()
-    .trim()
-    .max(350, "GitHub URL cannot exceed 350 characters.")
-    .refine(
-      isValidGitHubRepoOrFolderUrl,
-      "Enter a valid public GitHub repository or folder URL (https://github.com/owner/repo)."
-    ),
-  youtubeUrl: z
-    .string()
-    .trim()
-    .max(350, "YouTube URL cannot exceed 350 characters.")
-    .refine(
-      isValidYouTubeVideoUrl,
-      "Enter a valid YouTube video URL (youtube.com/watch?v=... or youtu.be/...)."
-    ),
-  liveDemoUrl: z
-    .string()
-    .trim()
-    .max(350, "Live demo URL cannot exceed 350 characters.")
-    .refine(
-      (val) => !val || isValidPublicWebUrl(val),
-      "Enter a valid public https:// or http:// deployment URL."
-    )
-    .optional()
-    .nullable()
-    .or(z.literal("")),
-  kaggleSubmissionUrl: z
-    .string()
-    .trim()
-    .max(350, "Kaggle link cannot exceed 350 characters.")
-    .refine((val) => {
-      if (!val) return true;
-      try {
-        const parsed = new URL(val);
-        return (
-          (parsed.protocol === "https:" || parsed.protocol === "http:") &&
-          parsed.hostname.toLowerCase().endsWith("kaggle.com")
-        );
-      } catch {
-        return false;
-      }
-    }, "Enter a valid kaggle.com URL.")
-    .optional()
-    .nullable()
-    .or(z.literal("")),
-});
+export const projectSubmissionSchema = z
+  .object({
+    projectTitle: z
+      .string()
+      .trim()
+      .min(3, "Project title must be at least 3 characters.")
+      .max(100, "Project title cannot exceed 100 characters."),
+    tagline: z
+      .string()
+      .trim()
+      .max(140, "Tagline cannot exceed 140 characters.")
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+    description: z
+      .string()
+      .trim()
+      .min(30, "Description must be at least 30 characters explaining your project.")
+      .max(3000, "Description cannot exceed 3000 characters."),
+    techStack: z
+      .string()
+      .trim()
+      .min(2, "List the primary technologies used (e.g. Next.js, PyTorch, Supabase).")
+      .max(250, "Tech stack summary cannot exceed 250 characters."),
+    githubUrl: z
+      .string()
+      .trim()
+      .max(350, "GitHub URL cannot exceed 350 characters.")
+      .refine(
+        isValidGitHubRepoOrFolderUrl,
+        "Enter a valid public GitHub repository or folder URL (https://github.com/owner/repo)."
+      ),
+    demoUrl: z
+      .string()
+      .trim()
+      .min(1, "Enter a public presentation, slides, or demo video URL.")
+      .max(350, "Demo / presentation URL cannot exceed 350 characters.")
+      .refine(
+        isValidPublicWebUrl,
+        "Enter a valid public https:// or http:// link for your PPT, slides, or demo video."
+      ),
+    liveDemoUrl: z
+      .string()
+      .trim()
+      .max(350, "Live demo URL cannot exceed 350 characters.")
+      .refine(
+        (val) => !val || isValidPublicWebUrl(val),
+        "Enter a valid public https:// or http:// deployment URL."
+      )
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+    kaggleSubmissionUrl: z
+      .string()
+      .trim()
+      .max(350, "Kaggle link cannot exceed 350 characters.")
+      .refine((val) => {
+        if (!val) return true;
+        try {
+          const parsed = new URL(val);
+          return (
+            (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+            parsed.hostname.toLowerCase().endsWith("kaggle.com")
+          );
+        } catch {
+          return false;
+        }
+      }, "Enter a valid kaggle.com URL.")
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+    usedKiro: z.boolean().default(false),
+    kiroUsageVideoUrl: z
+      .string()
+      .trim()
+      .max(350, "Kiro usage video URL cannot exceed 350 characters.")
+      .refine(
+        (val) => !val || isValidPublicWebUrl(val),
+        "Enter a valid public https:// or http:// Kiro usage video URL."
+      )
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+    kiroUsageWhere: z
+      .string()
+      .trim()
+      .max(2000, "Kiro usage description cannot exceed 2000 characters.")
+      .optional()
+      .nullable()
+      .or(z.literal("")),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.usedKiro) return;
+
+    const kiroVideo = data.kiroUsageVideoUrl?.trim() || "";
+    if (!kiroVideo || !isValidPublicWebUrl(kiroVideo)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["kiroUsageVideoUrl"],
+        message: "Provide a valid public Kiro usage video URL when Kiro usage is enabled.",
+      });
+    }
+
+    const kiroWhere = data.kiroUsageWhere?.trim() || "";
+    if (kiroWhere.length < 10) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["kiroUsageWhere"],
+        message: "Explain where and how Kiro was used in your workflow (at least 10 characters).",
+      });
+    }
+  });
 
 export const submissionPingSchema = z.object({
   githubUrl: z
@@ -564,16 +630,32 @@ export const submissionPingSchema = z.object({
     .trim()
     .max(350)
     .refine(isValidGitHubRepoOrFolderUrl, "Enter a valid https://github.com/owner/repo URL."),
-  youtubeUrl: z
+  demoUrl: z
     .string()
     .trim()
+    .min(1, "Enter a public presentation, slides, or demo video URL.")
     .max(350)
-    .refine(isValidYouTubeVideoUrl, "Enter a valid YouTube demo video URL."),
+    .refine(
+      isValidPublicWebUrl,
+      "Enter a valid public https:// or http:// link for your PPT, slides, or demo video."
+    ),
   liveDemoUrl: z
     .string()
     .trim()
     .max(350)
     .refine((val) => !val || isValidPublicWebUrl(val), "Enter a valid public deployment URL.")
+    .optional()
+    .nullable()
+    .or(z.literal("")),
+  usedKiro: z.boolean().optional().default(false),
+  kiroUsageVideoUrl: z
+    .string()
+    .trim()
+    .max(350)
+    .refine(
+      (val) => !val || isValidPublicWebUrl(val),
+      "Enter a valid public https:// or http:// Kiro usage video URL."
+    )
     .optional()
     .nullable()
     .or(z.literal("")),

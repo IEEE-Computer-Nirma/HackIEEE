@@ -34,7 +34,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: "Database unavailable." }, { status: 500 });
   }
 
-  const body = await req.json();
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json(
+      { success: false, error: "Invalid JSON request body." },
+      { status: 400 }
+    );
+  }
   const parsed = sendInviteSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
