@@ -138,29 +138,6 @@ export default function Navbar({
         className={`fixed inset-0 z-[60] bg-bg/95 backdrop-blur-xl flex flex-col items-center justify-center transition-all duration-500 md:hidden ${isMobileMenuOpen ? 'opacity-100 visible pointer-events-auto' : 'opacity-0 invisible pointer-events-none'}`}
       >
         <div className="flex flex-col items-center gap-7 text-2xl font-medium mt-12 w-full px-6">
-          {showKiroInNav && (
-            <a
-              href="https://kiro.dev"
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="topbar-kiro-badge !inline-flex mb-2"
-              aria-label="Supported by KIRO - kiro.dev"
-            >
-              <span className="topbar-kiro-badge__label">Supported by</span>
-              <span className="topbar-kiro-badge__divider" aria-hidden="true" />
-              <span className="topbar-kiro-badge__logo-wrap">
-                <Image
-                  src="/collab/kiro-logo.png"
-                  alt="KIRO"
-                  width={2000}
-                  height={511}
-                  unoptimized
-                  className="topbar-kiro-badge__logo"
-                />
-              </span>
-            </a>
-          )}
           {links.map((l) => (
             <SmoothLink
               key={l.label}

@@ -544,9 +544,10 @@ export const projectSubmissionSchema = z.object({
       if (!val) return true;
       try {
         const parsed = new URL(val);
+        const hostname = parsed.hostname.toLowerCase();
         return (
           (parsed.protocol === "https:" || parsed.protocol === "http:") &&
-          parsed.hostname.toLowerCase().endsWith("kaggle.com")
+          (hostname === "kaggle.com" || hostname.endsWith(".kaggle.com"))
         );
       } catch {
         return false;

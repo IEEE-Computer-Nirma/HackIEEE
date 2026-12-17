@@ -285,7 +285,7 @@ export async function invalidateCacheEntries(
     try {
       revalidateTag(tag, { expire: 0 });
     } catch (err) {
-      console.warn(`[Cache] revalidateTag(${tag}) warning:`, err);
+      console.warn("[Cache] revalidateTag warning:", err);
     }
   }
 
@@ -313,7 +313,7 @@ export async function shouldRunThrottledTask(
       const res = await redis.set(markerKey, "1", { ex: ttlSeconds, nx: true });
       return res === "OK";
     } catch (err) {
-      console.warn(`[Throttle:${markerKey}] Redis error, using local fallback:`, err);
+      console.warn("[Throttle] Redis error, using local fallback:", err);
     }
   }
 
