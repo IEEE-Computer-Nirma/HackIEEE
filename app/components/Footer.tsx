@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Mail, Phone, MapPin, Copy, CircleCheck, ArrowUpRight } from "lucide-react";
 import SmoothLink from "./SmoothLink";
 import { CONTACT_EMAIL } from "../data/contact";
@@ -25,6 +26,7 @@ const eventLinks = [
   { label: "About", href: "/#about" },
   { label: "Tracks", href: "/#tracks" },
   { label: "Timeline", href: "/#timeline" },
+  { label: "Terms & Conditions", href: "/terms" },
 ];
 
 const socials = [
@@ -34,7 +36,7 @@ const socials = [
 
 const PHONE = "+919265641668";
 
-export default function Footer() {
+export default function Footer({ blackSurface = false }: { blackSurface?: boolean }) {
   const [copiedText, setCopiedText] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -53,10 +55,22 @@ export default function Footer() {
   const link = "text-[0.95rem] text-ink-2 transition-colors duration-300 hover:text-ink";
 
   return (
-    <footer id="contact" className="relative overflow-hidden bg-bg-2 pb-28 pt-16 text-ink md:pb-12 md:pt-24">
-      {/* horizon with a setting sun */}
-      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-spice/60 to-transparent" />
-      <div aria-hidden="true" className="absolute left-1/2 top-0 h-40 w-[36rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-spice opacity-[0.12] blur-3xl" />
+    <footer
+      id="contact"
+      className={`relative overflow-hidden ${blackSurface ? "bg-black" : "bg-bg-2"} pb-28 pt-16 text-ink md:pb-12 md:pt-24`}
+    >
+      <div
+        aria-hidden="true"
+        className={`absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent ${
+          blackSurface ? "via-white/15" : "via-spice/60"
+        } to-transparent`}
+      />
+      {!blackSurface && (
+        <div
+          aria-hidden="true"
+          className="absolute left-1/2 top-0 h-40 w-[36rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-spice opacity-[0.12] blur-3xl"
+        />
+      )}
 
       {copiedText && (
         <div className="toast" role="status">
@@ -156,9 +170,19 @@ export default function Footer() {
           hackieee
         </p>
 
-        <div className="mt-6 flex flex-col items-center justify-between gap-2 border-t border-line pt-6 font-mono text-[0.66rem] uppercase tracking-[0.2em] text-ink-3 sm:flex-row">
-          <p>HackIEEE 2027</p>
-          <p className="text-center">Organised by: IEEE Computer Society at Nirma University</p>
+        <div className="mt-6 flex flex-col items-center justify-between gap-3 border-t border-line pt-6 text-ink-3 sm:flex-row">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
+            <p className="font-mono text-[0.66rem] uppercase tracking-[0.2em]">HackIEEE 2027</p>
+            <Link
+              href="/terms"
+              className="text-sm font-normal text-ink-2 transition-colors hover:text-ink"
+            >
+              Terms & Conditions
+            </Link>
+          </div>
+          <p className="text-center font-mono text-[0.66rem] uppercase tracking-[0.2em]">
+            Organised by: IEEE Computer Society at Nirma University
+          </p>
         </div>
       </div>
     </footer>
