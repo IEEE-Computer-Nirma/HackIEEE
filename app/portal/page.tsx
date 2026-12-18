@@ -20,6 +20,7 @@ import { usePortal } from "@/app/components/portal/PortalProvider";
 import InviteNotifications from "@/app/components/portal/InviteNotifications";
 import DeadlineCountdown from "@/app/components/portal/DeadlineCountdown";
 import TeamAvatarBadge from "@/app/components/portal/TeamAvatarBadge";
+import DiscordLinkCard from "@/app/components/portal/DiscordLinkCard";
 
 export default function PortalOverviewPage() {
   const { portalData, availableTeams, respondToInvite } = usePortal();
@@ -160,6 +161,8 @@ export default function PortalOverviewPage() {
               : "Team formation is currently closed."}
           </div>
         )}
+
+        <DiscordLinkCard />
       </div>
     );
   }
@@ -428,6 +431,8 @@ export default function PortalOverviewPage() {
           </div>
         </section>
       </div>
+
+      <DiscordLinkCard />
     </div>
   );
 }
