@@ -37,6 +37,7 @@ export interface ParticipantDiscordState {
   teamCode: string | null;
   isLeader: boolean;
   trackSlug: "ml" | "swe" | null;
+  devTheme: "healthcare" | "sustainability" | "fintech" | null;
 }
 
 /**
@@ -47,7 +48,7 @@ export async function getParticipantTeamState(
 ): Promise<ParticipantDiscordState> {
   const supabase = getSupabaseAdminClient();
   if (!supabase) {
-    return { teamName: null, teamCode: null, isLeader: false, trackSlug: null };
+    return { teamName: null, teamCode: null, isLeader: false, trackSlug: null, devTheme: null };
   }
 
   const { data: membership } = await supabase
@@ -58,6 +59,8 @@ export async function getParticipantTeamState(
       teams:team_id (
         name,
         team_code,
+        track_preference,
+        dev_theme,
         tracks:track_id (
           slug
         )
@@ -68,7 +71,7 @@ export async function getParticipantTeamState(
     .maybeSingle();
 
   if (!membership || !membership.teams) {
-    return { teamName: null, teamCode: null, isLeader: false, trackSlug: null };
+    return { teamName: null, teamCode: null, isLeader: false, trackSlug: null, devTheme: null };
   }
 
   const teamObj = Array.isArray(membership.teams)
@@ -80,19 +83,45 @@ export async function getParticipantTeamState(
       : teamObj.tracks
     : null;
 
+  const prefLower = ((teamObj as { track_preference?: string | null } | null)?.track_preference || "").toLowerCase();
   const rawSlug = trackObj?.slug;
-  const trackSlug = rawSlug === "ml" || rawSlug === "swe" ? rawSlug : null;
+  const trackSlug =
+    rawSlug === "ml" || rawSlug === "swe"
+      ? rawSlug
+      : prefLower.startsWith("ml")
+        ? "ml"
+        : prefLower.startsWith("swe")
+          ? "swe"
+          : null;
+  const rawTheme = (teamObj as { dev_theme?: string | null } | null)?.dev_theme;
+  const devTheme =
+    rawTheme === "healthcare" || rawTheme === "sustainability" || rawTheme === "fintech"
+      ? rawTheme
+      : prefLower.includes("health")
+        ? "healthcare"
+        : prefLower.includes("sustain")
+          ? "sustainability"
+          : prefLower.includes("fintech")
+            ? "fintech"
+            : null;
 
   return {
     teamName: teamObj?.name ?? null,
     teamCode: teamObj?.team_code ?? null,
     isLeader: membership.role === "leader",
     trackSlug,
+    devTheme,
   };
 }
 
 interface ManagedRole {
-  key: "participant" | "leader" | "ml" | "swe";
+  key:
+  | "participant"
+  | "leader"
+  | "ml"
+  | "swe_health"
+  | "swe_sustainability"
+  | "swe_fintech";
   label: string;
   id: string;
 }
@@ -102,7 +131,13 @@ function getConfiguredManagedRoles(): ManagedRole[] {
     { key: "participant", label: "Participant", id: process.env.DISCORD_ROLE_PARTICIPANT_ID?.trim() },
     { key: "leader", label: "Team Leader", id: process.env.DISCORD_ROLE_LEADER_ID?.trim() },
     { key: "ml", label: "Track: ML", id: process.env.DISCORD_ROLE_ML_ID?.trim() },
-    { key: "swe", label: "Track: SWE", id: process.env.DISCORD_ROLE_SWE_ID?.trim() },
+    { key: "swe_health", label: "Track: SWE/healthcare", id: process.env.DISCORD_ROLE_SWE_HEALTH_ID?.trim() },
+    {
+      key: "swe_sustainability",
+      label: "Track: SWE/sustainability",
+      id: process.env.DISCORD_ROLE_SWE_SUSTAINABILITY_ID?.trim(),
+    },
+    { key: "swe_fintech", label: "Track: SWE/fintech", id: process.env.DISCORD_ROLE_SWE_FINTECH_ID?.trim() },
   ];
   return candidates.filter((c): c is ManagedRole => Boolean(c.id));
 }
@@ -173,7 +208,11 @@ export async function syncParticipantDiscordRoles(
   const desiredKeys = new Set<ManagedRole["key"]>(["participant"]);
   if (state.isLeader) desiredKeys.add("leader");
   if (state.trackSlug === "ml") desiredKeys.add("ml");
-  if (state.trackSlug === "swe") desiredKeys.add("swe");
+  if (state.trackSlug === "swe") {
+    if (state.devTheme === "healthcare") desiredKeys.add("swe_health");
+    if (state.devTheme === "sustainability") desiredKeys.add("swe_sustainability");
+    if (state.devTheme === "fintech") desiredKeys.add("swe_fintech");
+  }
 
   const currentRoles = await getGuildMemberRoleIds(guildId, discordUserId, botToken);
 

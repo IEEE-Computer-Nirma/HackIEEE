@@ -3,7 +3,22 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Check, AlertTriangle, Lock, Users, Compass, KeyRound } from "lucide-react";
+import {
+  Check,
+  AlertTriangle,
+  Lock,
+  Users,
+  Compass,
+  KeyRound,
+  HeartPulse,
+  Leaf,
+  TrendingUp,
+  Code2,
+  Video,
+  Trophy,
+  ExternalLink,
+  Sparkles,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +36,8 @@ import type { DatabaseTrack } from "@/app/lib/team-schema";
 import { usePortal } from "@/app/components/portal/PortalProvider";
 
 const KAGGLE_HANDLE_REGEX = /^[A-Za-z0-9_-]{1,60}$/;
+const KAGGLE_COMPETITION_URL =
+  "https://www.kaggle.com/competitions/hack-ieee-ml-challenge/overview";
 
 function getCleanTrackDescription(track: DatabaseTrack): string {
   if (track.slug.toLowerCase() === "ml" || track.requires_kaggle) {
@@ -28,6 +45,45 @@ function getCleanTrackDescription(track: DatabaseTrack): string {
   }
   return track.description;
 }
+
+const DEV_TRACK_THEMES = [
+  {
+    id: "healthcare",
+    title: "Healthcare & Accessibility",
+    badge: "Theme 01",
+    icon: HeartPulse,
+    summary:
+      "Developing inclusive software and assistive technologies for differently abled citizens.",
+    accentBorder: "border-rose-500/45",
+    accentBg: "bg-rose-950/25",
+    accentBadge: "border-rose-500/40 bg-rose-500/15 text-rose-300",
+    accentIcon: "text-rose-400",
+  },
+  {
+    id: "sustainability",
+    title: "Sustainability & CleanTech",
+    badge: "Theme 02",
+    icon: Leaf,
+    summary:
+      "Building analytics tools to audit environmental impact and suggest data-driven decarbonization strategies for businesses.",
+    accentBorder: "border-emerald-500/45",
+    accentBg: "bg-emerald-950/25",
+    accentBadge: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+    accentIcon: "text-emerald-400",
+  },
+  {
+    id: "fintech",
+    title: "FinTech & Market Intelligence",
+    badge: "Theme 03",
+    icon: TrendingUp,
+    summary:
+      "Leveraging AI to analyze market dynamics, track volatility drivers, and uncover anomaly insights in financial markets.",
+    accentBorder: "border-sky-500/45",
+    accentBg: "bg-sky-950/25",
+    accentBadge: "border-sky-500/40 bg-sky-500/15 text-sky-300",
+    accentIcon: "text-sky-400",
+  },
+] as const;
 
 export default function TracksPage() {
   const { portalData, refreshAll } = usePortal();
@@ -41,6 +97,15 @@ export default function TracksPage() {
   const [teammateDrafts, setTeammateDrafts] = useState<Record<number, string>>({});
   const [modalError, setModalError] = useState<string | null>(null);
   const [savingModal, setSavingModal] = useState(false);
+
+  // Explicit Dev Track (SWE) theme selection & confirmation modal state
+  const [previewDevThemeId, setPreviewDevThemeId] = useState<string | null>(null);
+  const [devModalTrack, setDevModalTrack] = useState<DatabaseTrack | null>(null);
+  const [devThemeDraft, setDevThemeDraft] = useState<"healthcare" | "sustainability" | "fintech">(
+    "healthcare"
+  );
+  const [devModalError, setDevModalError] = useState<string | null>(null);
+  const [savingDevModal, setSavingDevModal] = useState(false);
 
   if (!portalData) return null;
 
@@ -57,6 +122,33 @@ export default function TracksPage() {
   const teammateRows = team?.members.filter((m) => m.role !== "leader") ?? [];
   const checklist = team?.checklist;
   const isMlTrackActive = Boolean(team && checklist?.requiresKaggle);
+  const isDevTrackActive = Boolean(
+    team &&
+      !isMlTrackActive &&
+      (team.track?.slug?.toLowerCase() === "swe" ||
+        (team.track_preference || "").toLowerCase().startsWith("swe"))
+  );
+
+  const savedDevTheme: "healthcare" | "sustainability" | "fintech" | null = (() => {
+    if (!isDevTrackActive || !team) return null;
+    if (
+      team.dev_theme === "healthcare" ||
+      team.dev_theme === "sustainability" ||
+      team.dev_theme === "fintech"
+    ) {
+      return team.dev_theme;
+    }
+    const pref = (team.track_preference || "").toLowerCase();
+    if (pref.includes("health")) return "healthcare";
+    if (pref.includes("sustain")) return "sustainability";
+    if (pref.includes("fintech")) return "fintech";
+    return null;
+  })();
+
+  const activePreviewThemeId = previewDevThemeId ?? savedDevTheme ?? "healthcare";
+  const sweTrackObj =
+    tracks.find((t) => t.slug.toLowerCase() === "swe") ??
+    (team?.track?.slug?.toLowerCase() === "swe" ? team.track : null);
 
   const openKaggleModalForTrack = (track: DatabaseTrack) => {
     if (!team || !isLeader) return;
@@ -70,7 +162,17 @@ export default function TracksPage() {
     setModalTrack(track);
   };
 
-  const handleSelectTrackClick = async (track: DatabaseTrack) => {
+  const openDevModalForTrack = (
+    track: DatabaseTrack,
+    initialTheme?: "healthcare" | "sustainability" | "fintech"
+  ) => {
+    if (!team || !isLeader) return;
+    setDevModalError(null);
+    setDevThemeDraft(initialTheme ?? savedDevTheme ?? "healthcare");
+    setDevModalTrack(track);
+  };
+
+  const handleSelectTrackClick = (track: DatabaseTrack) => {
     if (!team || !isLeader) return;
 
     if (track.requires_kaggle) {
@@ -78,23 +180,40 @@ export default function TracksPage() {
       return;
     }
 
-    setSelectingTrackId(track.id);
+    openDevModalForTrack(track);
+  };
+
+  const handleConfirmDevModal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!team || !devModalTrack) return;
+    setDevModalError(null);
+    setSavingDevModal(true);
     try {
       const res = await fetch(`/api/teams/${team.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ trackId: track.id }),
+        body: JSON.stringify({
+          trackId: devModalTrack.id,
+          devTheme: devThemeDraft,
+        }),
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        throw new Error(json.error || "Could not update team track.");
+        throw new Error(json.error || "Could not update Dev track theme.");
       }
-      toast.success(`${track.name} selected. No Kaggle ID required.`);
+      const chosen = DEV_TRACK_THEMES.find((t) => t.id === devThemeDraft);
+      setPreviewDevThemeId(devThemeDraft);
+      setDevModalTrack(null);
+      toast.success(
+        `Saved: SWE / ${chosen?.title || devThemeDraft}. Run /sync in #portal-support to update Discord roles.`
+      );
       await refreshAll();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to update track.");
+      setDevModalError(
+        err instanceof Error ? err.message : "Failed to save Dev track theme."
+      );
     } finally {
-      setSelectingTrackId(null);
+      setSavingDevModal(false);
     }
   };
 
@@ -301,7 +420,13 @@ export default function TracksPage() {
               <div className="pt-3 border-t border-border/70 flex flex-wrap items-center justify-between gap-2">
                 {isSelected ? (
                   <>
-                    <span className="text-xs font-medium text-[#f8cf96]">Selected track</span>
+                    <span className="text-xs font-medium text-[#f8cf96]">
+                      {track.requires_kaggle
+                        ? "Selected track"
+                        : savedDevTheme
+                          ? `Selected: ${DEV_TRACK_THEMES.find((t) => t.id === savedDevTheme)?.title}`
+                          : "Selected track (choose theme below)"}
+                    </span>
                     {track.requires_kaggle && isLeader && !isLocked && (
                       <Button
                         type="button"
@@ -311,6 +436,16 @@ export default function TracksPage() {
                       >
                         <KeyRound className="h-3.5 w-3.5" />
                         Update Kaggle IDs
+                      </Button>
+                    )}
+                    {!track.requires_kaggle && isLeader && !isLocked && trackSelectionOpen && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openDevModalForTrack(track)}
+                      >
+                        {savedDevTheme ? "Change Dev Theme" : "Select Dev Theme"}
                       </Button>
                     )}
                   </>
@@ -337,9 +472,185 @@ export default function TracksPage() {
         })}
       </div>
 
-      {/* ML Track Only: Highlighted Kaggle Registration Panel (completely hidden for SWE / undecided) */}
+      {/* Dev Track (SWE): 3 Interactive Colored Theme Cards + Rules */}
+      {isDevTrackActive && (
+        <section className="rounded-xl border border-[#f8cf96]/25 bg-[#15100b] p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#e2822f]">
+                Dev Track Themes &amp; Rules
+              </p>
+              <h2 className="text-base font-semibold mt-0.5">
+                Three Semi-Open Problem Themes
+              </h2>
+              <p className="text-sm text-muted-foreground mt-0.5 max-w-[68ch]">
+                Toggle between the themes below to explore what you can build. Define your own
+                problem statement — cross-theme solutions addressing multiple problems are
+                encouraged.
+              </p>
+            </div>
+            <Badge
+              variant="outline"
+              className="shrink-0 gap-1.5 border-[#f8cf96]/30 text-[#f8cf96]"
+            >
+              <Trophy className="h-3.5 w-3.5" />
+              <span>Unified Dev Prize Pool</span>
+            </Badge>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {DEV_TRACK_THEMES.map((theme) => {
+              const Icon = theme.icon;
+              const isSaved = savedDevTheme === theme.id;
+              const isPreviewed = activePreviewThemeId === theme.id;
+              return (
+                <button
+                  key={theme.id}
+                  type="button"
+                  onClick={() => setPreviewDevThemeId(theme.id)}
+                  aria-pressed={isPreviewed}
+                  className={`text-left rounded-xl border p-4 transition-all flex flex-col justify-between gap-3 ${
+                    isSaved || isPreviewed
+                      ? `${theme.accentBorder} ${theme.accentBg} shadow-md`
+                      : "border-border/70 bg-card/40 hover:border-border"
+                  }`}
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${theme.accentBadge}`}
+                      >
+                        {theme.badge}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {isSaved && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-400">
+                            <Check className="h-3 w-3" />
+                            Active
+                          </span>
+                        )}
+                        <Icon className={`h-4 w-4 shrink-0 ${theme.accentIcon}`} />
+                      </div>
+                    </div>
+                    <h3 className="text-sm font-semibold text-foreground">{theme.title}</h3>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      {theme.summary}
+                    </p>
+                  </div>
+                  <span className="text-[11px] font-mono text-muted-foreground">
+                    {isSaved
+                      ? "Your team's active theme"
+                      : isPreviewed
+                        ? "Previewing details (not saved yet)"
+                        : "Click to preview"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {isLeader &&
+            !isLocked &&
+            trackSelectionOpen &&
+            sweTrackObj &&
+            activePreviewThemeId !== savedDevTheme && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-[#f8cf96]/30 bg-[#1a130c] p-3.5">
+                <p className="text-xs text-muted-foreground">
+                  Previewing{" "}
+                  <strong className="text-foreground">
+                    {DEV_TRACK_THEMES.find((t) => t.id === activePreviewThemeId)?.title}
+                  </strong>
+                  . Your saved selection has not changed yet.
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() =>
+                    openDevModalForTrack(
+                      sweTrackObj,
+                      activePreviewThemeId as "healthcare" | "sustainability" | "fintech"
+                    )
+                  }
+                >
+                  {savedDevTheme ? "Switch Dev Theme..." : "Confirm This Theme..."}
+                </Button>
+              </div>
+            )}
+
+          <div className="rounded-lg border border-border/70 bg-background/50 p-4 space-y-2.5">
+            <p className="text-xs font-mono uppercase tracking-wider text-[#f8cf96]">
+              Mandatory Dev Track Rules &amp; Deliverables
+            </p>
+            <ul className="space-y-1.5 text-xs text-muted-foreground">
+              <li className="flex items-start gap-2">
+                <Code2 className="h-3.5 w-3.5 text-[#f8cf96] shrink-0 mt-0.5" />
+                <span>
+                  <strong className="text-foreground">Public GitHub Repository:</strong> Your
+                  project repository must be made public by the end of the hackathon.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Video className="h-3.5 w-3.5 text-rose-400 shrink-0 mt-0.5" />
+                <span>
+                  <strong className="text-foreground">Public YouTube Video:</strong> Upload a
+                  demo of your working solution or a presentation of your idea to YouTube (set
+                  to <strong className="text-foreground">Public</strong>) before the submission
+                  deadline.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Trophy className="h-3.5 w-3.5 text-amber-400 shrink-0 mt-0.5" />
+                <span>
+                  <strong className="text-foreground">Single Prize Pool:</strong> All three Dev
+                  themes compete under the same Dev Track prize pool; cross-theme solutions are
+                  welcome.
+                </span>
+              </li>
+            </ul>
+          </div>
+        </section>
+      )}
+
+      {/* ML Track Only: Official Kaggle Challenge Card + Kaggle ID Verification Panel */}
       {isMlTrackActive && team && (
         <section className="rounded-xl border border-[#e2822f]/50 bg-[#17110b] p-5 sm:p-6 space-y-5">
+          {/* Official Kaggle Challenge Card */}
+          <div className="rounded-xl border border-[#20BEFF]/35 bg-gradient-to-br from-[#20BEFF]/10 via-[#121922] to-[#121418] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1 rounded-md border border-[#20BEFF]/40 bg-[#20BEFF]/15 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-[#7dd9ff]">
+                  <Sparkles className="h-3 w-3" />
+                  Official ML Challenge
+                </span>
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  Hosted on Kaggle
+                </span>
+              </div>
+              <h2 className="text-base font-semibold text-foreground">
+                HackIEEE ML Challenge
+              </h2>
+              <p className="text-xs text-muted-foreground leading-relaxed max-w-[65ch]">
+                Single unified Machine Learning challenge. Join the competition on Kaggle with
+                your registered Team Leader Kaggle ID, train your models, and submit predictions
+                for leaderboard + notebook reproducibility evaluation.
+              </p>
+            </div>
+            <Button
+              asChild
+              size="sm"
+              className="shrink-0 bg-[#20BEFF] hover:bg-[#19a8e6] text-[#07151f] font-semibold border-0"
+            >
+              <a
+                href={KAGGLE_COMPETITION_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span>Open Kaggle Challenge</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </Button>
+          </div>
+
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
             <div>
               <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#e2822f]">
@@ -537,6 +848,108 @@ export default function TracksPage() {
                 {savingModal
                   ? "Saving Track..."
                   : `Confirm ${modalTrack?.slug.toUpperCase() || "Track"}`}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Explicit Dev Track (SWE) Theme Selection & Track-Change Confirmation Dialog */}
+      <Dialog
+        open={Boolean(devModalTrack)}
+        onOpenChange={(open) => {
+          if (!open && !savingDevModal) setDevModalTrack(null);
+        }}
+      >
+        <DialogContent className="portal-dune sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {isMlTrackActive
+                ? "Switch Track to SWE (Dev Track)"
+                : savedDevTheme
+                  ? "Change Dev Track Theme"
+                  : "Select SWE (Dev Track) Theme"}
+            </DialogTitle>
+            <DialogDescription>
+              Choose one semi-open theme for your squad. Confirming will{" "}
+              {isMlTrackActive
+                ? "switch your team from ML to SWE Track"
+                : "save your official Dev Track theme"}
+              .
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleConfirmDevModal} className="space-y-4 pt-1">
+            {devModalError && (
+              <Alert variant="destructive">
+                <AlertDescription>{devModalError}</AlertDescription>
+              </Alert>
+            )}
+
+            {isMlTrackActive && (
+              <Alert>
+                <AlertTriangle className="h-4 w-4 text-[#e2822f]" />
+                <AlertTitle>Track Change Warning</AlertTitle>
+                <AlertDescription>
+                  Your team is currently on <strong>ML — Machine Learning</strong>. Saving
+                  this will switch your official track to <strong>SWE</strong> and update your
+                  Discord roles when you run <code>/sync</code>.
+                </AlertDescription>
+              </Alert>
+            )}
+
+            <div className="space-y-2.5">
+              {DEV_TRACK_THEMES.map((theme) => {
+                const Icon = theme.icon;
+                const isChosen = devThemeDraft === theme.id;
+                return (
+                  <button
+                    key={theme.id}
+                    type="button"
+                    disabled={savingDevModal}
+                    onClick={() =>
+                      setDevThemeDraft(
+                        theme.id as "healthcare" | "sustainability" | "fintech"
+                      )
+                    }
+                    className={`w-full text-left rounded-lg border p-3.5 transition-all flex items-start gap-3 ${
+                      isChosen
+                        ? `${theme.accentBorder} ${theme.accentBg}`
+                        : "border-border bg-card/50 hover:border-border/90"
+                    }`}
+                  >
+                    <Icon className={`h-4 w-4 shrink-0 mt-0.5 ${theme.accentIcon}`} />
+                    <div className="space-y-1 flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-foreground">
+                          {theme.title}
+                        </span>
+                        {isChosen && (
+                          <span className="text-[11px] font-mono text-emerald-400">
+                            Selected
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted-foreground leading-relaxed">
+                        {theme.summary}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={savingDevModal}
+                onClick={() => setDevModalTrack(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={savingDevModal}>
+                {savingDevModal ? "Saving..." : "Confirm Track & Theme"}
               </Button>
             </DialogFooter>
           </form>

@@ -45,6 +45,7 @@ export async function PATCH(
     parsed.data.trackId !== undefined ||
     parsed.data.clearTrack === true ||
     parsed.data.track !== undefined ||
+    parsed.data.devTheme !== undefined ||
     parsed.data.trackPreference !== undefined;
 
   if (isChangingTrack) {
@@ -191,6 +192,40 @@ export async function PATCH(
       { success: false, error: rpcRes?.error || "Could not update team." },
       { status: rpcRes?.error?.includes("name") ? 409 : 403 }
     );
+  }
+
+  // Persist dev_theme (SWE sub-challenge) & readable track_preference when track changes
+  if (isChangingTrack) {
+    const supabase = getSupabaseAdminClient();
+    if (supabase) {
+      const nextDevTheme =
+        clearTrack || requiresKaggleForNextTrack ? null : (parsed.data.devTheme ?? null);
+      const nextTrackPref = clearTrack
+        ? null
+        : requiresKaggleForNextTrack
+          ? "ML"
+          : nextDevTheme
+            ? `SWE/${nextDevTheme}`
+            : "SWE";
+
+      const teamsTable = supabase.from("teams") as unknown as {
+        update?: (values: Record<string, unknown>) => {
+          eq: (col: string, val: string) => Promise<{ error: { code?: string; message: string } | null }>;
+        };
+      };
+      if (typeof teamsTable?.update === "function") {
+        const { error: themeErr } = await teamsTable
+          .update({
+            dev_theme: nextDevTheme,
+            track_preference: nextTrackPref,
+          })
+          .eq("id", id);
+
+        if (themeErr && themeErr.code !== "42703" && !themeErr.message.includes("dev_theme")) {
+          console.error("[Team API] Failed to persist dev_theme:", themeErr);
+        }
+      }
+    }
   }
 
   // Persist compulsory leader Kaggle ID & any optional teammate Kaggle IDs supplied in the track dialog

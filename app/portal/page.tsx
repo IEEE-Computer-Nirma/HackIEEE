@@ -272,6 +272,16 @@ export default function PortalOverviewPage() {
                   ? "Software Engineering track active"
                   : "Select ML or SWE before the deadline"}
             </p>
+            {team.track?.requires_kaggle && (
+              <a
+                href="https://www.kaggle.com/competitions/hack-ieee-ml-challenge/overview"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-block text-xs font-medium text-[#7dd9ff] hover:underline"
+              >
+                Open Kaggle ML Challenge →
+              </a>
+            )}
           </div>
         )}
 

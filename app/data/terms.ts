@@ -126,13 +126,16 @@ export const TERMS_SECTIONS: TermsSection[] = [
         title: "Software Engineering (Dev) Track (GitHub & Demo)",
         bullets: [
           {
-            text: "Projects must address one of the official problem statement domains: Healthcare & Accessibility, Sustainability & CleanTech, or FinTech & Market Intelligence.",
+            text: "The Dev Track features three semi-open themes sharing a single unified Dev Track prize pool: Healthcare & Accessibility (inclusive software and assistive technologies for differently abled citizens), Sustainability & CleanTech (analytics tools to audit environmental impact and suggest data-driven decarbonization strategies for businesses), and FinTech & Market Intelligence (leveraging AI to analyze market dynamics, track volatility drivers, and uncover anomaly insights).",
           },
           {
-            text: "All code must be developed during the official hackathon window and hosted in a public (or judge-accessible) GitHub repository created after the event kickoff.",
+            text: "Teams define their own problem statements within these themes; solutions that address problems across multiple themes are encouraged.",
           },
           {
-            text: "Submissions must include source code, documentation, and a functional demonstration video or presentation submitted prior to the deadline.",
+            text: "All code must be developed during the official hackathon window and hosted in a GitHub repository that is made public at the end of the hackathon.",
+          },
+          {
+            text: "Teams must submit a public YouTube video (either a demo of their solution or a presentation of their idea) along with their repository and documentation by the hackathon submission deadline.",
           },
         ],
       },

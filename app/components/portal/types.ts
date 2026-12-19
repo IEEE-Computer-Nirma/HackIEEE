@@ -121,6 +121,7 @@ export interface ActiveTeamDetails {
   description: string;
   track_id?: string | null;
   track_preference: string | null;
+  dev_theme?: "healthcare" | "sustainability" | "fintech" | null;
   track?: DatabaseTrack | null;
   checklist?: TeamChecklist | null;
   leader_registration_row_id: number;

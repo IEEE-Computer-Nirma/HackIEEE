@@ -272,52 +272,47 @@ export interface ChallengeTrack {
   domain: string;
   summary: string;
   tags: string[];
+  href?: string;
+  ctaLabel?: string;
 }
 
 export const OFFICIAL_CHALLENGE_TRACKS: ChallengeTrack[] = [
   {
-    id: "track-01",
-    code: "TRK-AI-01",
-    title: "AI & Autonomous Intelligence",
-    domain: "Machine Learning & Neural Architectures",
+    id: "dev-healthcare",
+    code: "DEV-01",
+    title: "Healthcare & Accessibility",
+    domain: "Dev Track • Theme 01",
     summary:
-      "Develop specialized autonomous agents, generative retrieval models, and resilient edge machine intelligence addressing high-stakes workflows.",
-    tags: ["Agentic AI", "LLMs", "Edge Inference", "Autonomous Systems"],
+      "Developing inclusive software and assistive technologies for individuals with differently abled citizens.",
+    tags: ["Dev Track", "Public GitHub", "YouTube Demo"],
   },
   {
-    id: "track-02",
-    code: "TRK-W3-02",
-    title: "Decentralized Systems & Zero-Knowledge",
-    domain: "Applied Cryptography & Web3",
+    id: "dev-sustainability",
+    code: "DEV-02",
+    title: "Sustainability & CleanTech",
+    domain: "Dev Track • Theme 02",
     summary:
-      "Architect zero-knowledge verification primitives, verifiable computing networks, and tamper-resistant state machines with production-grade security.",
-    tags: ["Zero-Knowledge", "zk-SNARKs", "Smart Contracts", "Consensus"],
+      "Building analytics tools to audit environmental impact and suggest data-driven decarbonization strategies for businesses.",
+    tags: ["Dev Track", "Public GitHub", "YouTube Demo"],
   },
   {
-    id: "track-03",
-    code: "TRK-FT-03",
-    title: "FinTech & High-Frequency Systems",
-    domain: "Financial Engineering & Real-time Transactions",
+    id: "dev-fintech",
+    code: "DEV-03",
+    title: "FinTech & Market Intelligence",
+    domain: "Dev Track • Theme 03",
     summary:
-      "Engineer ultra-low-latency transaction execution engines, algorithmic risk telemetry, and automated financial infrastructure.",
-    tags: ["Ultra Low Latency", "Fraud Mitigation", "DeFi", "Order Matching"],
+      "Leveraging AI to analyze market dynamics, track volatility drivers, and uncover anomaly insights in financial markets.",
+    tags: ["Dev Track", "Public GitHub", "YouTube Demo"],
   },
   {
-    id: "track-04",
-    code: "TRK-CL-04",
-    title: "Cloud Native & Systems Engineering",
-    domain: "Distributed Infrastructure & Resilience",
+    id: "ml-challenge",
+    code: "ML-01",
+    title: "HackIEEE ML Challenge",
+    domain: "ML Track • Hosted on Kaggle",
     summary:
-      "Construct self-healing distributed topologies, eBPF kernel observability systems, and fault-tolerant serverless orchestration frameworks.",
-    tags: ["Distributed Systems", "eBPF", "Kubernetes", "Observability"],
-  },
-  {
-    id: "track-05",
-    code: "TRK-OI-05",
-    title: "Open Innovation & Public Impact",
-    domain: "Societal Systems & Humanitarian Technology",
-    summary:
-      "Build high-impact technological interventions for accessibility, public safety, civic resilience, and sustainable resource distribution.",
-    tags: ["Civic Tech", "Accessibility", "Public Good", "IoT"],
+      "Single unified Machine Learning competition hosted on Kaggle. Train models, submit predictions, and compete on the official leaderboard.",
+    tags: ["ML Track", "Kaggle", "Leader Kaggle ID Required"],
+    href: "https://www.kaggle.com/competitions/hack-ieee-ml-challenge/overview",
+    ctaLabel: "View on Kaggle",
   },
 ];

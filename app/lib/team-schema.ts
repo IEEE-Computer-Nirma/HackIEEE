@@ -170,6 +170,9 @@ const trackIdSchema = z
   .nullable()
   .optional();
 
+export const DEV_TRACK_THEMES = ["healthcare", "sustainability", "fintech"] as const;
+export type DevTrackTheme = (typeof DEV_TRACK_THEMES)[number];
+
 const optionalKaggleFieldSchema = z
   .string()
   .trim()
@@ -260,6 +263,7 @@ export const updateTeamSchema = z.object({
   trackId: trackIdSchema,
   clearTrack: z.boolean().optional(),
   track: z.enum(["ML", "SWE"]).nullable().optional(),
+  devTheme: z.enum(DEV_TRACK_THEMES).nullable().optional(),
   kaggleId: optionalKaggleFieldSchema,
   leaderKaggleId: optionalKaggleFieldSchema,
   memberKaggleIds: z.array(memberKaggleEntrySchema).max(4).optional(),

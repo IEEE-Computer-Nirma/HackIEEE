@@ -1,21 +1,61 @@
 "use client";
 
-import { useState, useEffect, useSyncExternalStore } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { Vault } from "@lucasmarkes/hairline/react";
+import CardSwap, { Card, type CardSwapHandle } from "@/components/CardSwap";
 import {
   OFFICIAL_CHALLENGE_TRACKS,
   getTimelinePhase,
   TimelinePhase,
 } from "@/app/lib/timeline-config";
-import { Layers, ShieldCheck, Cpu, Code2, Globe } from "lucide-react";
+import {
+  HeartPulse,
+  Leaf,
+  TrendingUp,
+  Cpu,
+  ExternalLink,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 
-const TRACK_ICONS = [Cpu, ShieldCheck, Code2, Layers, Globe];
+const TRACK_META = [
+  {
+    icon: HeartPulse,
+    headerLabel: "SWE Track • Healthcare & Accessibility",
+    accentBorder: "border-rose-500/40",
+    accentBadge: "border-rose-500/40 bg-rose-500/15 text-rose-300",
+    accentIcon: "border-rose-500/35 bg-rose-500/15 text-rose-400",
+  },
+  {
+    icon: Leaf,
+    headerLabel: "SWE Track • Sustainability & CleanTech",
+    accentBorder: "border-emerald-500/40",
+    accentBadge: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+    accentIcon: "border-emerald-500/35 bg-emerald-500/15 text-emerald-400",
+  },
+  {
+    icon: TrendingUp,
+    headerLabel: "SWE Track • FinTech & Market Intelligence",
+    accentBorder: "border-sky-500/40",
+    accentBadge: "border-sky-500/40 bg-sky-500/15 text-sky-300",
+    accentIcon: "border-sky-500/35 bg-sky-500/15 text-sky-400",
+  },
+  {
+    icon: Cpu,
+    headerLabel: "ML Track • Kaggle Competition",
+    accentBorder: "border-[#e2822f]/45",
+    accentBadge: "border-[#e2822f]/45 bg-[#e2822f]/15 text-[#f8cf96]",
+    accentIcon: "border-[#e2822f]/40 bg-[#e2822f]/15 text-[#f8cf96]",
+  },
+] as const;
 
 /* Problem statements and tracks follow the launch timeline phase.
    Until the declaration date, this section remains sealed inside the Vault.
-   Once unlocked, the official unlock statement and all challenge tracks appear. */
+   Once unlocked, the official unlock statement and all 4 challenge cards appear in CardSwap. */
 export default function Tracks() {
   const [phase, setPhase] = useState<TimelinePhase>("sealed");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const swapRef = useRef<CardSwapHandle>(null);
   const mounted = useSyncExternalStore(
     () => () => {},
     () => true,
@@ -45,7 +85,7 @@ export default function Tracks() {
 
       <div className="relative z-10 mx-auto w-full max-w-6xl">
         <div className="reveal max-w-3xl">
-          <p className="eyebrow">02 — Tracks & Challenges</p>
+          <p className="eyebrow">02 — Tracks &amp; Challenges</p>
           <h2 className="section-title mt-5">Problem Statements</h2>
           <p className="section-lead mt-6">
             Problem statements and challenge tracks release at declaration time, followed by a 24-hour registration grace window.
@@ -71,63 +111,129 @@ export default function Tracks() {
           </div>
         )}
 
-        {/* State 2: Unlocked Statement & Challenge Tracks (Post-launch) */}
+        {/* State 2: Unlocked Statement & Interactive CardSwap Deck (Post-launch) */}
         {isUnlocked && (
-          <div className="mt-12 space-y-8">
+          <div className="mt-12 space-y-10">
             <div className="reveal p-6 md:p-8 rounded-2xl bg-gradient-to-r from-[rgba(248,207,150,0.08)] to-transparent border border-[rgba(248,207,150,0.2)]">
               <p className="eyebrow !text-emerald-400">Vault Decrypted — Official Declaration</p>
               <h3 className="mt-3 text-2xl md:text-3xl font-bold tracking-tight text-ink">
                 HackIEEE 2027 Challenge Tracks Declared
               </h3>
               <p className="mt-3 text-base text-ink-2 max-w-3xl leading-relaxed">
-                The cryptographic vault has been drawn back. Review the official challenge domains below to formulate your project proposal and select your development track.
+                Three semi-open SWE (Dev Track) themes under a unified prize pool, plus one official ML Challenge hosted on Kaggle. Drag or cycle through the cards to inspect each track.
               </p>
             </div>
 
-            {/* Grid of Unlocked Challenge Tracks */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {OFFICIAL_CHALLENGE_TRACKS.map((trk, idx) => {
-                const Icon = TRACK_ICONS[idx % TRACK_ICONS.length];
-                return (
-                  <div
-                    key={trk.id}
-                    className="card p-6 md:p-7 flex flex-col justify-between hover:border-[rgba(248,207,150,0.4)] transition-all hover:translate-y-[-2px] bg-[#140e0a]/90"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between mb-4">
-                        <span className="px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold bg-white/5 border border-white/10 text-spice tracking-wider">
-                          {trk.code}
-                        </span>
-                        <div className="w-8 h-8 rounded-lg bg-[rgba(248,207,150,0.06)] border border-[rgba(248,207,150,0.15)] flex items-center justify-center text-[#f8cf96]">
-                          <Icon size={16} />
+            <div className="flex flex-col items-center gap-7 pt-2">
+              {/* Centered Large CardSwap Interactive Stack (Responsive across Mobile / Tablet / Desktop) */}
+              <div className="w-full max-w-full sm:max-w-[620px] md:max-w-[740px] lg:max-w-[840px] h-[400px] sm:h-[470px] md:h-[520px] lg:h-[540px] mx-auto flex items-center justify-center overflow-visible">
+                <CardSwap
+                  ref={swapRef}
+                  width={680}
+                  height={430}
+                  cardDistance={36}
+                  verticalDistance={36}
+                  delay={5000}
+                  autoplay={true}
+                  pauseOnHover={true}
+                  draggable={true}
+                  theme="dark"
+                  onChange={setActiveIndex}
+                >
+                  {OFFICIAL_CHALLENGE_TRACKS.map((trk, idx) => {
+                    const meta = TRACK_META[idx % TRACK_META.length];
+                    const Icon = meta.icon;
+                    return (
+                      <Card
+                        key={trk.id}
+                        customClass={`!rounded-[22px] !border !bg-[#140e0a] ${meta.accentBorder} p-6 sm:p-8 md:p-9 flex flex-col justify-between shadow-2xl select-none`}
+                      >
+                        {/* Card Header: Track/Sub-track + Portal Micrologo */}
+                        <div className="space-y-5">
+                          <div className="flex items-center justify-between gap-3 pb-4 border-b border-white/10">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span
+                                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${meta.accentIcon}`}
+                              >
+                                <Icon className="h-5 w-5" />
+                              </span>
+                              <span className="font-mono text-xs sm:text-sm font-semibold tracking-wide text-[#f8cf96] truncate">
+                                {meta.headerLabel}
+                              </span>
+                            </div>
+                            <span
+                              className={`shrink-0 rounded-md border px-2.5 py-1 font-mono text-xs font-semibold ${meta.accentBadge}`}
+                            >
+                              {trk.code}
+                            </span>
+                          </div>
+
+                          <div>
+                            <h4 className="text-2xl sm:text-3xl font-bold text-[#f3e6cf] tracking-tight">
+                              {trk.title}
+                            </h4>
+                            <p className="text-xs sm:text-sm font-mono text-white/60 mt-1.5">
+                              {trk.domain}
+                            </p>
+                            <p className="text-base sm:text-lg text-[#f3e6cf]/85 mt-4 leading-relaxed">
+                              {trk.summary}
+                            </p>
+                          </div>
                         </div>
-                      </div>
 
-                      <h4 className="text-lg font-bold text-ink tracking-tight font-sans">
-                        {trk.title}
-                      </h4>
-                      <p className="text-xs font-mono text-ink-2 mt-1">
-                        Domain: {trk.domain}
-                      </p>
+                        {/* Card Footer: Tags & Optional Kaggle CTA */}
+                        <div className="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex flex-wrap gap-2">
+                            {trk.tags.map((tag) => (
+                              <span
+                                key={tag}
+                                className="px-3 py-1 rounded-md text-xs font-mono bg-white/[0.05] border border-white/10 text-[#f3e6cf]/80"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                          {trk.href && (
+                            <a
+                              href={trk.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onPointerDown={(e) => e.stopPropagation()}
+                              className="inline-flex items-center gap-1.5 text-sm font-mono font-semibold text-[#7dd9ff] hover:underline shrink-0"
+                            >
+                              <span>{trk.ctaLabel || "Open"}</span>
+                              <ExternalLink className="h-4 w-4" />
+                            </a>
+                          )}
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </CardSwap>
+              </div>
 
-                      <p className="text-sm text-ink-2 mt-3 leading-relaxed">
-                        {trk.summary}
-                      </p>
-                    </div>
-
-                    <div className="mt-6 pt-4 border-t border-white/5 flex flex-wrap gap-1.5">
-                      {trk.tags.map((tag) => (
-                        <span
-                          key={tag}
-                          className="px-2 py-0.5 rounded text-[10px] font-mono bg-white/[0.03] border border-white/10 text-ink-2"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
+              {/* Compact Deck Controls */}
+              <div className="flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => swapRef.current?.prev()}
+                  aria-label="Previous challenge card"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-[#16100b] text-ink hover:border-[#f8cf96]/50 transition-colors"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <span className="font-mono text-xs text-ink-2 min-w-[3.5rem] text-center">
+                  {activeIndex + 1} / {OFFICIAL_CHALLENGE_TRACKS.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => swapRef.current?.next()}
+                  aria-label="Next challenge card"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-[#16100b] text-ink hover:border-[#f8cf96]/50 transition-colors"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
             </div>
           </div>
         )}
