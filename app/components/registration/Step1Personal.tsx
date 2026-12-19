@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { RegistrationFormData } from "@/app/lib/registration-schema";
-import { COUNTRY_CODE_OPTIONS, getCountryNameByDialCode } from "@/app/lib/country-codes";
+import { COUNTRY_CODE_OPTIONS, COUNTRY_OPTIONS } from "@/app/lib/country-codes";
 import CustomSelect from "./CustomSelect";
 
 interface Step1PersonalProps {
@@ -215,12 +215,7 @@ export default function Step1Personal({
               id="reg-countrycode"
               name="countryCode"
               value={formData.countryCode}
-              onChange={(val) =>
-                updateFormData({
-                  countryCode: val,
-                  country: getCountryNameByDialCode(val),
-                })
-              }
+              onChange={(val) => updateFormData({ countryCode: val })}
               options={COUNTRY_CODE_OPTIONS}
               placeholder="+91"
               isDark={isDark}
@@ -252,8 +247,8 @@ export default function Step1Personal({
         )}
       </div>
 
-      {/* City and State */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      {/* City, State, and Country */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <div>
           <label htmlFor="reg-city" className={labelClass}>
             City <span className={asteriskClass}>*</span>
@@ -292,6 +287,26 @@ export default function Step1Personal({
             }`}
           />
           {errors.state && <p className="mt-1 text-xs text-red-400">{errors.state}</p>}
+        </div>
+
+        <div>
+          <label htmlFor="reg-country" className={labelClass}>
+            Country <span className={asteriskClass}>*</span>
+          </label>
+          <CustomSelect
+            id="reg-country"
+            name="country"
+            value={formData.country}
+            onChange={(val) => updateFormData({ country: val })}
+            options={COUNTRY_OPTIONS}
+            placeholder="Select country"
+            isDark={isDark}
+            searchable
+            searchPlaceholder="Search country..."
+            aria-label="Country"
+            error={errors.country}
+          />
+          {errors.country && <p className="mt-1 text-xs text-red-500">{errors.country}</p>}
         </div>
       </div>
 

@@ -13,7 +13,6 @@ export type AuthNavMode = "registration_only" | "both" | "login_only" | "none";
 interface NavbarProps {
   authNavMode?: AuthNavMode;
   isRegistrationActive?: boolean;
-  showKiroInNav?: boolean;
 }
 
 const links = [
@@ -26,7 +25,6 @@ const links = [
 export default function Navbar({
   authNavMode,
   isRegistrationActive = true,
-  showKiroInNav = false,
 }: NavbarProps) {
   // Resolve mode: default to registration_only (or none if registration is explicitly false)
   const mode: AuthNavMode =
@@ -218,32 +216,28 @@ export default function Navbar({
       </div>
 
       <header className={`topbar z-[70] ${hidden && !isMobileMenuOpen ? "is-hidden" : ""} ${onHero && !isMobileMenuOpen ? "on-hero" : ""}`}>
-        {/* Column 1: Variant 3 (Supported by KIRO in top left beside header) or empty spacer */}
-        {showKiroInNav ? (
-          <a
-            href="https://kiro.dev"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="topbar-kiro-badge"
-            aria-label="Supported by KIRO - kiro.dev"
-          >
-            <span className="topbar-kiro-badge__label">Supported by</span>
-            <span className="topbar-kiro-badge__divider" aria-hidden="true" />
-            <span className="topbar-kiro-badge__logo-wrap">
-              <Image
-                src="/collab/kiro-logo.png"
-                alt="KIRO"
-                width={2000}
-                height={511}
-                unoptimized
-                priority
-                className="topbar-kiro-badge__logo"
-              />
-            </span>
-          </a>
-        ) : (
-          <div className="topbar-spacer" aria-hidden="true" />
-        )}
+        {/* Column 1: Permanent Supported by KIRO badge */}
+        <a
+          href="https://kiro.dev"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="topbar-kiro-badge"
+          aria-label="Supported by KIRO - kiro.dev"
+        >
+          <span className="topbar-kiro-badge__label">Supported by</span>
+          <span className="topbar-kiro-badge__divider" aria-hidden="true" />
+          <span className="topbar-kiro-badge__logo-wrap">
+            <Image
+              src="/collab/kiro-logo.png"
+              alt="KIRO"
+              width={2000}
+              height={511}
+              unoptimized
+              priority
+              className="topbar-kiro-badge__logo"
+            />
+          </span>
+        </a>
 
         <nav className="pill-nav hidden md:flex" aria-label="Main">
           {pills}

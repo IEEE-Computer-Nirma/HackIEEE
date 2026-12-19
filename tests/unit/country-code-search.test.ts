@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { COUNTRY_CODE_OPTIONS, getCountryNameByDialCode } from "@/app/lib/country-codes";
+import {
+  COUNTRY_CODE_OPTIONS,
+  COUNTRY_OPTIONS,
+  getCountryNameByDialCode,
+} from "@/app/lib/country-codes";
 import { filterSelectOptions } from "@/app/lib/select-search";
 
 describe("country calling-code options", () => {
@@ -18,6 +22,17 @@ describe("country calling-code options", () => {
 
   it("returns no results for an unmatched country or code", () => {
     expect(filterSelectOptions(COUNTRY_CODE_OPTIONS, "Atlantis 999")).toEqual([]);
+  });
+
+  it("provides a separate searchable country list with India first", () => {
+    expect(COUNTRY_OPTIONS.length).toBeGreaterThan(200);
+    expect(COUNTRY_OPTIONS[0]?.value).toBe("India");
+    expect(filterSelectOptions(COUNTRY_OPTIONS, "United States").map((o) => o.value)).toContain(
+      "United States"
+    );
+    expect(filterSelectOptions(COUNTRY_OPTIONS, "gb").map((o) => o.value)).toContain(
+      "United Kingdom"
+    );
   });
 
   it("maps dial codes to the corresponding country name instead of defaulting to India", () => {

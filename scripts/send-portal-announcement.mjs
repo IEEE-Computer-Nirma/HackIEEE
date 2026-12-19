@@ -5,8 +5,10 @@
  *
  * Usage:
  *   node --env-file=.env.local scripts/send-portal-announcement.mjs --dry-run
+ *   node --env-file=.env.local scripts/send-portal-announcement.mjs --batch /path/to/batch-1-day1.json --dry-run
+ *   node --env-file=.env.local scripts/send-portal-announcement.mjs --batch /path/to/batch-1-day1.json --send
  *   node --env-file=.env.local scripts/send-portal-announcement.mjs --test-to you@example.com
- *   node --env-file=.env.local scripts/send-portal-announcement.mjs --send
+ *   node --env-file=.env.local scripts/send-portal-announcement.mjs --send --limit 70
  *   node --env-file=.env.local scripts/send-portal-announcement.mjs --sync-audience
  */
 
@@ -25,6 +27,9 @@ const getArgValue = (flag) => {
 const isSend = hasFlag("--send");
 const isSyncAudience = hasFlag("--sync-audience");
 const testTo = getArgValue("--test-to");
+const batchPath = getArgValue("--batch");
+const rawLimit = getArgValue("--limit");
+const limit = rawLimit ? Math.max(1, Number.parseInt(rawLimit, 10) || 0) : null;
 const isDryRun = hasFlag("--dry-run") || (!isSend && !testTo && !isSyncAudience);
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/rest\/v1\/?$/, "").replace(/\/+$/, "");
@@ -68,23 +73,35 @@ function saveSentSet(sentSet) {
   fs.writeFileSync(logPath, JSON.stringify([...sentSet], null, 2));
 }
 
-const supabase = createClient(supabaseUrl, serviceKey, {
-  auth: { persistSession: false },
-});
+let rows = [];
+if (batchPath) {
+  const resolvedBatch = path.resolve(batchPath);
+  if (!fs.existsSync(resolvedBatch)) {
+    console.error(`Batch file not found: ${resolvedBatch}`);
+    process.exit(1);
+  }
+  rows = JSON.parse(fs.readFileSync(resolvedBatch, "utf8"));
+} else {
+  const supabase = createClient(supabaseUrl, serviceKey, {
+    auth: { persistSession: false },
+  });
 
-const { data: rows, error } = await supabase
-  .from("registrations")
-  .select("id, registration_id, full_name, email")
-  .order("id", { ascending: true });
+  const { data, error } = await supabase
+    .from("registrations")
+    .select("id, registration_id, full_name, email, created_at")
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true });
 
-if (error) {
-  console.error("Failed to fetch registrations:", error.message);
-  process.exit(1);
+  if (error) {
+    console.error("Failed to fetch registrations:", error.message);
+    process.exit(1);
+  }
+  rows = data || [];
 }
 
 const uniqueByEmail = [];
 const seenEmails = new Set();
-for (const row of rows || []) {
+for (const row of rows) {
   const email = row.email?.trim().toLowerCase();
   if (!email || seenEmails.has(email)) continue;
   seenEmails.add(email);
@@ -96,7 +113,8 @@ for (const row of rows || []) {
 }
 
 const sentSet = loadSentSet();
-const pending = uniqueByEmail.filter((r) => !sentSet.has(r.registration_id));
+const allPending = uniqueByEmail.filter((r) => !sentSet.has(r.registration_id));
+const pending = limit ? allPending.slice(0, limit) : allPending;
 
 console.log(`Total unique registrants: ${uniqueByEmail.length}`);
 console.log(`Already notified (logged): ${sentSet.size}`);

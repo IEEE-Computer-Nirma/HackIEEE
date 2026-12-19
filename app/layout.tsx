@@ -7,8 +7,6 @@ import {
   authNavMode,
   getFallbackAuthNavMode,
   type AuthNavMode,
-  showKiroInNav,
-  getFallbackShowKiroInNav,
 } from "./flags";
 import PageTransition from "./components/PageTransition";
 import Intro from "./components/Intro";
@@ -156,16 +154,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     navMode = getFallbackAuthNavMode();
   }
 
-  let kiroInNav = getFallbackShowKiroInNav();
-  try {
-    const flagVal = await showKiroInNav();
-    if (typeof flagVal === "boolean") {
-      kiroInNav = flagVal;
-    }
-  } catch {
-    kiroInNav = getFallbackShowKiroInNav();
-  }
-
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -179,7 +167,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Intro />
         <UniversitiesPrefetcher />
         <PageTransition />
-        <Navbar authNavMode={navMode} showKiroInNav={kiroInNav} />
+        <Navbar authNavMode={navMode} />
         <SoundToggle />
         {children}
         {process.env.NODE_ENV === "production" && (

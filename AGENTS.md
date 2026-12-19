@@ -36,20 +36,16 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - Legacy toggle: `IS_REGISTRATION_ACTIVE="false"` automatically maps to `AUTH_NAV_MODE="none"`.
   - `IS_REGISTRATION_ACTIVE="true"` automatically maps to `AUTH_NAV_MODE="registration_only"`.
 
-- **KIRO Supporter Badge Trial Flags (Boolean on/off):**
-  - `SHOW_KIRO_COLLABORATION` (Master Toggle, default: `true`).
-  - `SHOW_KIRO_IN_HERO` (Variant 1: Hero 2-line obsidian TechX badge above title, default: `true`).
-  - `SHOW_KIRO_IN_ABOUT` (Variant 2: About "Supported by" section above Organised by, default: `false`).
-  - `SHOW_KIRO_IN_NAV` (Variant 3: Top-left header bar badge beside navigation, default: `true` — Active).
+- **Permanent KIRO & TechX Collaboration UI:**
+  - KIRO is an official partner, so the Hero TechX badge (`Hero.tsx`) and Navbar "Supported by KIRO" pill (`Navbar.tsx`) are rendered permanently without feature flags.
 
-- **Portal & Team Modular Vercel Flags (Time & Lifecycle Controls):**
-  - `TEAM_CREATION_OPEN` (Boolean, default: `true` — creating new teams enabled).
-  - `TEAM_JOINING_OPEN` (Boolean, default: `true` — join requests, invites, and invite acceptances enabled).
-  - `TEAM_LOCK_ACTIVE` (Boolean, default: `false` — freezes team rosters, creation, edits, and track switches when `true`).
-  - `TRACK_SELECTION_OPEN` (Boolean, default: `true` — ML/SWE track selection enabled; can remain `false` while `TEAM_CREATION_OPEN=true` so squads form first).
-  - `SUBMISSION_WINDOW_OPEN` (Boolean, default: `false` — master manual toggle opening `/portal/submissions` and `/api/submissions`).
-  - `SUBMISSION_LOCK_ACTIVE` (Boolean, default: `false` — freezes submitted projects read-only while keeping submission receipts visible).
-  - `SUBMISSION_SCHEDULE_ENABLED` (Boolean, default: `false` — set `true` later to auto-run submissions cleanly across `SUBMISSION_WINDOW_START` to `SUBMISSION_WINDOW_END`, defaulting to 2–3 Jan 2027 IST).
+- **Consolidated Portal Lifecycle Flag (`PORTAL_STAGE`, String):**
+  - Replaces the 7 legacy boolean flags (`TEAM_CREATION_OPEN`, `TEAM_JOINING_OPEN`, `TEAM_LOCK_ACTIVE`, `TRACK_SELECTION_OPEN`, `SUBMISSION_WINDOW_OPEN`, `SUBMISSION_LOCK_ACTIVE`, `SUBMISSION_SCHEDULE_ENABLED`) with a single Vercel string flag to conserve free-tier flag evaluations:
+    - `"team_formation"` (default): Team creation, joining, and track selection open; submissions closed.
+    - `"submissions"`: Project submissions open (`/portal/submissions`); team rosters & tracks locked.
+    - `"locked"`: All team, track, and submission actions frozen read-only (receipts & rosters viewable).
+    - `"none"`: All portal team/track/submission actions closed.
+  - Legacy boolean env vars remain supported as fallback derivations in `getFallbackPortalStage()` if `PORTAL_STAGE` is unset, and `SUBMISSION_SCHEDULE_ENABLED=true` can still auto-gate `SUBMISSION_WINDOW_START`..`SUBMISSION_WINDOW_END`.
 
 - **Local Development Fallback Rule:**
   - `app/flags.ts` must always resolve its `defaultValue` and error catch blocks using `getFallbackAuthNavMode()`.

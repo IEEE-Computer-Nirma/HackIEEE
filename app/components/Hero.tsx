@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import HeroTitle from "./HeroTitle";
 import SmoothLink from "./SmoothLink";
-import { showKiroInHero, getFallbackShowKiroInHero, authNavMode, getFallbackAuthNavMode } from "../flags";
+import { authNavMode, getFallbackAuthNavMode } from "../flags";
 
 /* The TechX 2564 logo exactly as supplied (1362 x 589),
    CSS sets the height (.hero-collab__logo--techx). */
@@ -50,16 +50,6 @@ function Decorations() {
 }
 
 export default async function Hero() {
-  let showCollaboration = getFallbackShowKiroInHero();
-  try {
-    const flagVal = await showKiroInHero();
-    if (typeof flagVal === "boolean") {
-      showCollaboration = flagVal;
-    }
-  } catch {
-    showCollaboration = getFallbackShowKiroInHero();
-  }
-
   let registrationActive = false;
   let loginActive = false;
   try {
@@ -81,19 +71,17 @@ export default async function Hero() {
 
       <div className="hero__content">
         <div className="hero__lift flex w-full flex-col items-center pt-2 md:pt-4">
-          {showCollaboration && (
-            <div className="hero-collab rise" style={{ "--d": "200ms" } as React.CSSProperties}>
-              <Image
-                src={TECHX_LOGO.src}
-                alt="IEEE CS SYP TechX"
-                width={TECHX_LOGO.width}
-                height={TECHX_LOGO.height}
-                unoptimized
-                priority
-                className="hero-collab__logo hero-collab__logo--techx"
-              />
-            </div>
-          )}
+          <div className="hero-collab rise" style={{ "--d": "200ms" } as React.CSSProperties}>
+            <Image
+              src={TECHX_LOGO.src}
+              alt="IEEE CS SYP TechX"
+              width={TECHX_LOGO.width}
+              height={TECHX_LOGO.height}
+              unoptimized
+              priority
+              className="hero-collab__logo hero-collab__logo--techx"
+            />
+          </div>
 
           <h1 className="w-full flex justify-center items-center">
             <span className="sr-only">HackIEEE</span>

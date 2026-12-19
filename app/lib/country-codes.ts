@@ -45,6 +45,32 @@ export const COUNTRY_CODE_OPTIONS: CountryCodeOption[] = Array.from(
   return a.label.localeCompare(b.label);
 });
 
+export interface CountryOption {
+  value: string;
+  label: string;
+  searchText: string;
+}
+
+const uniqueCountriesByName = new Map<string, SourceCountry>();
+for (const country of countries) {
+  const name = country.name.trim();
+  if (!name || uniqueCountriesByName.has(name)) continue;
+  uniqueCountriesByName.set(name, { ...country, name });
+}
+
+export const COUNTRY_OPTIONS: CountryOption[] = Array.from(
+  uniqueCountriesByName.values(),
+  (country) => ({
+    value: country.name,
+    label: country.name,
+    searchText: `${country.name} ${country.code}`,
+  })
+).sort((a, b) => {
+  if (a.value === "India") return -1;
+  if (b.value === "India") return 1;
+  return a.label.localeCompare(b.label);
+});
+
 const PRIMARY_SHARED_DIAL_COUNTRIES: Record<string, string> = {
   "+1": "United States",
   "+7": "Russia",
