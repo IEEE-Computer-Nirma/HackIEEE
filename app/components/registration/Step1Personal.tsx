@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { RegistrationFormData } from "@/app/lib/registration-schema";
-import { COUNTRY_CODE_OPTIONS } from "@/app/lib/country-codes";
+import { COUNTRY_CODE_OPTIONS, getCountryNameByDialCode } from "@/app/lib/country-codes";
 import CustomSelect from "./CustomSelect";
 
 interface Step1PersonalProps {
@@ -215,7 +215,12 @@ export default function Step1Personal({
               id="reg-countrycode"
               name="countryCode"
               value={formData.countryCode}
-              onChange={(val) => updateFormData({ countryCode: val })}
+              onChange={(val) =>
+                updateFormData({
+                  countryCode: val,
+                  country: getCountryNameByDialCode(val),
+                })
+              }
               options={COUNTRY_CODE_OPTIONS}
               placeholder="+91"
               isDark={isDark}

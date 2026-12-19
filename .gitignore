@@ -37,3 +37,7 @@ next-env.d.ts
 
 # local runtime data
 .data/
+
+# local email HTML previews & send logs
+services/templates/*.html
+scripts/.sent-portal-announcement.json

@@ -39,6 +39,12 @@ export function renderRegistrationEmail({
 }: RegistrationEmailData) {
   const subject = `Registration Confirmed: HackIEEE 2027 [${registrationId}]`;
 
+  // Portal & Discord URLs
+  const portalUrl = `${(
+    process.env.NEXT_PUBLIC_SITE_URL || "https://hack.ieeenirma.org"
+  ).replace(/\/+$/, "")}/portal`;
+  const discordUrl = "https://discord.gg/gg6NkB7Kk";
+
   // Google Calendar Template URL
   const calendarUrl =
     "https://calendar.google.com/calendar/render?action=TEMPLATE" +
@@ -181,27 +187,41 @@ export function renderRegistrationEmail({
             </td>
           </tr>
 
-          <!-- 'Stay Tuned' & Support Notice (Matches Beige Tab Structure) -->
+          <!-- 'Next Steps: Portal & Discord' + Support Notice -->
           <tr>
             <td style="padding: 4px 36px 24px;">
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #0e0906; border: 1px solid rgba(248, 207, 150, 0.14); border-radius: 14px; padding: 18px 22px;">
                 <tr>
                   <td>
-                    <!-- Tab / Kicker 1: STAY TUNED (Beige Tab) -->
                     <p style="margin: 0 0 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #f8cf96;">
-                      Stay Tuned
+                      Next Steps: Portal &amp; Team Formation
                     </p>
-                    <p style="margin: 0; font-size: 12.5px; line-height: 1.6; color: rgba(243, 230, 207, 0.85);">
-                      Official problem statements, challenge tracks, and event guidelines will be announced on <strong>December 20, 2026</strong>. Keep an eye on your registered inbox for all milestone releases.
+                    <p style="margin: 0 0 10px; font-size: 12.5px; line-height: 1.6; color: rgba(243, 230, 207, 0.85);">
+                      You can now log in to the <a href="${portalUrl}" style="color: #f8cf96; text-decoration: underline; font-weight: 600;">Participant Portal</a> using your registered email to create or join a team (1 to 4 members), select your track (ML or SWE), and manage team invites.
                     </p>
 
-                    <!-- Divider -->
+                    <div style="border-top: 1px solid rgba(248, 207, 150, 0.1); margin-top: 12px; padding-top: 12px;">
+                      <p style="margin: 0 0 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #4ade80;">
+                        Mandatory: Join &amp; Verify on Discord
+                      </p>
+                      <p style="margin: 0; font-size: 12.5px; line-height: 1.6; color: rgba(243, 230, 207, 0.85);">
+                        Please join the official HackIEEE Discord server (<a href="${discordUrl}" style="color: #f8cf96; text-decoration: underline; font-weight: 500;">${discordUrl}</a>), click <strong>Link Discord</strong> in your Portal Overview to generate a one-time code, and run <code style="font-family: ui-monospace, monospace; color: #f8cf96;">/verify</code> in <code style="font-family: ui-monospace, monospace; color: #f3e6cf;">#verify</code>.
+                      </p>
+                    </div>
+
                     <div style="border-top: 1px solid rgba(248, 207, 150, 0.1); margin-top: 14px; padding-top: 12px;">
-                      <!-- Tab / Kicker 2: SUPPORT NOTE in red (matching the tab layout above) -->
+                      <p style="margin: 0 0 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #f8cf96;">
+                        Stay Tuned
+                      </p>
+                      <p style="margin: 0; font-size: 12.5px; line-height: 1.6; color: rgba(243, 230, 207, 0.85);">
+                        Official problem statements, challenge tracks, and event guidelines will be announced on <strong>December 20, 2026</strong>. Keep an eye on Discord and your registered inbox for all milestone releases.
+                      </p>
+                    </div>
+
+                    <div style="border-top: 1px solid rgba(248, 207, 150, 0.1); margin-top: 14px; padding-top: 12px;">
                       <p style="margin: 0 0 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #ef4444;">
                         Support Note
                       </p>
-                      <!-- Text starts below in normal text, with @computer.org in normal text -->
                       <p style="margin: 0; font-size: 12.5px; line-height: 1.6; color: rgba(243, 230, 207, 0.85);">
                         For any query related to the Hackathon or if you need any support, please reply to or share it on <a href="mailto:deep@computer.org" style="color: #f8cf96; text-decoration: underline; font-weight: 500;">deep@computer.org</a>.
                       </p>
@@ -212,7 +232,7 @@ export function renderRegistrationEmail({
             </td>
           </tr>
 
-          <!-- Single Clean 'Add to Google Calendar' CTA Button -->
+          <!-- Action Buttons: Add to Calendar + Join Discord -->
           <tr>
             <td style="padding: 6px 36px 34px; text-align: center;">
               <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin: 0 auto;">
@@ -222,9 +242,20 @@ export function renderRegistrationEmail({
                       href="${calendarUrl}"
                       target="_blank"
                       rel="noopener noreferrer"
-                      style="display: inline-block; padding: 14px 34px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #1d130a; text-decoration: none; border-radius: 9999px;"
+                      style="display: inline-block; padding: 13px 24px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #1d130a; text-decoration: none; border-radius: 9999px;"
                     >
-                      Add to Google Calendar &rarr;
+                      Add to Calendar &rarr;
+                    </a>
+                  </td>
+                  <td width="12"></td>
+                  <td style="border-radius: 9999px; background-color: #5865F2; text-align: center;">
+                    <a
+                      href="${discordUrl}"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style="display: inline-block; padding: 13px 22px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #ffffff; text-decoration: none; border-radius: 9999px;"
+                    >
+                      Join Discord &rarr;
                     </a>
                   </td>
                 </tr>
@@ -264,9 +295,14 @@ PARTICIPANT INFORMATION
 ------------------------------------------------------
 ${basicInfo.map((b) => `${b.label}: ${b.value}`).join("\n")}
 
+NEXT STEPS: PORTAL, TEAM FORMATION & DISCORD (MANDATORY)
+------------------------------------------------------
+1. Log in to the Participant Portal (${portalUrl}) using your registered email to create or join a team (1 to 4 members) and select your track (ML or SWE).
+2. Join the official HackIEEE Discord server (${discordUrl}), click "Link Discord" in your Portal Overview to generate a one-time code, and run /verify in #verify.
+
 STAY TUNED
 ------------------------------------------------------
-Official problem statements, challenge tracks, and event guidelines will be announced on December 20, 2026. Keep an eye on your registered inbox for all milestone releases.
+Official problem statements, challenge tracks, and event guidelines will be announced on December 20, 2026. Keep an eye on Discord and your registered inbox for all milestone releases.
 
 SUPPORT & QUERIES:
 For any query related to the Hackathon or if you need any support, please reply to or share it on deep@computer.org.

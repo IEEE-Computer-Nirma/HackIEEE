@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COUNTRY_CODE_OPTIONS } from "@/app/lib/country-codes";
+import { COUNTRY_CODE_OPTIONS, getCountryNameByDialCode } from "@/app/lib/country-codes";
 import { filterSelectOptions } from "@/app/lib/select-search";
 
 describe("country calling-code options", () => {
@@ -18,5 +18,13 @@ describe("country calling-code options", () => {
 
   it("returns no results for an unmatched country or code", () => {
     expect(filterSelectOptions(COUNTRY_CODE_OPTIONS, "Atlantis 999")).toEqual([]);
+  });
+
+  it("maps dial codes to the corresponding country name instead of defaulting to India", () => {
+    expect(getCountryNameByDialCode("+91")).toBe("India");
+    expect(getCountryNameByDialCode("+1")).toBe("United States");
+    expect(getCountryNameByDialCode("+44")).toBe("United Kingdom");
+    expect(getCountryNameByDialCode("+65")).toBe("Singapore");
+    expect(getCountryNameByDialCode("+81")).toBe("Japan");
   });
 });

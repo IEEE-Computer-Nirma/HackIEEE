@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, CheckCircle2, Copy, ExternalLink, Link2, RefreshCw, Unlink } from "lucide-react";
+import { Check, CheckCircle2, Copy, ExternalLink, RefreshCw, ShieldCheck, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import DiscordIcon from "@/app/components/portal/DiscordIcon";
 
 const DISCORD_INVITE_URL = "https://discord.gg/gg6NkB7Kk";
 
@@ -77,112 +78,146 @@ export default function DiscordLinkCard() {
     }
   };
 
-  const handleCopyCommand = async () => {
+  const handleCopyCode = async () => {
     if (!state?.code) return;
     await navigator.clipboard.writeText(state.code);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const isLinked = Boolean(state?.linked);
+
   return (
-    <div className="rounded-xl border border-border bg-card/50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-      <div className="space-y-1.5 min-w-0">
-        <div className="flex items-center gap-2">
-          <Link2 className="h-4 w-4 text-[#f8cf96] shrink-0" />
-          <p className="text-sm font-semibold tracking-tight">Discord Verification</p>
-          {state?.linked ? (
-            <Badge
-              variant="outline"
-              className="border-emerald-500/40 text-emerald-400 text-[11px]"
-            >
-              Linked
-            </Badge>
-          ) : (
-            <Badge variant="outline" className="text-[11px] text-muted-foreground">
-              Not Linked
-            </Badge>
-          )}
+    <div
+      className={`relative overflow-hidden rounded-xl border p-5 transition-colors ${
+        isLinked
+          ? "border-emerald-500/25 bg-gradient-to-br from-emerald-950/20 via-card/60 to-card/40"
+          : "border-[#5865F2]/30 bg-gradient-to-br from-[#5865F2]/10 via-[#16100b] to-[#16100b]"
+      }`}
+    >
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5 min-w-0">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#5865F2]/50 bg-[#5865F2] text-white shadow-[0_0_24px_-6px_rgba(88,101,242,0.7)]">
+            <DiscordIcon className="h-6 w-6" />
+          </div>
+
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="text-sm font-semibold tracking-tight text-foreground">
+                Discord Verification
+              </p>
+              {isLinked ? (
+                <Badge
+                  variant="outline"
+                  className="border-emerald-500/40 bg-emerald-500/10 text-emerald-400 text-[11px] gap-1"
+                >
+                  <ShieldCheck className="h-3 w-3" />
+                  <span>Linked</span>
+                </Badge>
+              ) : (
+                <Badge
+                  variant="outline"
+                  className="border-[#5865F2]/40 bg-[#5865F2]/10 text-[#9aa4ff] text-[11px]"
+                >
+                  Required
+                </Badge>
+              )}
+            </div>
+
+            {loading ? (
+              <p className="text-xs text-muted-foreground">Checking Discord link status...</p>
+            ) : isLinked ? (
+              <p className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                <span>
+                  Verified as{" "}
+                  <span className="font-mono font-medium text-foreground">
+                    @{state?.discordUsername}
+                  </span>
+                  . Run <code className="font-mono text-[#f8cf96]">/sync</code> in{" "}
+                  <span className="font-mono text-foreground">#portal-support</span> anytime
+                  after changing teams or tracks.
+                </span>
+              </p>
+            ) : state?.code ? (
+              <div className="space-y-2 pt-0.5">
+                <p className="text-xs text-muted-foreground">
+                  Copy this verification code and follow the instructions in{" "}
+                  <span className="font-mono text-foreground">#verify</span> on Discord
+                  (expires in 10 min):
+                </p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <code className="px-3 py-1.5 rounded-lg bg-background/90 border border-[#5865F2]/35 font-mono text-xs font-semibold tracking-[0.18em] text-[#f8cf96] shadow-inner">
+                    {state.code}
+                  </code>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleCopyCode}
+                    className="h-8 text-xs border-border/80"
+                  >
+                    {copied ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    <span>{copied ? "Copied" : "Copy Code"}</span>
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground leading-relaxed max-w-[58ch]">
+                Join the official HackIEEE Discord server and link your account to unlock
+                participant, track, and team leader channels without sharing your email or ID.
+              </p>
+            )}
+
+            {error && <p className="text-xs text-destructive pt-0.5">{error}</p>}
+          </div>
         </div>
 
-        {loading ? (
-          <p className="text-xs text-muted-foreground">Checking Discord link status...</p>
-        ) : state?.linked ? (
-          <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-            <span>
-              Verified as{" "}
-              <span className="font-mono text-foreground">@{state.discordUsername}</span>.
-              Run <code className="font-mono text-[#f8cf96]">/sync</code> in Discord anytime
-              after changing teams or tracks.
-            </span>
-          </p>
-        ) : state?.code ? (
-          <div className="space-y-1">
-            <p className="text-xs text-muted-foreground">
-              Copy this verification code and follow the instructions in{" "}
-              <span className="font-mono text-foreground">#verify</span> on Discord (expires in 10 min):
-            </p>
-            <div className="flex items-center gap-2 flex-wrap">
-              <code className="px-2.5 py-1 rounded bg-background border border-border font-mono text-xs text-[#f8cf96]">
-                {state.code}
-              </code>
+        {!loading && (
+          <div className="flex items-center gap-2 shrink-0 flex-wrap sm:pl-2">
+            {isLinked ? (
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={handleCopyCommand}
-                className="h-7 text-xs"
-              >
-                {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                <span>{copied ? "Copied" : "Copy Code"}</span>
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <p className="text-xs text-muted-foreground">
-            Generate a one-time code to unlock participant, track, and team leader roles on
-            Discord without sharing your email or ID.
-          </p>
-        )}
-
-        {error && <p className="text-xs text-destructive">{error}</p>}
-      </div>
-
-      {!loading && (
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
-          {state?.linked ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={handleUnlink}
-              disabled={actionLoading}
-            >
-              <Unlink className="h-3.5 w-3.5" />
-              <span>Unlink</span>
-            </Button>
-          ) : (
-            <>
-              <Button asChild size="sm" variant="outline">
-                <a href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer">
-                  <span>Join Discord</span>
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={state?.code ? "outline" : "default"}
-                onClick={handleGenerateCode}
+                onClick={handleUnlink}
                 disabled={actionLoading}
               >
-                <RefreshCw className={`h-3.5 w-3.5 ${actionLoading ? "animate-spin" : ""}`} />
-                <span>{state?.code ? "New Code" : "Link Discord"}</span>
+                <Unlink className="h-3.5 w-3.5" />
+                <span>Unlink</span>
               </Button>
-            </>
-          )}
-        </div>
-      )}
+            ) : (
+              <>
+                <Button
+                  asChild
+                  size="sm"
+                  className="bg-[#5865F2] hover:bg-[#4752C4] text-white border-0 shadow-sm"
+                >
+                  <a href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer">
+                    <DiscordIcon className="h-3.5 w-3.5" />
+                    <span>Join Discord</span>
+                    <ExternalLink className="h-3 w-3 opacity-80" />
+                  </a>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={state?.code ? "outline" : "secondary"}
+                  onClick={handleGenerateCode}
+                  disabled={actionLoading}
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${actionLoading ? "animate-spin" : ""}`} />
+                  <span>{state?.code ? "New Code" : "Link Discord"}</span>
+                </Button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

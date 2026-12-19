@@ -8,6 +8,10 @@ import {
   renderPasswordRecoveryEmail,
   type PasswordRecoveryEmailData,
 } from "./templates/password-recovery";
+import {
+  renderPortalLaunchEmail,
+  type PortalLaunchEmailData,
+} from "./templates/portal-launch-announcement";
 
 interface SendEmailPayload {
   to: string;
@@ -110,5 +114,10 @@ export async function sendTeamInviteEmail(data: TeamInviteEmailData) {
 
 export async function sendPasswordRecoveryEmail(data: PasswordRecoveryEmailData) {
   const { subject, html, text } = renderPasswordRecoveryEmail(data);
+  return dispatchEmail({ to: data.email, subject, html, text });
+}
+
+export async function sendPortalLaunchAnnouncementEmail(data: PortalLaunchEmailData) {
+  const { subject, html, text } = renderPortalLaunchEmail(data);
   return dispatchEmail({ to: data.email, subject, html, text });
 }

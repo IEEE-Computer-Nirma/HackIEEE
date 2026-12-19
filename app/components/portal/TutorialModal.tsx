@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { Users, Compass, Clock, ArrowRight, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { Users, Compass, Clock, ArrowRight, ArrowLeft, CheckCircle2, ExternalLink } from "lucide-react";
+import DiscordIcon from "@/app/components/portal/DiscordIcon";
 import {
   Dialog,
   DialogContent,
@@ -21,6 +22,7 @@ interface TutorialModalProps {
 const STEPS = [
   {
     icon: Users,
+    isDiscord: false,
     title: "1. Form or Join a Team (1–4 Members)",
     description:
       "You can either create a new team or request to join an open team from the directory. Going solo simply means creating a team of 1.",
@@ -28,14 +30,24 @@ const STEPS = [
   },
   {
     icon: Compass,
+    isDiscord: false,
     title: "2. Select Your Track (ML or SWE)",
     description:
       "Leaders pick ML or SWE in Tracks when available. Only the ML track requires a Kaggle ID (compulsory for the Leader).",
     tip: "SWE teams do not require any Kaggle ID.",
   },
   {
+    icon: null,
+    isDiscord: true,
+    title: "3. Join & Verify on Discord (Mandatory)",
+    description:
+      "Every participant must join the HackIEEE Discord server and link their account using the Discord Verification card on the Portal Overview.",
+    tip: "Generate your one-time code, run /verify in #verify, and use /sync in #portal-support if you change your team or track.",
+  },
+  {
     icon: Clock,
-    title: "3. Deadlines & Project Submission",
+    isDiscord: false,
+    title: "4. Deadlines & Project Submission",
     description:
       "Roster and track changes remain open until the deadline, followed by final project submission.",
     tip: "You can replay this guide anytime from the Guide button in the header or sidebar.",
@@ -69,9 +81,17 @@ export default function TutorialModal({ open, onDismiss }: TutorialModalProps) {
           </div>
           <Progress value={progressValue} className="h-1.5 mt-2" />
           <div className="flex items-center gap-3 pt-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-muted text-foreground">
-              <Icon className="h-5 w-5" />
-            </span>
+            {current.isDiscord ? (
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#5865F2]/40 bg-[#5865F2] text-white shadow-[0_0_20px_-6px_rgba(88,101,242,0.75)]">
+                <DiscordIcon className="h-5 w-5" />
+              </span>
+            ) : (
+              Icon && (
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border bg-muted text-foreground">
+                  <Icon className="h-5 w-5" />
+                </span>
+              )
+            )}
             <DialogTitle className="text-lg">{current.title}</DialogTitle>
           </div>
           <DialogDescription className="text-sm pt-2 leading-relaxed">
@@ -79,8 +99,19 @@ export default function TutorialModal({ open, onDismiss }: TutorialModalProps) {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
-          {current.tip}
+        <div className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground space-y-2">
+          <p>{current.tip}</p>
+          {current.isDiscord && (
+            <a
+              href="https://discord.gg/gg6NkB7Kk"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 font-medium text-[#8b96ff] hover:text-[#a8b0ff] transition-colors"
+            >
+              <span>Open HackIEEE Discord Server</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
         </div>
 
         <DialogFooter className="flex-row items-center justify-between sm:justify-between gap-2">

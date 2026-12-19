@@ -44,3 +44,39 @@ export const COUNTRY_CODE_OPTIONS: CountryCodeOption[] = Array.from(
   if (b.value === "+91") return 1;
   return a.label.localeCompare(b.label);
 });
+
+const PRIMARY_SHARED_DIAL_COUNTRIES: Record<string, string> = {
+  "+1": "United States",
+  "+7": "Russia",
+  "+39": "Italy",
+  "+44": "United Kingdom",
+  "+47": "Norway",
+  "+61": "Australia",
+  "+212": "Morocco",
+  "+262": "Reunion",
+  "+358": "Finland",
+  "+590": "Guadeloupe",
+  "+599": "Netherlands Antilles",
+};
+
+/**
+ * Resolves the country name from a dial code (e.g. "+91" -> "India", "+44" -> "United Kingdom").
+ * Falls back to the first alphabetically sorted country for shared dial codes without a primary mapping.
+ */
+export function getCountryNameByDialCode(dialCode?: string | null): string {
+  const normalized = `+${(dialCode || "+91").replace(/\D/g, "")}`;
+  if (normalized === "+91" || normalized === "+") return "India";
+
+  const grouped = countriesByDialCode.get(normalized);
+  if (!grouped || grouped.length === 0) return "India";
+  if (grouped.length === 1) return grouped[0].name;
+
+  const preferred = PRIMARY_SHARED_DIAL_COUNTRIES[normalized];
+  if (preferred && grouped.some((c) => c.name === preferred)) {
+    return preferred;
+  }
+
+  return grouped
+    .slice()
+    .sort((a, b) => a.name.localeCompare(b.name))[0].name;
+}

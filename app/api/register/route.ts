@@ -9,6 +9,7 @@ import {
 } from "@/app/lib/db-cache";
 import { sendRegistrationConfirmationEmail } from "@/services/email";
 import { isRegistrationOpen } from "@/app/flags";
+import { getCountryNameByDialCode } from "@/app/lib/country-codes";
 
 export const dynamic = "force-dynamic";
 
@@ -235,7 +236,12 @@ export async function POST(req: NextRequest) {
           phone: `${data.countryCode || "+91"} ${data.phoneNumber.trim()}`,
           city: data.city?.trim() || null,
           state: data.state?.trim() || null,
-          country: data.country?.trim() || "India",
+          country:
+            data.countryCode && data.countryCode.trim() !== "+91"
+              ? !data.country?.trim() || data.country.trim() === "India"
+                ? getCountryNameByDialCode(data.countryCode)
+                : data.country.trim()
+              : data.country?.trim() || "India",
           college_email: data.collegeEmail?.trim() || null,
           university: data.university.trim(),
           degree:
