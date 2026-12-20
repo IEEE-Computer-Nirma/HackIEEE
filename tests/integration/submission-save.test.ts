@@ -8,7 +8,10 @@ const mockState = vi.hoisted(() => ({
   inserts: 0,
   updates: 0,
   updateFilters: {} as Record<string, unknown>,
+  team: {} as Record<string, unknown>,
 }));
+
+const SWE_TEAM = { id: "team-1", track_id: "track-swe", track_preference: "SWE/healthcare", dev_theme: "healthcare" };
 
 vi.mock("@/app/flags", () => ({
   isLoginOpen: vi.fn(async () => true),
@@ -18,7 +21,7 @@ vi.mock("@/app/flags", () => ({
 vi.mock("@/app/lib/db-cache", () => ({
   getCachedParticipantMembership: vi.fn(async () => ({ team_id: "team-1", role: "leader" })),
   getCachedTeamBundle: vi.fn(async () => ({
-    team: { id: "team-1", track_id: "track-swe", track_preference: "SWE" },
+    team: mockState.team,
     members: [
       {
         registration_row_id: 1,
@@ -29,6 +32,15 @@ vi.mock("@/app/lib/db-cache", () => ({
     ],
   })),
   getCachedActiveTracks: vi.fn(async () => [
+    {
+      id: "track-ml",
+      slug: "ml",
+      name: "Machine Learning",
+      description: "ML",
+      requires_kaggle: true,
+      is_active: true,
+      sort_order: 0,
+    },
     {
       id: "track-swe",
       slug: "swe",
@@ -122,7 +134,6 @@ const submissionFields = {
   githubUrl: "https://github.com/ieee-nirma/hackieee",
   youtubeUrl: "https://youtu.be/dQw4w9WgXcQ",
   liveDemoUrl: "",
-  kaggleSubmissionUrl: "",
 };
 
 function makeRequest(expectedUpdatedAt: string | null) {
@@ -140,6 +151,29 @@ describe("project submission save route", () => {
     mockState.inserts = 0;
     mockState.updates = 0;
     mockState.updateFilters = {};
+    mockState.team = { ...SWE_TEAM };
+  });
+
+  it("refuses ML teams, who submit on Kaggle", async () => {
+    mockState.team = { id: "team-1", track_id: "track-ml", track_preference: "ML", dev_theme: null };
+
+    const response = await saveSubmission(makeRequest(null));
+    const json = await response.json();
+
+    expect(response.status).toBe(403);
+    expect(json.error).toContain("Kaggle");
+    expect(mockState.inserts).toBe(0);
+  });
+
+  it("asks SWE teams to pick a theme before submitting", async () => {
+    mockState.team = { id: "team-1", track_id: "track-swe", track_preference: "SWE", dev_theme: null };
+
+    const response = await saveSubmission(makeRequest(null));
+    const json = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(json.error).toContain("SWE theme");
+    expect(mockState.inserts).toBe(0);
   });
 
   it("inserts the first submission when no saved row exists", async () => {

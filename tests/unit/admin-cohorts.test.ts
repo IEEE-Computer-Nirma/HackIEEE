@@ -83,8 +83,8 @@ describe("admin cohort helpers", () => {
 
   it("builds a journey whose counts only shrink", () => {
     const steps = buildJourney(roster);
-    expect(steps.map((s) => s.people)).toEqual([8, 6, 4, 4, 0]);
-    expect(biggestDrop(steps)).toMatchObject({ lost: 4, to: { key: "submitted" } });
+    expect(steps.map((s) => s.people)).toEqual([8, 6, 4, 4]);
+    expect(biggestDrop(steps)).toMatchObject({ lost: 2, to: { key: "in-team" } });
   });
 
   it("summarises team composition", () => {

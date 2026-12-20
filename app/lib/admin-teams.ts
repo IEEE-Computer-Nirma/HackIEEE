@@ -3,7 +3,7 @@
  * where `/api/admin/registrations` attaches each participant's `portalTeam` membership.
  */
 
-import type { DevTrackTheme } from "./team-schema";
+import type { DevTrackTheme, SubmissionPingResults } from "./team-schema";
 
 export const MAX_TEAM_SIZE = 4;
 
@@ -25,6 +25,14 @@ export interface AdminPortalTeamInfo {
 export interface AdminPortalSubmission {
   project_title: string;
   tagline?: string | null;
+  description?: string | null;
+  tech_stack?: string | null;
+  github_url?: string | null;
+  youtube_url?: string | null;
+  live_demo_url?: string | null;
+  ping_results?: SubmissionPingResults | null;
+  last_verified_at?: string | null;
+  submitted_at?: string | null;
   updated_at: string;
   submitted_by_name?: string | null;
 }
@@ -236,6 +244,11 @@ export function buildAdminTeams<R extends TeamRosterParticipant>(participants: R
   return Array.from(teams.values()).sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Only Software Engineering teams submit on the portal; ML teams submit on Kaggle. */
+export function submitsOnPortal(segment: TrackSegmentKey): boolean {
+  return getTrackSegment(segment).group === "SWE";
+}
+
 export type TeamSizeFilter = "all" | "1" | "2" | "3" | "full";
 export type TeamTrackFilter = "all" | "group:SWE" | TrackSegmentKey;
 
@@ -289,7 +302,10 @@ export interface TeamSummary {
   fullTeams: number;
   soloTeams: number;
   lockedTeams: number;
+  /** SWE teams with a saved portal submission. */
   submissions: number;
+  /** SWE teams, the only ones that submit on the portal. */
+  portalSubmitters: number;
   sizeBuckets: TeamSizeBucket[];
   /** Only segments with teams, in the fixed order. */
   segments: SegmentSummary[];
@@ -338,8 +354,11 @@ export function summarizeTeams(
   let soloTeams = 0;
   let lockedTeams = 0;
   let submissions = 0;
+  let portalSubmitters = 0;
 
   for (const team of teams) {
+    const onPortal = submitsOnPortal(team.segment);
+    const submitted = onPortal && Boolean(team.submission);
     const size = Math.min(Math.max(team.memberCount, 1), MAX_TEAM_SIZE);
     const bucket = sizeBuckets[size - 1];
     bucket.total += 1;
@@ -349,19 +368,20 @@ export function summarizeTeams(
     segment.teams += 1;
     segment.participants += team.memberCount;
     if (team.isFull) segment.fullTeams += 1;
-    if (team.submission) segment.submissions += 1;
+    if (submitted) segment.submissions += 1;
 
     const group = groups[segment.segment.group];
     group.teams += 1;
     group.participants += team.memberCount;
-    if (team.submission) group.submissions += 1;
+    if (submitted) group.submissions += 1;
 
     participantsInTeams += team.memberCount;
     rosterMembers += team.members.length;
     if (team.isFull) fullTeams += 1;
     if (team.memberCount <= 1) soloTeams += 1;
     if (team.isLocked) lockedTeams += 1;
-    if (team.submission) submissions += 1;
+    if (submitted) submissions += 1;
+    if (onPortal) portalSubmitters += 1;
   }
 
   return {
@@ -372,6 +392,7 @@ export function summarizeTeams(
     soloTeams,
     lockedTeams,
     submissions,
+    portalSubmitters,
     sizeBuckets,
     segments: Array.from(segments.values()).filter((segment) => segment.teams > 0),
     groups,

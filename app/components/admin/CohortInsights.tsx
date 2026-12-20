@@ -3,17 +3,19 @@
 import * as React from "react";
 import CohortExplorer from "./CohortExplorer";
 import CohortFlow from "./CohortFlow";
+import SankeyDiagram from "./SankeyDiagram";
+import SunburstDiagram from "./SunburstDiagram";
+import type { Registration } from "./ParticipantTable";
 import { MAX_TEAM_SIZE } from "@/app/lib/admin-teams";
 import {
   biggestDrop,
   buildJourney,
   summarizeComposition,
-  type CohortParticipant,
   type JourneyStep,
 } from "@/app/lib/admin-cohorts";
 
 interface CohortInsightsProps {
-  registrations: CohortParticipant[];
+  registrations: Registration[];
 }
 
 const HIGHLIGHT = "#10b981";
@@ -24,7 +26,6 @@ const DROP_SENTENCE: Record<JourneyStep["key"], (lost: number) => string> = {
   "in-team": (n) => `${n} registered but have not joined a team yet.`,
   track: (n) => `${n} are in a team that has not picked a track.`,
   full: (n) => `${n} are in a team that still has open seats.`,
-  submitted: (n) => `${n} are in full teams that have not submitted.`,
 };
 
 function share(part: number, whole: number) {
@@ -35,9 +36,7 @@ export default function CohortInsights({ registrations }: CohortInsightsProps) {
   const steps = React.useMemo(() => buildJourney(registrations), [registrations]);
   const composition = React.useMemo(() => summarizeComposition(registrations), [registrations]);
 
-  // Until anyone submits, submissions are not open yet; leave that step out of the drop-off call.
-  const submittedStep = steps[steps.length - 1];
-  const drop = biggestDrop(submittedStep.people === 0 ? steps.slice(0, -1) : steps);
+  const drop = biggestDrop(steps);
   const registered = steps[0].people;
 
   const tiles = [
@@ -125,7 +124,9 @@ export default function CohortInsights({ registrations }: CohortInsightsProps) {
       </div>
 
       <CohortFlow registrations={registrations} />
+      <SankeyDiagram registrations={registrations} />
       <CohortExplorer registrations={registrations} />
+      <SunburstDiagram registrations={registrations} />
     </div>
   );
 }

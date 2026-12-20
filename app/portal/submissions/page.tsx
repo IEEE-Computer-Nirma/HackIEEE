@@ -33,13 +33,19 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { usePortal } from "@/app/components/portal/PortalProvider";
+import {
+  KAGGLE_COMPETITION_URL,
+  SUBMISSION_THEME_LABELS,
+  resolveSubmissionEligibility,
+  submissionBlockedReason,
+} from "@/app/lib/submission-eligibility";
 import type {
   SubmissionLinkPingStatus,
   SubmissionPingResults,
 } from "@/app/lib/team-schema";
 
 function formatIstDateTime(iso?: string | null): string {
-  if (!iso) return "—";
+  if (!iso) return "-";
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return iso;
   return `${parsed.toLocaleString("en-IN", {
@@ -119,9 +125,6 @@ function SubmissionsContent({
   const [githubUrl, setGithubUrl] = useState(savedSub?.github_url || "");
   const [youtubeUrl, setYoutubeUrl] = useState(savedSub?.youtube_url || "");
   const [liveDemoUrl, setLiveDemoUrl] = useState(savedSub?.live_demo_url || "");
-  const [kaggleSubmissionUrl, setKaggleSubmissionUrl] = useState(
-    savedSub?.kaggle_submission_url || ""
-  );
   const [pingResults, setPingResults] = useState<SubmissionPingResults | null>(
     savedSub?.ping_results || null
   );
@@ -136,10 +139,24 @@ function SubmissionsContent({
   const isReadOnly = isSubmissionLocked || !isWindowOpen;
   const teamCreationOpen = flags?.teamCreationOpen ?? true;
   const teamJoiningOpen = flags?.teamJoiningOpen ?? true;
-  const isMlTrack = Boolean(team?.checklist?.requiresKaggle);
-  const hasTrack = Boolean(team?.checklist?.hasTrack);
+  const eligibility = resolveSubmissionEligibility({
+    trackSlug: team?.track?.slug,
+    requiresKaggle: team?.track?.requires_kaggle,
+    trackPreference: team?.track_preference,
+    devTheme: team?.dev_theme,
+  });
+  const isMlTeam = eligibility.kind === "ml";
+  const blockedReason = submissionBlockedReason(eligibility);
+  const prereqBlocked = blockedReason !== null;
   const leaderMissingKaggle = Boolean(team?.checklist?.leaderMissingKaggle);
-  const prereqBlocked = !hasTrack || leaderMissingKaggle;
+  const trackLabel =
+    eligibility.kind === "swe"
+      ? `Software Engineering: ${SUBMISSION_THEME_LABELS[eligibility.theme]}`
+      : eligibility.kind === "ml"
+        ? "Machine Learning (Kaggle)"
+        : eligibility.kind === "swe-no-theme"
+          ? "Software Engineering, theme not chosen"
+          : "Not selected yet";
 
   const handlePingLinks = async () => {
     setFormError(null);
@@ -170,7 +187,7 @@ function SubmissionsContent({
       if (ghOk && ytOk) {
         toast.success("All required links responded cleanly.");
       } else {
-        toast.warning("Link check finished — review any warnings on the right.");
+        toast.warning("Link check finished. Review any warnings on the right.");
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to ping submission links.";
@@ -207,7 +224,6 @@ function SubmissionsContent({
           githubUrl: githubUrl.trim(),
           youtubeUrl: youtubeUrl.trim(),
           liveDemoUrl: liveDemoUrl.trim() || "",
-          kaggleSubmissionUrl: isMlTrack ? kaggleSubmissionUrl.trim() || "" : "",
           expectedUpdatedAt: savedSub?.updated_at ?? null,
         }),
       });
@@ -231,7 +247,9 @@ function SubmissionsContent({
     }
   };
 
-  const statusBadge = isSubmissionLocked
+  const statusBadge = isMlTeam
+    ? { label: "Submit on Kaggle", variant: "secondary" as const }
+    : isSubmissionLocked
     ? { label: "Locked", variant: "destructive" as const }
     : isWindowOpen
       ? { label: savedSub ? "Submitted & Open" : "Window Open", variant: "success" as const }
@@ -251,8 +269,8 @@ function SubmissionsContent({
             Project Submission Window
           </h1>
           <p className="text-sm text-muted-foreground mt-1 max-w-[65ch]">
-            Submit your public GitHub repository, YouTube demo link, project overview, and run live
-            reachability checks for judges.
+            Software Engineering teams submit their public GitHub repository, YouTube demo and project
+            overview here. ML challenge teams submit on Kaggle.
           </p>
         </div>
 
@@ -285,6 +303,42 @@ function SubmissionsContent({
             )}
           </div>
         </section>
+      ) : isMlTeam ? (
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-7 space-y-4">
+            <h2 className="text-base font-semibold">Your project goes on Kaggle</h2>
+            <p className="text-sm text-muted-foreground max-w-[60ch]">
+              {team.name} is on the Machine Learning challenge. ML projects are scored on the Kaggle
+              competition, so there is nothing to submit on this portal. Make sure your team&apos;s
+              Kaggle entries are made from the IDs saved on the Tracks page.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Button asChild size="sm">
+                <a href={KAGGLE_COMPETITION_URL} target="_blank" rel="noopener noreferrer">
+                  Open the Kaggle competition <ExternalLink className="h-3 w-3" />
+                </a>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link href="/portal/tracks">Kaggle IDs on Tracks</Link>
+              </Button>
+            </div>
+          </div>
+          <aside className="lg:col-span-5 lg:border-l lg:border-border lg:pl-8 space-y-4">
+            <h2 className="text-base font-semibold">Team status</h2>
+            <dl className="border-y border-border divide-y divide-border text-sm">
+              <div className="py-3 flex items-center justify-between gap-2">
+                <dt className="text-muted-foreground">Track</dt>
+                <dd className="font-medium">{trackLabel}</dd>
+              </div>
+              <div className="py-3 flex items-center justify-between gap-2">
+                <dt className="text-muted-foreground">Leader Kaggle ID</dt>
+                <dd className={leaderMissingKaggle ? "font-medium text-destructive" : "font-medium text-emerald-400"}>
+                  {leaderMissingKaggle ? "Missing" : "Saved"}
+                </dd>
+              </div>
+            </dl>
+          </aside>
+        </section>
       ) : (
         <>
           {/* Closed / Upcoming / Locked Banner */}
@@ -314,17 +368,13 @@ function SubmissionsContent({
             </Alert>
           )}
 
-          {/* Prerequisites check when window IS open */}
-          {isWindowOpen && prereqBlocked && (
-            <Alert variant="destructive">
+          {/* SWE theme (or track) still missing: show it now so teams fix it before the window opens */}
+          {prereqBlocked && (
+            <Alert variant={isWindowOpen ? "destructive" : "default"}>
               <AlertTriangle className="h-4 w-4" />
-              <AlertTitle>Complete Track Requirements First</AlertTitle>
+              <AlertTitle>Choose your SWE track and theme first</AlertTitle>
               <AlertDescription className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <span>
-                  {!hasTrack
-                    ? "Select either ML or SWE for your team on the Tracks page before submitting."
-                    : "Your Team Leader must save a Kaggle ID on the Tracks page for the ML track."}
-                </span>
+                <span>{blockedReason}</span>
                 <Button asChild size="sm" variant="outline" className="shrink-0">
                   <Link href="/portal/tracks">Go to Tracks</Link>
                 </Button>
@@ -383,7 +433,7 @@ function SubmissionsContent({
                   <div className="py-3 flex items-center justify-between gap-2">
                     <dt className="text-muted-foreground">Track</dt>
                     <dd className="font-medium">
-                      {team.track?.name || team.track_preference || "Not selected yet"}
+                      {trackLabel}
                     </dd>
                   </div>
                   <div className="py-3 flex items-center justify-between gap-2">
@@ -521,21 +571,6 @@ function SubmissionsContent({
                       />
                     </div>
 
-                    {isMlTrack && (
-                      <div className="space-y-1.5">
-                        <Label htmlFor="sub-kaggle">
-                          Kaggle Notebook / Submission URL (Optional — ML Track)
-                        </Label>
-                        <Input
-                          id="sub-kaggle"
-                          type="url"
-                          placeholder="https://www.kaggle.com/code/username/notebook"
-                          disabled={isReadOnly || prereqBlocked || saving}
-                          value={kaggleSubmissionUrl}
-                          onChange={(e) => setKaggleSubmissionUrl(e.target.value)}
-                        />
-                      </div>
-                    )}
                   </div>
 
                   {!isReadOnly && (
@@ -600,7 +635,7 @@ function SubmissionsContent({
                         <div className="py-2.5 flex items-center justify-between gap-2">
                           <dt className="text-muted-foreground">Track</dt>
                           <dd className="font-medium">
-                            {team.track?.name || team.track_preference || savedSub.track_slug?.toUpperCase()}
+                            {trackLabel}
                           </dd>
                         </div>
                         <div className="py-2.5 flex items-center justify-between gap-2">
@@ -656,7 +691,7 @@ function SubmissionsContent({
           <AlertDialogFooter>
             <AlertDialogCancel disabled={saving}>Review changes</AlertDialogCancel>
             <AlertDialogAction disabled={saving} onClick={(event) => { event.preventDefault(); void persistSubmission(); }}>
-              {saving ? "Saving…" : "Replace submission"}
+              {saving ? "Saving..." : "Replace submission"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -62,7 +62,7 @@ const SIZE_FILTERS: Array<{ label: string; value: TeamSizeFilter }> = [
   { label: "Full", value: "full" },
 ];
 
-function csvCell(value: unknown): string {
+export function csvCell(value: unknown): string {
   return `"${String(value ?? "").replace(/"/g, '""')}"`;
 }
 
@@ -71,7 +71,7 @@ function sizeColumnLabel(size: number): string {
   return size >= MAX_TEAM_SIZE ? "Full" : String(size);
 }
 
-function FilterPill({
+export function FilterPill({
   active,
   onClick,
   color,
@@ -200,7 +200,7 @@ export default function TeamsOverview({ registrations, onViewParticipant, preset
     { label: "Full", value: summary.fullTeams },
     { label: "Solo", value: summary.soloTeams },
     { label: "Locked", value: summary.lockedTeams },
-    { label: "Submitted", value: summary.submissions },
+    { label: "SWE submitted", value: summary.submissions },
     { label: "Without a team", value: summary.participantsWithoutTeam, unit: "people" },
   ];
 

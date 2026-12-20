@@ -1,19 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getResolvedSubmissionWindow, isLoginOpen } from "@/app/flags";
-import {
-  getCachedActiveTracks,
-  getCachedParticipantMembership,
-  getCachedTeamBundle,
-  invalidateTeamBundleCache,
-} from "@/app/lib/db-cache";
+import { getCachedParticipantMembership, invalidateTeamBundleCache } from "@/app/lib/db-cache";
 import { checkSubmissionWindowGuard } from "@/app/lib/portal-api-helpers";
 import { requireVerifiedParticipant } from "@/app/lib/portal-auth";
 import { checkRateLimit } from "@/app/lib/redis";
 import { pingSubmissionLinks } from "@/app/lib/submission-ping";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
 import { getSubmissionSaveVersion } from "@/app/lib/submission-version";
-import { projectSubmissionSchema, type DatabaseTrack } from "@/app/lib/team-schema";
-import { evaluateTeamChecklist } from "@/src/services/portal-rules";
+import { getTeamSubmissionAccess } from "@/app/lib/submission-access";
+import { submissionBlockedReason } from "@/app/lib/submission-eligibility";
+import { projectSubmissionSchema } from "@/app/lib/team-schema";
 
 export const dynamic = "force-dynamic";
 
@@ -129,61 +125,20 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ success: false, error: "Database unavailable." }, { status: 500 });
   }
 
-  const [bundle, tracks] = await Promise.all([
-    getCachedTeamBundle(membership.team_id),
-    getCachedActiveTracks(),
-  ]);
-
-  if (!bundle?.team) {
+  const access = await getTeamSubmissionAccess(membership.team_id);
+  if (!access) {
     return NextResponse.json({ success: false, error: "Team record not found." }, { status: 404 });
   }
 
-  const teamTrackId = bundle.team.track_id as string | null | undefined;
-  const teamTrackPref = bundle.team.track_preference as string | null | undefined;
-  let resolvedTrack: DatabaseTrack | null = null;
-  if (teamTrackId) {
-    resolvedTrack = tracks.find((t) => t.id === teamTrackId) ?? null;
-  }
-  if (!resolvedTrack && teamTrackPref) {
-    const slugMatch = teamTrackPref.split(":")[0]?.toLowerCase().trim();
-    resolvedTrack = tracks.find((t) => t.slug.toLowerCase() === slugMatch) ?? null;
-  }
-
-  const checklist = evaluateTeamChecklist({
-    track: resolvedTrack,
-    trackPreference: teamTrackPref,
-    trackSelectionOpen: true,
-    members: bundle.members.map((m) => {
-      const regRow = m.registrations as Record<string, unknown> | null;
-      return {
-        registrationRowId: Number(m.registration_row_id),
-        fullName: String(regRow?.full_name || "Participant"),
-        role: m.role === "leader" ? "leader" : "member",
-        kaggleUsername: (m.kaggle_username as string | null | undefined) ?? null,
-      };
-    }),
-  });
-
-  if (!checklist.hasTrack) {
+  const blockedReason = submissionBlockedReason(access.eligibility);
+  if (blockedReason) {
     return NextResponse.json(
-      {
-        success: false,
-        error: "Your team must select an ML or SWE track on the Tracks page before submitting.",
-      },
-      { status: 400 }
+      { success: false, error: blockedReason },
+      { status: access.eligibility.kind === "ml" ? 403 : 400 }
     );
   }
-
-  if (checklist.leaderMissingKaggle) {
-    return NextResponse.json(
-      {
-        success: false,
-        error:
-          "Your Team Leader must enter a Kaggle ID on the Tracks page before submitting on the ML track.",
-      },
-      { status: 400 }
-    );
-  }
+  const resolvedTrack = access.track;
+  const teamTrackPref = access.bundle.team?.track_preference as string | null | undefined;
 
   const pingResults = await pingSubmissionLinks({
     githubUrl: parsed.data.githubUrl,
@@ -225,7 +180,7 @@ export async function PUT(req: NextRequest) {
   const payload = {
     team_id: membership.team_id,
     track_id: resolvedTrack && !resolvedTrack.id.startsWith("fallback-") ? resolvedTrack.id : null,
-    track_slug: resolvedTrack?.slug ?? teamTrackPref?.toLowerCase() ?? null,
+    track_slug: resolvedTrack?.slug ?? teamTrackPref?.split(/[:/]/)[0]?.toLowerCase() ?? null,
     project_title: parsed.data.projectTitle,
     tagline: parsed.data.tagline?.trim() || null,
     description: parsed.data.description,
@@ -233,9 +188,7 @@ export async function PUT(req: NextRequest) {
     github_url: parsed.data.githubUrl,
     youtube_url: parsed.data.youtubeUrl,
     live_demo_url: parsed.data.liveDemoUrl?.trim() || null,
-    kaggle_submission_url: checklist.requiresKaggle
-      ? parsed.data.kaggleSubmissionUrl?.trim() || null
-      : null,
+    kaggle_submission_url: null,
     ping_results: pingResults,
     last_verified_at: nowIso,
     submitted_by_reg_id: auth.registration.id,

@@ -34,10 +34,9 @@ import {
 } from "@/components/ui/dialog";
 import type { DatabaseTrack } from "@/app/lib/team-schema";
 import { usePortal } from "@/app/components/portal/PortalProvider";
+import { KAGGLE_COMPETITION_URL } from "@/app/lib/submission-eligibility";
 
 const KAGGLE_HANDLE_REGEX = /^[A-Za-z0-9_-]{1,60}$/;
-const KAGGLE_COMPETITION_URL =
-  "https://www.kaggle.com/competitions/hack-ieee-ml-challenge/overview";
 
 function getCleanTrackDescription(track: DatabaseTrack): string {
   if (track.slug.toLowerCase() === "ml" || track.requires_kaggle) {

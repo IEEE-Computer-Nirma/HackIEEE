@@ -68,14 +68,16 @@ function clean(value: string | null | undefined, fallback: string) {
 // ── Journey (nested funnel) ─────────────────────────────────────────────
 
 export interface JourneyStep {
-  key: "registered" | "in-team" | "track" | "full" | "submitted";
+  key: "registered" | "in-team" | "track" | "full";
   label: string;
   people: number;
 }
 
 /**
  * People who reach each step. Every step keeps only those who passed all
- * earlier steps, so the counts always shrink from left to right.
+ * earlier steps, so the counts always shrink from left to right. Submissions
+ * are left out: only SWE teams submit on the portal (ML is on Kaggle), so they
+ * have their own view.
  */
 export function buildJourney<R extends CohortParticipant>(participants: R[]): JourneyStep[] {
   const teams = buildAdminTeams(participants);
@@ -83,7 +85,6 @@ export function buildJourney<R extends CohortParticipant>(participants: R[]): Jo
   let inTeam = 0;
   let track = 0;
   let full = 0;
-  let submitted = 0;
 
   for (const p of participants) {
     const membership = getPortalMembership(p);
@@ -92,9 +93,7 @@ export function buildJourney<R extends CohortParticipant>(participants: R[]): Jo
     const team = teamById.get(membership.team.id);
     if (!team || team.segment === "none") continue;
     track++;
-    if (!team.isFull) continue;
-    full++;
-    if (team.submission) submitted++;
+    if (team.isFull) full++;
   }
 
   return [
@@ -102,7 +101,6 @@ export function buildJourney<R extends CohortParticipant>(participants: R[]): Jo
     { key: "in-team", label: "Joined a team", people: inTeam },
     { key: "track", label: "Team picked a track", people: track },
     { key: "full", label: "Team is full", people: full },
-    { key: "submitted", label: "Project submitted", people: submitted },
   ];
 }
 

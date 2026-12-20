@@ -206,7 +206,7 @@ export default function AdminOverview({
             {row.participants}
           </span>
           <span className={cn("hidden sm:block text-right tabular-nums", row.submissions ? "text-zinc-300" : "text-zinc-600")}>
-            {row.submissions}
+            {row.segment.group === "SWE" ? row.submissions : row.segment.group === "ML" ? "Kaggle" : "-"}
           </span>
         </button>
       </li>
@@ -239,10 +239,10 @@ export default function AdminOverview({
           detail={`${formatNumber(summary.fullTeams)} full, ${formatNumber(summary.soloTeams)} solo`}
         />
         <StatTile
-          label="Projects submitted"
+          label="SWE projects submitted"
           value={summary.submissions}
-          suffix={`of ${formatNumber(summary.totalTeams)}`}
-          detail={`${formatNumber(summary.lockedTeams)} ${summary.lockedTeams === 1 ? "team" : "teams"} locked`}
+          suffix={`of ${formatNumber(summary.portalSubmitters)}`}
+          detail="ML teams submit on Kaggle"
         />
       </div>
 

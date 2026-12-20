@@ -235,7 +235,9 @@ export async function GET(req: NextRequest) {
       Array.from({ length: Math.ceil(teamIdList.length / 250) }, (_, chunkIndex) =>
         supabaseAdmin
           .from("project_submissions")
-          .select("team_id, project_title, tagline, updated_at, submitted_by_name")
+          .select(
+            "team_id, project_title, tagline, description, tech_stack, github_url, youtube_url, live_demo_url, ping_results, last_verified_at, submitted_at, updated_at, submitted_by_name"
+          )
           .in("team_id", teamIdList.slice(chunkIndex * 250, (chunkIndex + 1) * 250))
       )
     );

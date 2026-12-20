@@ -4,6 +4,8 @@ import { getCachedParticipantMembership } from "@/app/lib/db-cache";
 import { checkSubmissionWindowGuard } from "@/app/lib/portal-api-helpers";
 import { requireVerifiedParticipant } from "@/app/lib/portal-auth";
 import { checkRateLimit } from "@/app/lib/redis";
+import { getTeamSubmissionAccess } from "@/app/lib/submission-access";
+import { submissionBlockedReason } from "@/app/lib/submission-eligibility";
 import { pingSubmissionLinks } from "@/app/lib/submission-ping";
 import { submissionPingSchema } from "@/app/lib/team-schema";
 
@@ -27,6 +29,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { success: false, error: "Join or create a team before testing submission links." },
       { status: 409 }
+    );
+  }
+
+  const access = await getTeamSubmissionAccess(membership.team_id);
+  const blockedReason = access ? submissionBlockedReason(access.eligibility) : "Team record not found.";
+  if (blockedReason) {
+    return NextResponse.json(
+      { success: false, error: blockedReason },
+      { status: access?.eligibility.kind === "ml" ? 403 : 400 }
     );
   }
 

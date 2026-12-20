@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { KAGGLE_COMPETITION_URL, resolveSubmissionEligibility } from "@/app/lib/submission-eligibility";
 import { usePortal } from "@/app/components/portal/PortalProvider";
 import InviteNotifications from "@/app/components/portal/InviteNotifications";
 import DeadlineCountdown from "@/app/components/portal/DeadlineCountdown";
@@ -47,6 +48,13 @@ export default function PortalOverviewPage() {
   const showSubmissionsRoute = Boolean(
     submissionOpen || submissionLocked || team?.submission
   );
+  const isMlTeam =
+    resolveSubmissionEligibility({
+      trackSlug: team?.track?.slug,
+      requiresKaggle: team?.track?.requires_kaggle,
+      trackPreference: team?.track_preference,
+      devTheme: team?.dev_theme,
+    }).kind === "ml";
 
   // ── Solo Onboarding View ──
   if (!team) {
@@ -382,7 +390,11 @@ export default function PortalOverviewPage() {
                   <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
                     Project Submission Window
                   </p>
-                  {team.submission ? (
+                  {isMlTeam ? (
+                    <p className="text-xs text-muted-foreground">
+                      ML challenge projects are submitted on Kaggle, not on the portal.
+                    </p>
+                  ) : team.submission ? (
                     <p className="text-sm font-medium text-emerald-400 truncate">
                       Submitted: {team.submission.project_title}
                     </p>
@@ -392,20 +404,28 @@ export default function PortalOverviewPage() {
                     </p>
                   )}
                 </div>
-                <Button
-                  asChild
-                  size="sm"
-                  variant={submissionOpen && !team.submission ? "default" : "outline"}
-                  className="shrink-0"
-                >
-                  <Link href="/portal/submissions">
-                    {team.submission
-                      ? submissionOpen
-                        ? "Edit Submission"
-                        : "View Receipt"
-                      : "Submit Project"}
-                  </Link>
-                </Button>
+                {isMlTeam ? (
+                  <Button asChild size="sm" variant="outline" className="shrink-0">
+                    <a href={KAGGLE_COMPETITION_URL} target="_blank" rel="noopener noreferrer">
+                      Open Kaggle
+                    </a>
+                  </Button>
+                ) : (
+                  <Button
+                    asChild
+                    size="sm"
+                    variant={submissionOpen && !team.submission ? "default" : "outline"}
+                    className="shrink-0"
+                  >
+                    <Link href="/portal/submissions">
+                      {team.submission
+                        ? submissionOpen
+                          ? "Edit Submission"
+                          : "View Receipt"
+                        : "Submit Project"}
+                    </Link>
+                  </Button>
+                )}
               </div>
             )}
           </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveSubmissionEligibility } from "@/app/lib/submission-eligibility";
 import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -201,7 +202,16 @@ export default function PortalShell({ children }: { children: React.ReactNode })
       (!team.checklist?.hasTrack || team.checklist?.leaderMissingKaggle)
   );
   const trackBadge = isLocked ? "Locked" : isTrackActionNeeded ? "!" : undefined;
-  const submissionBadge = submissionWindow?.locked
+  const isMlTeam =
+    resolveSubmissionEligibility({
+      trackSlug: team?.track?.slug,
+      requiresKaggle: team?.track?.requires_kaggle,
+      trackPreference: team?.track_preference,
+      devTheme: team?.dev_theme,
+    }).kind === "ml";
+  const submissionBadge = isMlTeam
+    ? "Kaggle"
+    : submissionWindow?.locked
     ? "Locked"
     : team?.submission
       ? "Saved"
