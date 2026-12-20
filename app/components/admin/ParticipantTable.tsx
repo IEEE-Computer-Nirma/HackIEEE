@@ -5,15 +5,11 @@ import {
   Search,
   X,
   Filter,
-  Eye,
-  Building2,
-  GraduationCap,
-  Award,
   RotateCcw,
   ChevronLeft,
   ChevronRight,
-  SlidersHorizontal,
-  UsersRound,
+  ChevronDown,
+  Crown,
 } from "lucide-react";
 import {
   Table,
@@ -24,10 +20,23 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuCheckboxItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { getPortalMembership, getTeamTrackLabel } from "@/app/lib/admin-teams";
+import {
+  getPortalMembership,
+  getTrackSegment,
+  resolveTrackSegmentKey,
+} from "@/app/lib/admin-teams";
 
 export interface Registration {
   id: number;
@@ -64,17 +73,19 @@ interface ParticipantTableProps {
 }
 
 const MEMBERSHIP_OPTIONS = [
-  { label: "All", value: "all" },
-  { label: "IEEE Members", value: "ieee" },
-  { label: "Non-Members", value: "non-ieee" },
-  { label: "IEEE CS", value: "ieee-cs" },
+  { label: "Everyone", value: "all" },
+  { label: "IEEE members", value: "ieee" },
+  { label: "Non-members", value: "non-ieee" },
+  { label: "IEEE CS members", value: "ieee-cs" },
 ] as const;
 
+type MembershipFilter = (typeof MEMBERSHIP_OPTIONS)[number]["value"];
+
 const TEAM_STATUS_OPTIONS = [
-  { label: "All", value: "all" },
-  { label: "In a Team", value: "in-team" },
-  { label: "No Team", value: "no-team" },
-  { label: "Team Leaders", value: "leaders" },
+  { label: "Everyone", value: "all" },
+  { label: "In a team", value: "in-team" },
+  { label: "No team", value: "no-team" },
+  { label: "Team leaders", value: "leaders" },
 ] as const;
 
 export type TeamStatusFilter = (typeof TEAM_STATUS_OPTIONS)[number]["value"];
@@ -101,30 +112,162 @@ function matchesDegree(degreeStr: string, selected: string): boolean {
   return false;
 }
 
+
+const HEAD_CLASS = "h-9 normal-case tracking-normal text-[11px] font-medium text-zinc-500 whitespace-nowrap";
+
+function triggerClass(active: boolean) {
+  return cn(
+    "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-500",
+    active
+      ? "border-emerald-700/70 bg-emerald-950/40 text-emerald-200"
+      : "border-zinc-800 bg-zinc-950/60 text-zinc-300 hover:border-zinc-700 hover:text-zinc-100"
+  );
+}
+
+function SingleSelectFilter<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: ReadonlyArray<{ label: string; value: T }>;
+  onChange: (value: T) => void;
+}) {
+  const active = value !== "all";
+  const current = options.find((option) => option.value === value);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger className={triggerClass(active)}>
+        {active ? current?.label : label}
+        <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-[11rem]">
+        <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as T)}>
+          {options.map((option) => (
+            <DropdownMenuRadioItem key={option.value} value={option.value} className="text-xs">
+              {option.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+interface MultiOption {
+  value: string;
+  count?: number;
+}
+
+function MultiSelectFilter({
+  label,
+  options,
+  selected,
+  onToggle,
+  onClear,
+  searchPlaceholder,
+}: {
+  label: string;
+  options: MultiOption[];
+  selected: string[];
+  onToggle: (value: string) => void;
+  onClear: () => void;
+  searchPlaceholder?: string;
+}) {
+  const [query, setQuery] = React.useState("");
+  const normalizedQuery = query.trim().toLowerCase();
+  const visible = normalizedQuery
+    ? options.filter((option) => option.value.toLowerCase().includes(normalizedQuery))
+    : options;
+  const active = selected.length > 0;
+
+  return (
+    <DropdownMenu onOpenChange={(open) => !open && setQuery("")}>
+      <DropdownMenuTrigger className={triggerClass(active)}>
+        {label}
+        {active && (
+          <span className="rounded bg-emerald-500/20 px-1 text-[10px] font-semibold tabular-nums">
+            {selected.length}
+          </span>
+        )}
+        <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className={cn("p-0", searchPlaceholder ? "w-80" : "min-w-[11rem]")}>
+        {searchPlaceholder && (
+          <div className="border-b border-zinc-800 p-2">
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.stopPropagation()}
+              placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
+              className="h-8 text-xs"
+            />
+          </div>
+        )}
+        <div className="max-h-72 overflow-y-auto p-1">
+          {visible.length === 0 ? (
+            <p className="px-2 py-6 text-center text-xs text-zinc-500">No matches</p>
+          ) : (
+            visible.map((option) => (
+              <DropdownMenuCheckboxItem
+                key={option.value}
+                checked={selected.includes(option.value)}
+                onCheckedChange={() => onToggle(option.value)}
+                onSelect={(e) => e.preventDefault()}
+                className="text-xs gap-2"
+              >
+                <span className="truncate flex-1" title={option.value}>
+                  {option.value}
+                </span>
+                {option.count !== undefined && (
+                  <span className="text-zinc-500 tabular-nums">{option.count}</span>
+                )}
+              </DropdownMenuCheckboxItem>
+            ))
+          )}
+        </div>
+        {active && (
+          <>
+            <DropdownMenuSeparator className="my-0" />
+            <DropdownMenuItem onSelect={onClear} className="m-1 text-xs text-zinc-400">
+              Clear {label.toLowerCase()} selection
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function formatDay(iso: string) {
+  return new Date(iso).toLocaleDateString("en-IN", { month: "short", day: "numeric" });
+}
+
+function formatTime(iso: string) {
+  return new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+}
+
 export default function ParticipantTable({
   registrations,
   onViewDetails,
   onFilteredRegistrationsChange,
   initialTeamStatus = "all",
 }: ParticipantTableProps) {
-  // Search state
   const [search, setSearch] = React.useState("");
   const [debouncedSearch, setDebouncedSearch] = React.useState("");
 
-  // Filters state
-  const [membership, setMembership] = React.useState<string>("all");
-  const [teamStatus, setTeamStatus] = React.useState<string>(initialTeamStatus);
+  const [membership, setMembership] = React.useState<MembershipFilter>("all");
+  const [teamStatus, setTeamStatus] = React.useState<TeamStatusFilter>(initialTeamStatus);
   const [selectedYears, setSelectedYears] = React.useState<string[]>([]);
   const [selectedDegrees, setSelectedDegrees] = React.useState<string[]>([]);
   const [selectedColleges, setSelectedColleges] = React.useState<string[]>([]);
-  const [collegeSearch, setCollegeSearch] = React.useState("");
-  const [showFilters, setShowFilters] = React.useState(true);
 
-  // Pagination state
   const [page, setPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState(25);
 
-  // Debounce search input
   React.useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(search.trim().toLowerCase());
@@ -133,23 +276,17 @@ export default function ParticipantTable({
     return () => clearTimeout(timer);
   }, [search]);
 
-  // Extract unique colleges list
-  const uniqueColleges = React.useMemo(() => {
-    const set = new Set<string>();
+  // Colleges, most registrations first, so the long tail sits at the bottom of the menu.
+  const collegeOptions = React.useMemo<MultiOption[]>(() => {
+    const counts = new Map<string, number>();
     registrations.forEach((r) => {
-      if (r.university && r.university.trim()) {
-        set.add(r.university.trim());
-      }
+      const name = (r.university || "").trim();
+      if (name) counts.set(name, (counts.get(name) || 0) + 1);
     });
-    return Array.from(set).sort();
-  }, [registrations]);
-
-  const visibleColleges = React.useMemo(() => {
-    if (!collegeSearch) return uniqueColleges;
-    return uniqueColleges.filter((c) =>
-      c.toLowerCase().includes(collegeSearch.toLowerCase())
+    return Array.from(counts, ([value, count]) => ({ value, count })).sort(
+      (a, b) => b.count - a.count || a.value.localeCompare(b.value)
     );
-  }, [uniqueColleges, collegeSearch]);
+  }, [registrations]);
 
   // Filtering engine
   const filteredRegistrations = React.useMemo(() => {
@@ -214,12 +351,10 @@ export default function ParticipantTable({
     selectedColleges,
   ]);
 
-  // Notify parent of filtered records
   React.useEffect(() => {
     onFilteredRegistrationsChange?.(filteredRegistrations);
   }, [filteredRegistrations, onFilteredRegistrationsChange]);
 
-  // Reset pagination when filter changes
   const resetFilters = React.useCallback(() => {
     setSearch("");
     setDebouncedSearch("");
@@ -228,7 +363,6 @@ export default function ParticipantTable({
     setSelectedYears([]);
     setSelectedDegrees([]);
     setSelectedColleges([]);
-    setCollegeSearch("");
     setPage(1);
   }, []);
 
@@ -240,460 +374,296 @@ export default function ParticipantTable({
     selectedDegrees.length > 0 ||
     selectedColleges.length > 0;
 
-  // Toggle multi-select item
-  const toggleArrayItem = (arr: string[], setArr: React.Dispatch<React.SetStateAction<string[]>>, item: string) => {
-    setArr((prev) =>
-      prev.includes(item) ? prev.filter((i) => i !== item) : [...prev, item]
-    );
+  const toggleIn = (setter: React.Dispatch<React.SetStateAction<string[]>>) => (item: string) => {
+    setter((prev) => (prev.includes(item) ? prev.filter((i) => i !== item) : [...prev, item]));
     setPage(1);
   };
 
-  // Pagination slice
   const totalPages = Math.max(1, Math.ceil(filteredRegistrations.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const paginatedRegistrations = React.useMemo(() => {
     const start = (currentPage - 1) * pageSize;
     return filteredRegistrations.slice(start, start + pageSize);
   }, [filteredRegistrations, currentPage, pageSize]);
+  const firstShown = filteredRegistrations.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const lastShown = Math.min(currentPage * pageSize, filteredRegistrations.length);
 
   return (
-    <div className="space-y-4">
-      {/* ── Toolbar: Search & Filter Toggle ── */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 max-w-md w-full">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-zinc-500" />
+    <div className="space-y-3">
+      {/* Toolbar: search, one row of filter menus, result count */}
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+        <div className="relative w-full lg:max-w-xs">
+          <Search className="absolute left-3 top-2 h-4 w-4 text-zinc-500" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search ID, name, email, phone, college, team..."
-            className="pl-9 pr-8 text-xs sm:text-sm"
+            placeholder="Search name, ID, email, phone, college, team"
+            aria-label="Search participants"
+            className="h-8 pl-9 pr-8 text-xs"
           />
           {search && (
             <button
               onClick={() => setSearch("")}
-              className="absolute right-2.5 top-2.5 text-zinc-500 hover:text-zinc-200"
-              title="Clear search"
+              className="absolute right-2.5 top-2 text-zinc-500 hover:text-zinc-200"
+              aria-label="Clear search"
             >
               <X className="h-4 w-4" />
             </button>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <SingleSelectFilter
+            label="Team"
+            value={teamStatus}
+            options={TEAM_STATUS_OPTIONS}
+            onChange={(value) => {
+              setTeamStatus(value);
+              setPage(1);
+            }}
+          />
+          <SingleSelectFilter
+            label="IEEE"
+            value={membership}
+            options={MEMBERSHIP_OPTIONS}
+            onChange={(value) => {
+              setMembership(value);
+              setPage(1);
+            }}
+          />
+          <MultiSelectFilter
+            label="Year"
+            options={YEAR_OPTIONS.map((value) => ({ value }))}
+            selected={selectedYears}
+            onToggle={toggleIn(setSelectedYears)}
+            onClear={() => setSelectedYears([])}
+          />
+          <MultiSelectFilter
+            label="Degree"
+            options={DEGREE_OPTIONS.map((value) => ({ value }))}
+            selected={selectedDegrees}
+            onToggle={toggleIn(setSelectedDegrees)}
+            onClear={() => setSelectedDegrees([])}
+          />
+          <MultiSelectFilter
+            label="College"
+            options={collegeOptions}
+            selected={selectedColleges}
+            onToggle={toggleIn(setSelectedColleges)}
+            onClear={() => setSelectedColleges([])}
+            searchPlaceholder={`Search ${collegeOptions.length} colleges`}
+          />
+          {hasActiveFilters && (
             <Button
-              variant={showFilters ? "secondary" : "outline"}
+              variant="ghost"
               size="sm"
-              onClick={() => setShowFilters((prev) => !prev)}
-              className="text-xs h-8"
+              onClick={resetFilters}
+              className="h-8 px-2 text-xs text-zinc-400 hover:text-zinc-100"
             >
-              <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
-              Filters {hasActiveFilters && "(Active)"}
+              <RotateCcw className="mr-1 h-3 w-3" />
+              Reset
             </Button>
-
-            {hasActiveFilters && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={resetFilters}
-                className="text-xs h-8 text-zinc-400 hover:text-zinc-100"
-              >
-                <RotateCcw className="mr-1 h-3 w-3" />
-                Reset
-              </Button>
-            )}
-          </div>
-
-          <div className="text-xs text-zinc-400 pl-2 sm:border-l sm:border-zinc-800">
-            Showing <strong className="text-zinc-200">{filteredRegistrations.length}</strong> of{" "}
-            <strong className="text-zinc-200">{registrations.length}</strong>
-          </div>
-        </div>
-      </div>
-
-      {/* ── Collapsible Filter Pills Panel ── */}
-      {showFilters && (
-        <div className="rounded-lg border border-zinc-800/80 bg-zinc-900/40 p-3 sm:p-4 space-y-3.5 animate-in fade-in-0 duration-150">
-          {/* Membership Filter */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2">
-            <span className="text-xs font-medium text-zinc-400 flex items-center gap-1 sm:w-24 flex-shrink-0">
-              <Award className="h-3 w-3 text-zinc-500" />
-              Membership:
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {MEMBERSHIP_OPTIONS.map((opt) => {
-                const isActive = membership === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    onClick={() => {
-                      setMembership(opt.value);
-                      setPage(1);
-                    }}
-                    className={cn(
-                      "px-2.5 py-1 text-xs rounded-full border transition-colors select-none",
-                      isActive
-                        ? "bg-zinc-100 text-zinc-900 border-zinc-100 font-medium"
-                        : "bg-zinc-950/60 text-zinc-400 border-zinc-800 hover:border-zinc-700 hover:text-zinc-200"
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Team Status Filter */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2">
-            <span className="text-xs font-medium text-zinc-400 flex items-center gap-1 sm:w-24 flex-shrink-0">
-              <UsersRound className="h-3 w-3 text-zinc-500" />
-              Team:
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {TEAM_STATUS_OPTIONS.map((opt) => {
-                const isActive = teamStatus === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    onClick={() => {
-                      setTeamStatus(opt.value);
-                      setPage(1);
-                    }}
-                    className={cn(
-                      "px-2.5 py-1 text-xs rounded-full border transition-colors select-none",
-                      isActive
-                        ? "bg-zinc-100 text-zinc-900 border-zinc-100 font-medium"
-                        : "bg-zinc-950/60 text-zinc-400 border-zinc-800 hover:border-zinc-700 hover:text-zinc-200"
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Year of Study Filter */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2">
-            <span className="text-xs font-medium text-zinc-400 flex items-center gap-1 sm:w-24 flex-shrink-0">
-              <GraduationCap className="h-3 w-3 text-zinc-500" />
-              Year:
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {YEAR_OPTIONS.map((year) => {
-                const isActive = selectedYears.includes(year);
-                return (
-                  <button
-                    key={year}
-                    onClick={() => toggleArrayItem(selectedYears, setSelectedYears, year)}
-                    className={cn(
-                      "px-2.5 py-1 text-xs rounded-full border transition-colors select-none",
-                      isActive
-                        ? "bg-zinc-100 text-zinc-900 border-zinc-100 font-medium"
-                        : "bg-zinc-950/60 text-zinc-400 border-zinc-800 hover:border-zinc-700 hover:text-zinc-200"
-                    )}
-                  >
-                    {year}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Degree Filter */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2">
-            <span className="text-xs font-medium text-zinc-400 flex items-center gap-1 sm:w-24 flex-shrink-0">
-              <Filter className="h-3 w-3 text-zinc-500" />
-              Degree:
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {DEGREE_OPTIONS.map((degree) => {
-                const isActive = selectedDegrees.includes(degree);
-                return (
-                  <button
-                    key={degree}
-                    onClick={() => toggleArrayItem(selectedDegrees, setSelectedDegrees, degree)}
-                    className={cn(
-                      "px-2.5 py-1 text-xs rounded-full border transition-colors select-none",
-                      isActive
-                        ? "bg-zinc-100 text-zinc-900 border-zinc-100 font-medium"
-                        : "bg-zinc-950/60 text-zinc-400 border-zinc-800 hover:border-zinc-700 hover:text-zinc-200"
-                    )}
-                  >
-                    {degree}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Colleges Multi-Select Filter */}
-          {uniqueColleges.length > 0 && (
-            <div className="pt-2 border-t border-zinc-800/60">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-                <span className="text-xs font-medium text-zinc-400 flex items-center gap-1">
-                  <Building2 className="h-3 w-3 text-zinc-500" />
-                  Universities / Colleges ({uniqueColleges.length})
-                  {selectedColleges.length > 0 && ` · ${selectedColleges.length} selected`}
-                </span>
-                {uniqueColleges.length > 8 && (
-                  <Input
-                    value={collegeSearch}
-                    onChange={(e) => setCollegeSearch(e.target.value)}
-                    placeholder="Search universities..."
-                    className="h-7 w-full sm:w-48 text-xs bg-zinc-950/60"
-                  />
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
-                {visibleColleges.map((college) => {
-                  const isActive = selectedColleges.includes(college);
-                  return (
-                    <button
-                      key={college}
-                      onClick={() => toggleArrayItem(selectedColleges, setSelectedColleges, college)}
-                      className={cn(
-                        "px-2.5 py-1 text-xs rounded-md border transition-colors text-left truncate max-w-xs",
-                        isActive
-                          ? "bg-zinc-200 text-zinc-900 border-zinc-200 font-medium"
-                          : "bg-zinc-950/40 text-zinc-400 border-zinc-800/80 hover:border-zinc-700 hover:text-zinc-200"
-                      )}
-                      title={college}
-                    >
-                      {college}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
           )}
         </div>
-      )}
 
-      {/* ── Mobile Table Scroll Hint ── */}
-      <div className="md:hidden flex items-center justify-between text-[11px] text-zinc-500 px-1 select-none">
-        <span>← Swipe table horizontally →</span>
-        <span>Tap row for full details</span>
+        <p className="text-xs text-zinc-500 whitespace-nowrap lg:ml-auto">
+          <span className="font-medium text-zinc-200 tabular-nums">{filteredRegistrations.length}</span>
+          {filteredRegistrations.length === registrations.length ? " participants" : ` of ${registrations.length} participants`}
+        </p>
       </div>
 
-      {/* ── Interactive Shadcn Table ── */}
-      <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 overflow-hidden shadow-sm">
+      <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 overflow-hidden">
         <Table>
-          <TableHeader className="sticky top-0 z-10 bg-zinc-900/95 backdrop-blur-sm">
-            <TableRow className="border-b border-zinc-800/80">
-              <TableHead className="w-36 min-w-[130px]">Registration ID</TableHead>
-              <TableHead className="min-w-[190px]">Participant</TableHead>
-              <TableHead className="min-w-[220px]">College & Branch</TableHead>
-              <TableHead className="w-28 min-w-[110px]">Year / Degree</TableHead>
-              <TableHead className="min-w-[180px]">Team</TableHead>
-              <TableHead className="w-32 min-w-[120px]">IEEE Status</TableHead>
-              <TableHead className="w-32 min-w-[120px]">Registered</TableHead>
-              <TableHead className="w-20 min-w-[80px] text-right">Action</TableHead>
+          <TableHeader className="bg-zinc-900/60">
+            <TableRow className="border-b border-zinc-800 hover:bg-transparent">
+              <TableHead className={cn(HEAD_CLASS, "pl-4")}>ID</TableHead>
+              <TableHead className={HEAD_CLASS}>Participant</TableHead>
+              <TableHead className={HEAD_CLASS}>College</TableHead>
+              <TableHead className={HEAD_CLASS}>Year</TableHead>
+              <TableHead className={HEAD_CLASS}>Team</TableHead>
+              <TableHead className={HEAD_CLASS}>IEEE</TableHead>
+              <TableHead className={HEAD_CLASS}>Registered</TableHead>
+              <TableHead className={cn(HEAD_CLASS, "w-8")}>
+                <span className="sr-only">Open</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {paginatedRegistrations.length === 0 ? (
-              <TableRow>
+              <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={8} className="h-44 text-center">
                   <div className="flex flex-col items-center justify-center space-y-2">
-                    <Filter className="h-8 w-8 text-zinc-600" />
-                    <p className="text-sm font-medium text-zinc-300">No participants matched</p>
-                    <p className="text-xs text-zinc-500">
-                      Try loosening your search terms or resetting filter pills.
-                    </p>
+                    <Filter className="h-7 w-7 text-zinc-600" />
+                    <p className="text-sm font-medium text-zinc-300">No participants match</p>
+                    <p className="text-xs text-zinc-500">Loosen the search or clear a filter.</p>
                     {hasActiveFilters && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={resetFilters}
-                        className="mt-2 text-xs"
-                      >
-                        Reset All Filters
+                      <Button variant="outline" size="sm" onClick={resetFilters} className="mt-2 text-xs">
+                        Reset filters
                       </Button>
                     )}
                   </div>
                 </TableCell>
               </TableRow>
             ) : (
-              paginatedRegistrations.map((reg) => (
-                <TableRow
-                  key={reg.id || reg.registration_id}
-                  className="cursor-pointer group"
-                  onClick={() => onViewDetails(reg)}
-                >
-                  {/* Registration ID */}
-                  <TableCell>
-                    <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-200">
-                      {reg.registration_id}
-                    </span>
-                  </TableCell>
-
-                  {/* Participant Name & Email */}
-                  <TableCell>
-                    <div className="flex flex-col">
-                      <span className="font-medium text-zinc-100 group-hover:text-zinc-50">
-                        {reg.full_name}
-                      </span>
-                      <span className="text-xs text-zinc-400 truncate max-w-xs">{reg.email}</span>
-                      {reg.phone && <span className="text-xs text-zinc-500">{reg.phone}</span>}
-                    </div>
-                  </TableCell>
-
-                  {/* College & Branch */}
-                  <TableCell>
-                    <div className="flex flex-col max-w-sm">
-                      <span className="text-xs font-medium text-zinc-200 line-clamp-1" title={reg.university}>
-                        {reg.university}
-                      </span>
-                      <span className="text-xs text-zinc-400 line-clamp-1">{reg.branch}</span>
-                    </div>
-                  </TableCell>
-
-                  {/* Year / Degree */}
-                  <TableCell>
-                    <div className="flex flex-col text-xs text-zinc-300">
-                      <span>{reg.year_of_study || "—"}</span>
-                      <span className="text-zinc-500">{reg.degree || "—"}</span>
-                    </div>
-                  </TableCell>
-
-                  {/* Team */}
-                  <TableCell>
-                    {(() => {
-                      const teamMembership = getPortalMembership(reg);
-                      if (!teamMembership) {
-                        return <span className="text-xs text-zinc-500">No team</span>;
+              paginatedRegistrations.map((reg) => {
+                const teamMembership = getPortalMembership(reg);
+                const segment = teamMembership
+                  ? getTrackSegment(resolveTrackSegmentKey(teamMembership.team))
+                  : null;
+                return (
+                  <TableRow
+                    key={reg.id || reg.registration_id}
+                    tabIndex={0}
+                    onClick={() => onViewDetails(reg)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onViewDetails(reg);
                       }
-                      const { team } = teamMembership;
-                      return (
-                        <div className="flex flex-col gap-0.5 max-w-[220px]">
-                          <span className="flex items-center gap-1.5 min-w-0">
-                            <span className="text-xs font-medium text-zinc-100 truncate" title={team.name}>
-                              {team.name}
+                    }}
+                    className="group cursor-pointer border-zinc-800/70 hover:bg-zinc-900/60 focus-visible:bg-zinc-900/80 focus-visible:outline-none"
+                  >
+                    <TableCell className="py-2.5 pl-4">
+                      <span className="font-mono text-xs text-zinc-400 whitespace-nowrap">
+                        {reg.registration_id}
+                      </span>
+                    </TableCell>
+
+                    <TableCell className="py-2.5">
+                      <div className="min-w-[170px] max-w-[240px]">
+                        <p className="truncate text-sm font-medium text-zinc-100">{reg.full_name}</p>
+                        <p className="truncate text-xs text-zinc-500" title={reg.email}>
+                          {reg.email}
+                        </p>
+                      </div>
+                    </TableCell>
+
+                    <TableCell className="py-2.5">
+                      <div className="min-w-[180px] max-w-[260px]">
+                        <p className="truncate text-xs text-zinc-200" title={reg.university}>
+                          {reg.university}
+                        </p>
+                        <p className="truncate text-xs text-zinc-500" title={reg.branch}>
+                          {reg.branch}
+                        </p>
+                      </div>
+                    </TableCell>
+
+                    <TableCell className="py-2.5">
+                      <div className="text-xs whitespace-nowrap">
+                        <p className="text-zinc-300">{reg.year_of_study || "-"}</p>
+                        <p className="text-zinc-500">{reg.degree || "-"}</p>
+                      </div>
+                    </TableCell>
+
+                    <TableCell className="py-2.5">
+                      {teamMembership && segment ? (
+                        <div className="min-w-[150px] max-w-[210px]">
+                          <p className="flex items-center gap-1.5 text-xs font-medium text-zinc-100">
+                            <span className="truncate" title={teamMembership.team.name}>
+                              {teamMembership.team.name}
                             </span>
                             {teamMembership.role === "leader" && (
-                              <Badge variant="outline" className="text-[9px] px-1 py-0 border-amber-800/70 text-amber-300 flex-shrink-0">
-                                Leader
-                              </Badge>
+                              <Crown className="h-3 w-3 flex-shrink-0 text-amber-400" aria-label="Team leader" />
                             )}
-                          </span>
-                          <span className="text-[11px] text-zinc-500 font-mono truncate">
-                            {team.team_code} · {team.member_count}/{team.max_members} · {getTeamTrackLabel(team)}
-                          </span>
+                          </p>
+                          <p className="flex items-center gap-1.5 text-xs text-zinc-500">
+                            <span
+                              className="h-1.5 w-1.5 flex-shrink-0 rounded-full"
+                              style={{ backgroundColor: segment.color }}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{segment.shortLabel}</span>
+                            <span className="flex-shrink-0 tabular-nums">
+                              {teamMembership.team.member_count}/{teamMembership.team.max_members}
+                            </span>
+                          </p>
                         </div>
-                      );
-                    })()}
-                  </TableCell>
-
-                  {/* IEEE Status */}
-                  <TableCell>
-                    <div className="flex flex-col items-start gap-1">
-                      {reg.is_ieee_member ? (
-                        <Badge variant="success" className="text-[10px] px-1.5 py-0">
-                          IEEE Member
-                        </Badge>
                       ) : (
-                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-zinc-400">
-                          Non-Member
-                        </Badge>
+                        <span className="text-xs text-zinc-600">No team</span>
                       )}
-                      {reg.is_ieee_cs_member && (
-                        <Badge variant="info" className="text-[10px] px-1.5 py-0">
-                          IEEE CS
-                        </Badge>
+                    </TableCell>
+
+                    <TableCell className="py-2.5">
+                      {reg.is_ieee_member || reg.is_ieee_cs_member ? (
+                        <span className="inline-flex rounded-full border border-emerald-800/60 px-2 py-0.5 text-[11px] text-emerald-300 whitespace-nowrap">
+                          {reg.is_ieee_cs_member ? "IEEE CS" : "Member"}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-zinc-600">No</span>
                       )}
-                    </div>
-                  </TableCell>
+                    </TableCell>
 
-                  {/* Registered Timestamp */}
-                  <TableCell className="text-xs text-zinc-400">
-                    {reg.created_at ? (
-                      <div className="flex flex-col">
-                        <span>{new Date(reg.created_at).toLocaleDateString("en-IN", { month: "short", day: "numeric" })}</span>
-                        <span className="text-zinc-500">{new Date(reg.created_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span>
-                      </div>
-                    ) : (
-                      "—"
-                    )}
-                  </TableCell>
+                    <TableCell className="py-2.5">
+                      {reg.created_at ? (
+                        <div className="text-xs whitespace-nowrap">
+                          <p className="text-zinc-300">{formatDay(reg.created_at)}</p>
+                          <p className="text-zinc-500">{formatTime(reg.created_at)}</p>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-zinc-600">-</span>
+                      )}
+                    </TableCell>
 
-                  {/* Action */}
-                  <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => onViewDetails(reg)}
-                      title="Inspect participant details"
-                      className="h-8 w-8 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
-                    >
-                      <Eye className="h-4 w-4" />
-                      <span className="sr-only">Inspect</span>
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))
+                    <TableCell className="py-2.5 pr-3">
+                      <ChevronRight className="h-4 w-4 text-zinc-700 transition-colors group-hover:text-zinc-300" />
+                    </TableCell>
+                  </TableRow>
+                );
+              })
             )}
           </TableBody>
         </Table>
-      </div>
 
-      {/* ── Pagination Footer (Docked & Accessible Toolbar) ── */}
-      {filteredRegistrations.length > 0 && (
-        <div className="rounded-lg border border-zinc-800/80 bg-zinc-900/50 p-3 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-400 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2 w-full sm:w-auto">
-            <div className="flex items-center gap-2">
-              <span>Rows:</span>
+        {filteredRegistrations.length > 0 && (
+          <div className="flex flex-col gap-2 border-t border-zinc-800 px-4 py-2.5 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between">
+            <label className="flex items-center gap-2">
+              Rows per page
               <select
                 value={pageSize}
                 onChange={(e) => {
                   setPageSize(Number(e.target.value));
                   setPage(1);
                 }}
-                className="h-7 rounded border border-zinc-800 bg-zinc-900 px-2 text-xs text-zinc-200 focus:outline-none focus:ring-1 focus:ring-zinc-400 cursor-pointer"
+                className="h-7 rounded-md border border-zinc-800 bg-zinc-900 px-1.5 text-xs text-zinc-200 focus:outline-none focus:ring-1 focus:ring-zinc-500"
               >
-                <option value={10}>10</option>
-                <option value={25}>25</option>
-                <option value={50}>50</option>
-                <option value={100}>100</option>
+                {[10, 25, 50, 100].map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
               </select>
-            </div>
-            <span className="text-zinc-600 hidden sm:inline">|</span>
-            <span className="text-[11px] sm:text-xs">
-              Showing <strong className="text-zinc-200">{paginatedRegistrations.length}</strong> of{" "}
-              <strong className="text-zinc-200">{filteredRegistrations.length}</strong>
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto">
-            <span className="text-[11px] sm:text-xs">
-              Page <strong className="text-zinc-200">{currentPage}</strong> of <strong className="text-zinc-200">{totalPages}</strong>
-            </span>
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={currentPage <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="h-7 px-2.5 text-xs border-zinc-800"
-              >
-                <ChevronLeft className="h-3.5 w-3.5 mr-0.5 sm:mr-1" />
-                Prev
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={currentPage >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="h-7 px-2.5 text-xs border-zinc-800"
-              >
-                Next
-                <ChevronRight className="h-3.5 w-3.5 ml-0.5 sm:ml-1" />
-              </Button>
+            </label>
+            <div className="flex items-center gap-3">
+              <span className="tabular-nums">
+                {firstShown}-{lastShown} of {filteredRegistrations.length}
+              </span>
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  disabled={currentPage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="h-7 w-7 border-zinc-800"
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="h-7 w-7 border-zinc-800"
+                  aria-label="Next page"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

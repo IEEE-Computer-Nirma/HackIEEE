@@ -533,39 +533,65 @@ export default function TeamsOverview({ registrations, onViewParticipant, preset
                   </button>
 
                   {isOpen && (
-                    <div className="px-3 sm:px-4 pb-3 pl-9 sm:pl-10 space-y-2">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div className="border-t border-zinc-800/70 bg-zinc-900/30 px-3 py-4 sm:px-4 sm:pl-10">
+                      <ul className="divide-y divide-zinc-800/70 overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950/60">
                         {team.members.map((member) => (
-                          <button
-                            key={member.participant.id}
-                            type="button"
-                            onClick={() => onViewParticipant(member.participant)}
-                            className="text-left rounded-lg border border-zinc-800 bg-zinc-900/50 px-3 py-2 hover:border-zinc-700 hover:bg-zinc-900 transition-colors"
-                          >
-                            <span className="flex items-center gap-1.5">
-                              <span className="text-sm font-medium text-zinc-100">{member.participant.full_name}</span>
-                              {member.role === "leader" && (
-                                <Crown className="h-3.5 w-3.5 text-amber-400" aria-label="Team leader" />
-                              )}
-                              <span className="font-mono text-[10px] text-zinc-500">
-                                {member.participant.registration_id}
+                          <li key={member.participant.id}>
+                            <button
+                              type="button"
+                              onClick={() => onViewParticipant(member.participant)}
+                              className="group grid w-full grid-cols-1 gap-1 px-3 py-2.5 text-left transition-colors hover:bg-zinc-900/70 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1.3fr)_auto] sm:items-center sm:gap-4"
+                            >
+                              <span className="min-w-0">
+                                <span className="flex items-center gap-1.5">
+                                  <span className="truncate text-sm font-medium text-zinc-100">
+                                    {member.participant.full_name}
+                                  </span>
+                                  {member.role === "leader" && (
+                                    <span className="inline-flex flex-shrink-0 items-center gap-1 rounded-full border border-amber-800/60 px-1.5 text-[10px] text-amber-300">
+                                      <Crown className="h-2.5 w-2.5" aria-hidden="true" />
+                                      Leader
+                                    </span>
+                                  )}
+                                </span>
+                                <span className="block truncate text-xs text-zinc-500">{member.participant.email}</span>
                               </span>
-                            </span>
-                            <span className="block text-xs text-zinc-400 truncate">{member.participant.email}</span>
-                            <span className="block text-[11px] text-zinc-500 truncate">
-                              {member.participant.university}
-                              {member.participant.phone ? `, ${member.participant.phone}` : ""}
-                            </span>
-                          </button>
+                              <span className="min-w-0 text-xs">
+                                <span className="block truncate text-zinc-300" title={member.participant.university}>
+                                  {member.participant.university}
+                                </span>
+                                <span className="block truncate text-zinc-500">{member.participant.phone || "No phone"}</span>
+                              </span>
+                              <span className="flex items-center gap-2 text-xs text-zinc-500">
+                                <span className="font-mono">{member.participant.registration_id}</span>
+                                <ChevronRight className="h-4 w-4 text-zinc-700 transition-colors group-hover:text-zinc-300" />
+                              </span>
+                            </button>
+                          </li>
                         ))}
-                      </div>
-                      <p className="text-[11px] text-zinc-500">
-                        {team.createdAt
-                          ? `Created ${new Date(team.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}.`
-                          : "Creation time unavailable."}
-                        {team.pendingInvites ? ` ${team.pendingInvites} pending invites.` : ""}
-                        {team.submission ? ` Project: ${team.submission.project_title}` : ""}
-                      </p>
+                      </ul>
+                      <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs">
+                        <div className="flex gap-1.5">
+                          <dt className="text-zinc-500">Created</dt>
+                          <dd className="text-zinc-300">
+                            {team.createdAt
+                              ? new Date(team.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })
+                              : "Unknown"}
+                          </dd>
+                        </div>
+                        {(team.pendingInvites ?? 0) > 0 && (
+                          <div className="flex gap-1.5">
+                            <dt className="text-zinc-500">Pending invites</dt>
+                            <dd className="text-zinc-300 tabular-nums">{team.pendingInvites}</dd>
+                          </div>
+                        )}
+                        {team.submission && (
+                          <div className="flex min-w-0 gap-1.5">
+                            <dt className="text-zinc-500">Project</dt>
+                            <dd className="truncate text-zinc-300">{team.submission.project_title}</dd>
+                          </div>
+                        )}
+                      </dl>
                     </div>
                   )}
                 </div>

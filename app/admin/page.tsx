@@ -28,8 +28,7 @@ import StatCardsGrid from "@/app/components/admin/StatCardsGrid";
 import RegistrationTrendChart from "@/app/components/admin/RegistrationTrendChart";
 import DemographicsDonutChart from "@/app/components/admin/DemographicsDonutChart";
 import TopCollegesChart from "@/app/components/admin/TopCollegesChart";
-import SankeyDiagram from "@/app/components/admin/SankeyDiagram";
-import SunburstDiagram from "@/app/components/admin/SunburstDiagram";
+import CohortInsights from "@/app/components/admin/CohortInsights";
 import TeamsOverview, { type TeamsViewPreset } from "@/app/components/admin/TeamsOverview";
 import AdminOverview from "@/app/components/admin/AdminOverview";
 import { getPortalMembership } from "@/app/lib/admin-teams";
@@ -50,7 +49,7 @@ const NAV_ITEMS: Array<{ tab: DashboardTab; label: string; icon: LucideIcon }> =
   { tab: "participants", label: "Participants", icon: Users },
   { tab: "teams", label: "Teams & tracks", icon: UsersRound },
   { tab: "analytics", label: "Registration analytics", icon: BarChart3 },
-  { tab: "deep", label: "Cohort flows", icon: Workflow },
+  { tab: "deep", label: "Cohort insights", icon: Workflow },
 ];
 
 const TAB_TITLES: Record<DashboardTab, string> = {
@@ -58,7 +57,7 @@ const TAB_TITLES: Record<DashboardTab, string> = {
   participants: "Participant directory",
   teams: "Teams and tracks",
   analytics: "Registration analytics",
-  deep: "Cohort flows",
+  deep: "Cohort insights",
 };
 
 interface SidebarContentProps {
@@ -633,8 +632,7 @@ export default function AdminDashboardPage() {
 
             {activeTab === "deep" && (
               <div className="space-y-4 sm:space-y-6 animate-in fade-in-0 duration-200">
-                <SankeyDiagram registrations={registrations} />
-                <SunburstDiagram registrations={registrations} />
+                <CohortInsights registrations={registrations} />
               </div>
             )}
           </div>
