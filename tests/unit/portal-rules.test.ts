@@ -169,8 +169,11 @@ describe("Portal Business Rules", () => {
         degree: "B.Tech",
         branch: "CSE",
         yearOfStudy: "3rd Year",
+        countryCode: "+1",
+        phoneNumber: "415 555 0100",
         city: "Ahmedabad",
         state: "Gujarat",
+        country: "India",
         githubUrl: "https://github.com/priyansh",
         linkedinUrl: "",
       }).success
@@ -183,9 +186,34 @@ describe("Portal Business Rules", () => {
         degree: "B.Tech",
         branch: "CSE",
         yearOfStudy: "3rd Year",
+        countryCode: "+91",
+        phoneNumber: "98765 43210",
+        country: "India",
         githubUrl: "javascript:alert(1)",
       }).success
     ).toBe(false);
+  });
+
+  it("rejects profile updates with an unknown country or calling code", () => {
+    const base = {
+      fullName: "Priyansh Patel",
+      university: "Nirma University",
+      degree: "B.Tech",
+      branch: "CSE",
+      yearOfStudy: "3rd Year",
+      countryCode: "+91",
+      phoneNumber: "98765 43210",
+      country: "India",
+    };
+    expect(updateParticipantProfileSchema.safeParse({ ...base, country: "Gujarat" }).success).toBe(
+      false
+    );
+    expect(updateParticipantProfileSchema.safeParse({ ...base, countryCode: "+999" }).success).toBe(
+      false
+    );
+    expect(updateParticipantProfileSchema.safeParse({ ...base, phoneNumber: "" }).success).toBe(
+      false
+    );
   });
 
   it("validates in-portal password change confirmation and length", () => {

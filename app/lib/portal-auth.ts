@@ -18,8 +18,10 @@ export interface VerifiedRegistration {
   email: string;
   college_email: string | null;
   full_name: string;
+  phone?: string | null;
   city?: string | null;
   state?: string | null;
+  country?: string | null;
   university: string;
   degree: string;
   branch: string;

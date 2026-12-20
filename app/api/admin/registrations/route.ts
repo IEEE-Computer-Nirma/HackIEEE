@@ -3,6 +3,7 @@ import { getSupabaseAdminClient, getSupabaseServerClient } from "@/app/lib/supab
 import {
   CACHE_KEYS,
   CACHE_TTLS,
+  getCachedActiveTracks,
   getCachedAdminRegistrations,
   getCachedAdminUser,
   shouldRunThrottledTask,
@@ -151,11 +152,46 @@ export async function GET(req: NextRequest) {
         supabaseAdmin
           .from("team_members")
           .select(
-            "registration_row_id, role, team:team_id(id, name, team_code, track_preference, track_id, member_count, max_members)"
+            // `*` keeps this query working before supabase/dev-themes-schema.sql adds `dev_theme`.
+            "registration_row_id, role, team:team_id(*)"
           )
           .in("registration_row_id", ids)
       )
     );
+
+    // Resolve each team's track (track_id first, legacy preference second) and SWE theme.
+    // Preferences are stored as "ML", "SWE" or "SWE/<theme>".
+    const tracks = await getCachedActiveTracks();
+    const resolveTrack = (team: Record<string, unknown>) => {
+      const trackId = team.track_id ? String(team.track_id) : null;
+      const rawPreference = String(team.track_preference || "").trim();
+      const preference = rawPreference.toLowerCase();
+      const preferenceSlug = preference.split("/")[0];
+      const track =
+        (trackId ? tracks.find((t) => t.id === trackId) : undefined) ??
+        (preferenceSlug ? tracks.find((t) => t.slug.toLowerCase() === preferenceSlug) : undefined);
+      const trackSlug = track?.slug.toLowerCase() ?? (preferenceSlug || null);
+
+      const storedTheme = String(team.dev_theme || "");
+      const devTheme =
+        trackSlug !== "swe"
+          ? null
+          : storedTheme === "healthcare" || storedTheme === "sustainability" || storedTheme === "fintech"
+            ? storedTheme
+            : preference.includes("health")
+              ? "healthcare"
+              : preference.includes("sustain")
+                ? "sustainability"
+                : preference.includes("fintech")
+                  ? "fintech"
+                  : null;
+
+      return {
+        track_name: track?.name ?? (rawPreference || null),
+        track_slug: trackSlug,
+        dev_theme: devTheme,
+      };
+    };
 
     const teamIds = new Set<string>();
     for (const membershipResult of membershipResults) {
@@ -175,7 +211,18 @@ export async function GET(req: NextRequest) {
         const teamId = String(team.id);
         teamIds.add(teamId);
         portalSummaries.set(registrationId, {
-          team,
+          team: {
+            id: team.id,
+            name: team.name,
+            team_code: team.team_code,
+            track_preference: team.track_preference ?? null,
+            track_id: team.track_id ?? null,
+            member_count: team.member_count,
+            max_members: team.max_members,
+            is_locked: team.is_locked ?? false,
+            created_at: team.created_at ?? null,
+            ...resolveTrack(team),
+          },
           role: String(membership.role || "member"),
           submission: null,
         });

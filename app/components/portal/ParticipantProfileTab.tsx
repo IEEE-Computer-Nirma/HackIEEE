@@ -18,6 +18,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import CustomSelect from "@/app/components/registration/CustomSelect";
+import {
+  COUNTRY_CODE_OPTIONS,
+  COUNTRY_OPTIONS,
+  splitStoredPhone,
+} from "@/app/lib/country-codes";
 import TeamAvatarBadge from "./TeamAvatarBadge";
 import type { ActiveTeamDetails, PortalAuthSecurity, VerifiedParticipant } from "./types";
 
@@ -57,8 +63,12 @@ export default function ParticipantProfileTab({
   const [degree, setDegree] = useState(participant.degree || "");
   const [branch, setBranch] = useState(participant.branch || "");
   const [yearOfStudy, setYearOfStudy] = useState(participant.year_of_study || "");
+  const storedPhone = splitStoredPhone(participant.phone);
+  const [countryCode, setCountryCode] = useState(storedPhone.countryCode);
+  const [phoneNumber, setPhoneNumber] = useState(storedPhone.phoneNumber);
   const [city, setCity] = useState(participant.city || "");
   const [stateVal, setStateVal] = useState(participant.state || "");
+  const [country, setCountry] = useState(participant.country || "India");
   const [githubUrl, setGithubUrl] = useState(participant.github_url || "");
   const [linkedinUrl, setLinkedinUrl] = useState(participant.linkedin_url || "");
   const [saving, setSaving] = useState(false);
@@ -122,8 +132,11 @@ export default function ParticipantProfileTab({
     setDegree(participant.degree || "");
     setBranch(participant.branch || "");
     setYearOfStudy(participant.year_of_study || "");
+    setCountryCode(storedPhone.countryCode);
+    setPhoneNumber(storedPhone.phoneNumber);
     setCity(participant.city || "");
     setStateVal(participant.state || "");
+    setCountry(participant.country || "India");
     setGithubUrl(participant.github_url || "");
     setLinkedinUrl(participant.linkedin_url || "");
   };
@@ -141,8 +154,11 @@ export default function ParticipantProfileTab({
           degree,
           branch,
           yearOfStudy,
+          countryCode,
+          phoneNumber,
           city,
           state: stateVal,
+          country,
           githubUrl,
           linkedinUrl,
         }),
@@ -163,7 +179,9 @@ export default function ParticipantProfileTab({
 
   const githubHref = safeHref(participant.github_url);
   const linkedinHref = safeHref(participant.linkedin_url);
-  const locationText = [participant.city, participant.state].filter(Boolean).join(", ");
+  const locationText = [participant.city, participant.state, participant.country]
+    .filter(Boolean)
+    .join(", ");
 
   return (
     <div className="space-y-8">
@@ -215,6 +233,13 @@ export default function ParticipantProfileTab({
               College Email (Locked)
             </dt>
             <dd className="font-medium mt-1 truncate">{participant.college_email || "—"}</dd>
+          </div>
+
+          <div>
+            <dt className="text-[11px] font-mono uppercase tracking-[0.14em] text-muted-foreground">
+              Phone
+            </dt>
+            <dd className="font-medium mt-1">{participant.phone || "—"}</dd>
           </div>
 
           <div>
@@ -314,7 +339,8 @@ export default function ParticipantProfileTab({
         <div>
           <h3 className="text-base font-semibold">Edit Profile Details</h3>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Update your name, college details, location, or developer links. Verified emails and
+            Update your name, phone, location, college details, or developer links. Your phone&apos;s
+            country code and your country of residence are set separately. Verified emails and
             registration ID stay locked.
           </p>
         </div>
@@ -330,6 +356,74 @@ export default function ParticipantProfileTab({
                   required
                   maxLength={100}
                 />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="profile-phone">Phone Number</Label>
+                <div className="flex gap-2">
+                  <div className="w-28 shrink-0">
+                    <CustomSelect
+                      id="profile-country-code"
+                      value={countryCode}
+                      onChange={setCountryCode}
+                      options={COUNTRY_CODE_OPTIONS}
+                      placeholder="+91"
+                      appearance="portal"
+                      searchable
+                      searchPlaceholder="Search country or code..."
+                      aria-label="Phone country calling code"
+                      dropdownClassName="w-80 max-w-[calc(100vw-2rem)]"
+                    />
+                  </div>
+                  <Input
+                    id="profile-phone"
+                    type="tel"
+                    autoComplete="tel-national"
+                    value={phoneNumber}
+                    onChange={(e) => setPhoneNumber(e.target.value)}
+                    required
+                    maxLength={20}
+                    placeholder="98765 43210"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:col-span-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="profile-city">City</Label>
+                  <Input
+                    id="profile-city"
+                    autoComplete="address-level2"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    maxLength={80}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="profile-state">State / Province</Label>
+                  <Input
+                    id="profile-state"
+                    autoComplete="address-level1"
+                    value={stateVal}
+                    onChange={(e) => setStateVal(e.target.value)}
+                    maxLength={80}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="profile-country">Country of Residence</Label>
+                  <CustomSelect
+                    id="profile-country"
+                    value={country}
+                    onChange={setCountry}
+                    options={COUNTRY_OPTIONS}
+                    placeholder="Select country"
+                    appearance="portal"
+                    searchable
+                    searchPlaceholder="Search country..."
+                    emptyMessage="No countries match that search."
+                    aria-label="Country of residence"
+                  />
+                </div>
               </div>
 
               <div className="space-y-1.5">
@@ -376,26 +470,6 @@ export default function ParticipantProfileTab({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="profile-city">City</Label>
-                  <Input
-                    id="profile-city"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    maxLength={80}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="profile-state">State</Label>
-                  <Input
-                    id="profile-state"
-                    value={stateVal}
-                    onChange={(e) => setStateVal(e.target.value)}
-                    maxLength={80}
-                  />
-                </div>
-              </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="profile-github">GitHub URL</Label>

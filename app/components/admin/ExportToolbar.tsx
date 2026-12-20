@@ -5,6 +5,7 @@ import { FileSpreadsheet, FileText, Printer, Download, ChevronDown } from "lucid
 import * as XLSX from "xlsx";
 import { Button } from "@/components/ui/button";
 import type { Registration } from "./ParticipantTable";
+import { getPortalMembership, getTeamDevThemeLabel, getTeamTrackLabel } from "@/app/lib/admin-teams";
 
 interface ExportToolbarProps {
   registrations: Registration[];
@@ -21,31 +22,42 @@ export default function ExportToolbar({
 
   // Format data row for export
   const prepareExportData = (dataList: Registration[]) => {
-    return dataList.map((r, index) => ({
-      "S.No": index + 1,
-      "Registration ID": r.registration_id,
-      "Full Name": r.full_name,
-      "Personal Email": r.email,
-      "College Email": r.college_email || "",
-      "Phone": r.phone || "",
-      "University": r.university || "",
-      "Degree": r.degree || "",
-      "Branch": r.branch || "",
-      "Year of Study": r.year_of_study || "",
-      "Expected Graduation": r.graduation_year || "",
-      "IEEE Member": r.is_ieee_member ? "Yes" : "No",
-      "IEEE Member Number": r.ieee_membership_number || "",
-      "IEEE CS Member": r.is_ieee_cs_member ? "Yes" : "No",
-      "City": r.city || "",
-      "State": r.state || "",
-      "Country": r.country || "India",
-      "LinkedIn": r.linkedin_url || "",
-      "GitHub": r.github_url || "",
-      "Hear About": r.hear_about || "",
-      "Registration Date": r.created_at
-        ? new Date(r.created_at).toLocaleString("en-IN")
-        : "",
-    }));
+    return dataList.map((r, index) => {
+      const teamMembership = getPortalMembership(r);
+      return {
+        "S.No": index + 1,
+        "Registration ID": r.registration_id,
+        "Full Name": r.full_name,
+        "Personal Email": r.email,
+        "College Email": r.college_email || "",
+        "Phone": r.phone || "",
+        "University": r.university || "",
+        "Degree": r.degree || "",
+        "Branch": r.branch || "",
+        "Year of Study": r.year_of_study || "",
+        "Expected Graduation": r.graduation_year || "",
+        "IEEE Member": r.is_ieee_member ? "Yes" : "No",
+        "IEEE Member Number": r.ieee_membership_number || "",
+        "IEEE CS Member": r.is_ieee_cs_member ? "Yes" : "No",
+        "City": r.city || "",
+        "State": r.state || "",
+        "Country": r.country || "India",
+        "LinkedIn": r.linkedin_url || "",
+        "GitHub": r.github_url || "",
+        "Hear About": r.hear_about || "",
+        "Team Name": teamMembership?.team.name || "",
+        "Team Code": teamMembership?.team.team_code || "",
+        "Team Role": teamMembership ? (teamMembership.role === "leader" ? "Leader" : "Member") : "",
+        "Team Size": teamMembership
+          ? `${teamMembership.team.member_count}/${teamMembership.team.max_members}`
+          : "",
+        "Team Track": teamMembership ? getTeamTrackLabel(teamMembership.team) : "",
+        "SWE Theme": teamMembership ? getTeamDevThemeLabel(teamMembership.team) : "",
+        "Registration Date": r.created_at
+          ? new Date(r.created_at).toLocaleString("en-IN")
+          : "",
+      };
+    });
   };
 
   // 1. Export as Excel (.xlsx)

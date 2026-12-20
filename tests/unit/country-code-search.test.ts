@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   COUNTRY_CODE_OPTIONS,
   COUNTRY_OPTIONS,
-  getCountryNameByDialCode,
+  isKnownCountryName,
+  isKnownDialCode,
+  splitStoredPhone,
 } from "@/app/lib/country-codes";
+import { step1PersonalSchema } from "@/app/lib/registration-schema";
 import { filterSelectOptions } from "@/app/lib/select-search";
 
 describe("country calling-code options", () => {
@@ -35,11 +38,44 @@ describe("country calling-code options", () => {
     );
   });
 
-  it("maps dial codes to the corresponding country name instead of defaulting to India", () => {
-    expect(getCountryNameByDialCode("+91")).toBe("India");
-    expect(getCountryNameByDialCode("+1")).toBe("United States");
-    expect(getCountryNameByDialCode("+44")).toBe("United Kingdom");
-    expect(getCountryNameByDialCode("+65")).toBe("Singapore");
-    expect(getCountryNameByDialCode("+81")).toBe("Japan");
+  it("validates country names and dial codes independently of each other", () => {
+    expect(isKnownCountryName("India")).toBe(true);
+    expect(isKnownCountryName("United States")).toBe(true);
+    expect(isKnownCountryName("Gujarat")).toBe(false);
+    expect(isKnownDialCode("+1")).toBe(true);
+    expect(isKnownDialCode("+91")).toBe(true);
+    expect(isKnownDialCode("+999")).toBe(false);
+  });
+
+  it("accepts a +1 phone number for a participant living in India", () => {
+    const parsed = step1PersonalSchema.safeParse({
+      fullName: "Deep Joshi",
+      city: "Pune",
+      state: "Maharashtra",
+      country: "India",
+      countryCode: "+1",
+      phoneNumber: "415 555 0100",
+      personalEmail: "deep@example.com",
+      collegeEmail: "deep@nirmauni.ac.in",
+      password: "longenough",
+    });
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.country).toBe("India");
+    expect(parsed.data?.countryCode).toBe("+1");
+  });
+
+  it("splits stored phone values back into dial code and number", () => {
+    expect(splitStoredPhone("+1 415 555 0100")).toEqual({
+      countryCode: "+1",
+      phoneNumber: "415 555 0100",
+    });
+    expect(splitStoredPhone("+91 98765 43210")).toEqual({
+      countryCode: "+91",
+      phoneNumber: "98765 43210",
+    });
+    expect(splitStoredPhone("9876543210")).toEqual({
+      countryCode: "+91",
+      phoneNumber: "9876543210",
+    });
   });
 });

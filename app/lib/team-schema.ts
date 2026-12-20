@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { countryNameSchema, dialCodeSchema, phoneNumberSchema } from "./registration-schema";
 
 export type TeamTrackId = "ML" | "SWE";
 
@@ -354,6 +355,9 @@ export const updateParticipantProfileSchema = z.object({
     .optional()
     .nullable()
     .or(z.literal("")),
+  country: countryNameSchema,
+  countryCode: dialCodeSchema,
+  phoneNumber: phoneNumberSchema,
   university: z
     .string()
     .trim()

@@ -25,6 +25,8 @@ export interface ParticipantProfileSummary {
 export interface VerifiedParticipant extends ParticipantProfileSummary {
   email: string;
   college_email: string | null;
+  phone?: string | null;
+  country?: string | null;
   is_ieee_cs_member: boolean;
 }
 

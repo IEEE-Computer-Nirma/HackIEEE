@@ -17,8 +17,8 @@ export default function PortalProfilePage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Profile Settings</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Review your verified credentials, edit academic or developer links, and manage your
-            password.
+            Review your verified credentials, edit your phone, location, academic or developer
+            links, and manage your password.
           </p>
         </div>
 
@@ -37,8 +37,10 @@ export default function PortalProfilePage() {
           portalData.participant.degree,
           portalData.participant.branch,
           portalData.participant.year_of_study,
+          portalData.participant.phone || "",
           portalData.participant.city || "",
           portalData.participant.state || "",
+          portalData.participant.country || "",
           portalData.participant.github_url || "",
           portalData.participant.linkedin_url || "",
         ].join("|")}

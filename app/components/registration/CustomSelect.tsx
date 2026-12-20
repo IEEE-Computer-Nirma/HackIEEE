@@ -24,6 +24,9 @@ export interface CustomSelectProps {
   dropdownClassName?: string;
   searchable?: boolean;
   searchPlaceholder?: string;
+  emptyMessage?: string;
+  /** "dune" matches the registration form; "portal" uses the portal's shadcn theme tokens. */
+  appearance?: "dune" | "portal";
   "aria-label"?: string;
 }
 
@@ -43,8 +46,11 @@ export default function CustomSelect({
   dropdownClassName = "",
   searchable = false,
   searchPlaceholder = "Search options...",
+  emptyMessage,
+  appearance = "dune",
   "aria-label": ariaLabel,
 }: CustomSelectProps) {
+  const isPortal = appearance === "portal";
   const generatedId = useId();
   const selectId = id || generatedId;
   const [isOpen, setIsOpen] = useState(false);
@@ -210,22 +216,34 @@ export default function CustomSelect({
   };
 
   // Color tokens matching the Dune / Arrakis design system across dark & light modes
-  const triggerThemeClass = isDark
+  const triggerThemeClass = isPortal
+    ? "bg-background border-input text-foreground hover:border-ring/60 focus-visible:ring-2 focus-visible:ring-ring"
+    : isDark
     ? "bg-[#18110b] border-[rgba(248,207,150,0.2)] text-[#f3e6cf] hover:border-[rgba(248,207,150,0.35)] focus:border-[#ffa64d] focus:ring-1 focus:ring-[#ffa64d]/30"
     : "bg-[#f5f0e8] border-[#e5dcce] text-[#2b2318] hover:border-[#c67634]/60 focus:border-[#c06820] focus:ring-1 focus:ring-[#c06820]/30";
 
   const triggerOpenClass = isOpen
-    ? isDark
+    ? isPortal
+      ? "ring-2 ring-ring"
+      : isDark
       ? "border-[#ffa64d] ring-1 ring-[#ffa64d]/30 shadow-[0_4px_20px_rgba(226,130,47,0.15)]"
       : "border-[#c06820] ring-1 ring-[#c06820]/30 shadow-[0_4px_20px_rgba(192,104,32,0.12)]"
     : "";
 
-  const menuThemeClass = isDark
+  const menuThemeClass = isPortal
+    ? "bg-popover border-border text-popover-foreground shadow-lg"
+    : isDark
     ? "bg-[#18110b]/98 border-[rgba(248,207,150,0.22)] shadow-[0_16px_50px_rgba(0,0,0,0.85)] text-[#f3e6cf]"
     : "bg-[#fefbf6]/98 border-[#ecd8c5] shadow-[0_16px_50px_rgba(140,80,30,0.14)] text-[#2b2318]";
 
-  const iconColor = isDark ? "text-[#f3e6cf]/40" : "text-[#8a8073]";
-  const chevronColor = isOpen
+  const iconColor = isPortal
+    ? "text-muted-foreground"
+    : isDark
+      ? "text-[#f3e6cf]/40"
+      : "text-[#8a8073]";
+  const chevronColor = isPortal
+    ? "text-muted-foreground"
+    : isOpen
     ? isDark
       ? "text-[#ffa64d]"
       : "text-[#c06820]"
@@ -249,7 +267,7 @@ export default function CustomSelect({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={ariaLabel || placeholder}
-        className={`group relative w-full py-3 rounded-xl text-sm transition-all duration-200 outline-none flex items-center justify-between cursor-pointer border text-left ${
+        className={`group relative w-full ${isPortal ? "h-9 rounded-md shadow-sm" : "py-3 rounded-xl"} text-sm transition-all duration-200 outline-none flex items-center justify-between cursor-pointer border text-left ${
           icon ? "pl-10 pr-3.5" : "px-3.5"
         } ${triggerThemeClass} ${triggerOpenClass} ${
           error ? "border-red-500/80 focus:border-red-500 ring-1 ring-red-500/30" : ""
@@ -269,7 +287,7 @@ export default function CustomSelect({
           {selectedOption ? (
             <span
               className={`font-medium truncate block ${
-                isDark ? "text-[#f3e6cf]" : "text-[#2b2318]"
+                isPortal ? "text-foreground" : isDark ? "text-[#f3e6cf]" : "text-[#2b2318]"
               }`}
             >
               {selectedOption.label}
@@ -277,7 +295,7 @@ export default function CustomSelect({
           ) : (
             <span
               className={`truncate block ${
-                isDark ? "text-[#f3e6cf]/35" : "text-[#9a9184]"
+                isPortal ? "text-muted-foreground" : isDark ? "text-[#f3e6cf]/35" : "text-[#9a9184]"
               }`}
             >
               {placeholder}
@@ -327,7 +345,9 @@ export default function CustomSelect({
                 onKeyDown={handleKeyDown}
                 placeholder={searchPlaceholder}
                 className={`h-10 w-full rounded-lg border py-0 pl-9 pr-3 text-xs outline-none transition-colors ${
-                  isDark
+                  isPortal
+                    ? "border-input bg-background text-foreground placeholder:text-muted-foreground focus:border-ring"
+                    : isDark
                     ? "border-white/10 bg-black/20 text-[#f3e6cf] placeholder:text-[#f3e6cf]/40 focus:border-[#ffa64d]/60"
                     : "border-[#e5dcce] bg-white/70 text-[#2b2318] placeholder:text-[#8a8073] focus:border-[#c06820]/60"
                 }`}
@@ -362,7 +382,13 @@ export default function CustomSelect({
                   onClick={() => handleSelectOption(opt.value)}
                   onMouseEnter={() => setHighlightedIndex(idx)}
                   className={`w-full text-left px-3.5 py-2.5 rounded-lg flex items-center justify-between gap-3 text-sm transition-all duration-150 cursor-pointer ${
-                    isSelected
+                    isPortal
+                      ? isSelected
+                        ? "bg-accent text-accent-foreground font-semibold"
+                        : isHighlighted
+                          ? "bg-accent/70 text-accent-foreground"
+                          : "text-popover-foreground hover:bg-accent/50"
+                      : isSelected
                       ? isDark
                         ? "bg-[#e2822f]/20 text-[#ffa64d] font-semibold shadow-sm"
                         : "bg-[#faefe3] text-[#c06820] font-semibold shadow-sm"
@@ -410,7 +436,7 @@ export default function CustomSelect({
                       size={15}
                       strokeWidth={2.5}
                       className={`shrink-0 ${
-                        isDark ? "text-[#ffa64d]" : "text-[#c06820]"
+                        isPortal ? "text-[#e2822f]" : isDark ? "text-[#ffa64d]" : "text-[#c06820]"
                       }`}
                     />
                   )}
@@ -420,11 +446,11 @@ export default function CustomSelect({
           ) : (
             <div
               className={`px-3 py-3 text-center text-xs ${
-                isDark ? "text-[#f3e6cf]/50" : "text-[#7f7669]"
+                isPortal ? "text-muted-foreground" : isDark ? "text-[#f3e6cf]/50" : "text-[#7f7669]"
               }`}
             >
               {searchable && searchQuery
-                ? "No countries or codes match that search."
+                ? emptyMessage || "No countries or codes match that search."
                 : "No options available"}
             </div>
           )}

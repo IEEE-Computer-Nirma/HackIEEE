@@ -25,6 +25,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Registration } from "./ParticipantTable";
+import { getPortalMembership, getTeamTrackLabel } from "@/app/lib/admin-teams";
 
 interface ParticipantDetailModalProps {
   participant: Registration | null;
@@ -41,26 +42,7 @@ export default function ParticipantDetailModal({
 
   if (!participant) return null;
 
-  const portalTeam = participant.portalTeam as
-    | {
-        role: string;
-        pendingInvites: number | null;
-        team: {
-          id: string;
-          name: string;
-          team_code: string;
-          track_preference?: string | null;
-          member_count: number;
-          max_members: number;
-        };
-        submission: {
-          project_title: string;
-          updated_at: string;
-          submitted_by_name?: string | null;
-        } | null;
-      }
-    | null
-    | undefined;
+  const portalTeam = getPortalMembership(participant);
   const portalDataAvailable = participant.portalDataAvailable !== false;
 
   const handleCopyId = () => {
@@ -159,7 +141,7 @@ export default function ParticipantDetailModal({
                   <Badge variant="outline" className="text-[10px]">{portalTeam.role}</Badge>
                 </div>
                 <p className="text-zinc-400">
-                  {portalTeam.team.track_preference || "Track not selected"} · {portalTeam.team.member_count}/{portalTeam.team.max_members} members
+                  {getTeamTrackLabel(portalTeam.team)} · {portalTeam.team.member_count}/{portalTeam.team.max_members} members
                 </p>
                 <p className="text-zinc-400">
                   {portalTeam.pendingInvites === null

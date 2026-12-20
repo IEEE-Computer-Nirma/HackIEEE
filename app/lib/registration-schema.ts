@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isKnownCountryName, isKnownDialCode } from "./country-codes";
 
 const emailValidator = z
   .string()
@@ -7,6 +8,28 @@ const emailValidator = z
   .email("Please enter a valid email address");
 
 const phoneRegex = /^[0-9+\s\-()]{7,15}$/;
+
+// Country of residence and the phone's dial code are independent: a participant can
+// live in India while using a +1 number, so neither is ever derived from the other.
+export const countryNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Country is required")
+  .refine(isKnownCountryName, "Please select your country from the list");
+
+export const dialCodeSchema = z
+  .string()
+  .trim()
+  .refine(isKnownDialCode, "Please select a valid country calling code");
+
+export const phoneNumberSchema = z
+  .string()
+  .trim()
+  .min(1, "Phone number is required")
+  .refine(
+    (val) => phoneRegex.test(val.replace(/\s+/g, "")),
+    "Please enter a valid phone number (7-15 digits)"
+  );
 
 export interface RegistrationFormData {
   // Step 1: Personal
@@ -82,16 +105,9 @@ export const step1PersonalSchema = z.object({
     .max(100, "Full name is too long"),
   city: z.string().trim().min(1, "City is required").max(100),
   state: z.string().trim().min(1, "State is required").max(100),
-  country: z.string().trim().min(1, "Country is required").default("India"),
-  countryCode: z.string().trim().default("+91"),
-  phoneNumber: z
-    .string()
-    .trim()
-    .min(1, "Phone number is required")
-    .refine(
-      (val) => phoneRegex.test(val.replace(/\s+/g, "")),
-      "Please enter a valid phone number (7-15 digits)"
-    ),
+  country: countryNameSchema.default("India"),
+  countryCode: dialCodeSchema.default("+91"),
+  phoneNumber: phoneNumberSchema,
   personalEmail: emailValidator,
   collegeEmail: z
     .string()

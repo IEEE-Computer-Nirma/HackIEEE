@@ -4,21 +4,23 @@ import * as React from "react";
 import {
   Users,
   ShieldCheck,
-  Database,
   LogOut,
   RefreshCw,
   BarChart3,
   Workflow,
   AlertTriangle,
   Lock,
-  ChevronRight,
   Menu,
   X,
+  UsersRound,
+  LayoutDashboard,
+  type LucideIcon,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/app/lib/supabase/client";
 import type { AuthChangeEvent } from "@supabase/supabase-js";
 import ParticipantTable, {
   type Registration,
+  type TeamStatusFilter,
 } from "@/app/components/admin/ParticipantTable";
 import ParticipantDetailModal from "@/app/components/admin/ParticipantDetailModal";
 import ExportToolbar from "@/app/components/admin/ExportToolbar";
@@ -28,6 +30,9 @@ import DemographicsDonutChart from "@/app/components/admin/DemographicsDonutChar
 import TopCollegesChart from "@/app/components/admin/TopCollegesChart";
 import SankeyDiagram from "@/app/components/admin/SankeyDiagram";
 import SunburstDiagram from "@/app/components/admin/SunburstDiagram";
+import TeamsOverview, { type TeamsViewPreset } from "@/app/components/admin/TeamsOverview";
+import AdminOverview from "@/app/components/admin/AdminOverview";
+import { getPortalMembership } from "@/app/lib/admin-teams";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -38,7 +43,129 @@ interface AdminProfile {
   role: string;
 }
 
-type DashboardTab = "participants" | "analytics" | "deep";
+type DashboardTab = "overview" | "participants" | "teams" | "analytics" | "deep";
+
+const NAV_ITEMS: Array<{ tab: DashboardTab; label: string; icon: LucideIcon }> = [
+  { tab: "overview", label: "Overview", icon: LayoutDashboard },
+  { tab: "participants", label: "Participants", icon: Users },
+  { tab: "teams", label: "Teams & tracks", icon: UsersRound },
+  { tab: "analytics", label: "Registration analytics", icon: BarChart3 },
+  { tab: "deep", label: "Cohort flows", icon: Workflow },
+];
+
+const TAB_TITLES: Record<DashboardTab, string> = {
+  overview: "Event overview",
+  participants: "Participant directory",
+  teams: "Teams and tracks",
+  analytics: "Registration analytics",
+  deep: "Cohort flows",
+};
+
+interface SidebarContentProps {
+  activeTab: DashboardTab;
+  onSelect: (tab: DashboardTab) => void;
+  counts: Partial<Record<DashboardTab, number>>;
+  adminProfile: AdminProfile | null;
+  currentUserEmail: string | null;
+  onSignOut: () => void;
+  onClose?: () => void;
+}
+
+function SidebarContent({
+  activeTab,
+  onSelect,
+  counts,
+  adminProfile,
+  currentUserEmail,
+  onSignOut,
+  onClose,
+}: SidebarContentProps) {
+  return (
+    <>
+      <div className="p-4 space-y-6 overflow-y-auto flex-1">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-zinc-900 border border-zinc-800">
+              <ShieldCheck className="h-4 w-4 text-emerald-400" />
+            </div>
+            <div className="flex flex-col">
+              <span className="text-sm font-semibold tracking-tight text-zinc-100">HackIEEE 2027</span>
+              <span className="text-[11px] text-zinc-400">Organizer portal</span>
+            </div>
+          </div>
+          {onClose && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onClose}
+              className="h-8 w-8 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
+              aria-label="Close navigation"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+
+        <nav className="space-y-1">
+          {NAV_ITEMS.map((item) => {
+            const active = item.tab === activeTab;
+            const count = counts[item.tab];
+            return (
+              <button
+                key={item.tab}
+                type="button"
+                onClick={() => onSelect(item.tab)}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm transition-colors text-left",
+                  active
+                    ? "bg-zinc-800 text-zinc-50 font-medium"
+                    : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+                )}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <item.icon className="h-4 w-4 flex-shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {count !== undefined && (
+                  <span className={cn("text-xs tabular-nums", active ? "text-zinc-300" : "text-zinc-500")}>
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      <div className="p-3 border-t border-zinc-800/80 space-y-2 flex-shrink-0">
+        <div className="flex items-center gap-2 px-1 min-w-0">
+          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-100">
+            {adminProfile?.fullName?.charAt(0).toUpperCase() || currentUserEmail?.charAt(0).toUpperCase()}
+          </div>
+          <div className="flex flex-col min-w-0 flex-1">
+            <span className="text-xs font-medium text-zinc-200 truncate">
+              {adminProfile?.fullName || "Organizer"}
+              <span className="ml-1.5 text-[10px] font-normal capitalize text-zinc-500">{adminProfile?.role || "admin"}</span>
+            </span>
+            <span className="text-[11px] text-zinc-500 truncate" title={currentUserEmail || ""}>
+              {currentUserEmail}
+            </span>
+          </div>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onSignOut}
+          className="w-full justify-start text-xs h-8 text-zinc-400 hover:text-red-300 hover:bg-red-950/30"
+        >
+          <LogOut className="mr-2 h-3.5 w-3.5" />
+          Log out
+        </Button>
+      </div>
+    </>
+  );
+}
 
 export default function AdminDashboardPage() {
   // Auth state
@@ -48,7 +175,16 @@ export default function AdminDashboardPage() {
   const [authError, setAuthError] = React.useState<string | null>(null);
 
   // Dashboard state
-  const [activeTab, setActiveTab] = React.useState<DashboardTab>("participants");
+  const [activeTab, setActiveTab] = React.useState<DashboardTab>("overview");
+  // Filters handed to a view when an Overview shortcut opens it; `key` remounts the view.
+  const [teamsPreset, setTeamsPreset] = React.useState<{ key: number; preset: TeamsViewPreset }>({
+    key: 0,
+    preset: {},
+  });
+  const [directoryPreset, setDirectoryPreset] = React.useState<{ key: number; teamStatus: TeamStatusFilter }>({
+    key: 0,
+    teamStatus: "all",
+  });
   const [isMobileNavOpen, setIsMobileNavOpen] = React.useState(false);
   const [registrations, setRegistrations] = React.useState<Registration[]>([]);
   const [filteredRegistrations, setFilteredRegistrations] = React.useState<Registration[]>([]);
@@ -234,9 +370,42 @@ export default function AdminDashboardPage() {
     setFilteredRegistrations([]);
   };
 
+  const teamCount = React.useMemo(() => {
+    const ids = new Set<string>();
+    for (const r of registrations) {
+      const membership = getPortalMembership(r);
+      if (membership) ids.add(String(membership.team.id));
+    }
+    return ids.size;
+  }, [registrations]);
+
   const handleInspectParticipant = (participant: Registration) => {
     setSelectedParticipant(participant);
     setModalOpen(true);
+  };
+
+  const selectTab = (tab: DashboardTab) => {
+    setActiveTab(tab);
+    setIsMobileNavOpen(false);
+  };
+
+  const openTeams = (preset: TeamsViewPreset) => {
+    setTeamsPreset((prev) => ({ key: prev.key + 1, preset }));
+    selectTab("teams");
+  };
+
+  const openDirectory = (teamStatus: TeamStatusFilter) => {
+    setDirectoryPreset((prev) => ({ key: prev.key + 1, teamStatus }));
+    selectTab("participants");
+  };
+
+  const sidebarProps: SidebarContentProps = {
+    activeTab,
+    onSelect: selectTab,
+    counts: { participants: registrations.length, teams: teamCount },
+    adminProfile,
+    currentUserEmail,
+    onSignOut: handleSignOut,
   };
 
   // ── 1. Checking Session State ──
@@ -356,312 +525,26 @@ export default function AdminDashboardPage() {
       {/* ── Mobile Sidebar Drawer (< lg) ── */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 w-72 max-w-[85vw] bg-zinc-950 border-r border-zinc-800/80 z-50 flex flex-col justify-between select-none transition-transform duration-300 ease-in-out lg:hidden shadow-2xl",
+          "fixed inset-y-0 left-0 w-72 max-w-[85vw] bg-zinc-950 border-r border-zinc-800/80 z-50 flex flex-col select-none transition-transform duration-300 ease-in-out lg:hidden shadow-2xl",
           isMobileNavOpen ? "translate-x-0" : "-translate-x-full"
         )}
+        aria-label="Dashboard navigation"
       >
-        {/* Top: Branding & Close Button */}
-        <div className="p-4 space-y-5 overflow-y-auto flex-1">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-900 border border-zinc-800 shadow-sm text-zinc-100">
-                <ShieldCheck className="h-5 w-5 text-emerald-400" />
-              </div>
-              <div className="flex flex-col">
-                <span className="text-sm font-bold tracking-tight text-zinc-100">
-                  HackIEEE 2027
-                </span>
-                <span className="text-[11px] text-zinc-400 flex items-center gap-1">
-                  Organizer Portal
-                </span>
-              </div>
-            </div>
-
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setIsMobileNavOpen(false)}
-              className="h-8 w-8 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
-              aria-label="Close navigation"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-
-          {/* Nav Section: Core Dashboard */}
-          <div className="space-y-1.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 px-2 mb-2">
-              Management
-            </p>
-
-            <button
-              onClick={() => {
-                setActiveTab("participants");
-                setIsMobileNavOpen(false);
-              }}
-              className={cn(
-                "w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium transition-colors text-left",
-                activeTab === "participants"
-                  ? "bg-zinc-800 text-zinc-100 font-semibold"
-                  : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
-              )}
-            >
-              <span className="flex items-center gap-2.5">
-                <Users className="h-4 w-4" />
-                Participant Directory
-              </span>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700/60 text-zinc-300">
-                {registrations.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => {
-                setActiveTab("analytics");
-                setIsMobileNavOpen(false);
-              }}
-              className={cn(
-                "w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium transition-colors text-left",
-                activeTab === "analytics"
-                  ? "bg-zinc-800 text-zinc-100 font-semibold"
-                  : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
-              )}
-            >
-              <span className="flex items-center gap-2.5">
-                <BarChart3 className="h-4 w-4" />
-                Visual Analytics
-              </span>
-              <span className="flex items-center gap-1 text-[9px] font-mono text-emerald-400 px-1.5 py-0.5 rounded bg-emerald-950/40 border border-emerald-900/50">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Live
-              </span>
-            </button>
-
-            <button
-              onClick={() => {
-                setActiveTab("deep");
-                setIsMobileNavOpen(false);
-              }}
-              className={cn(
-                "w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium transition-colors text-left",
-                activeTab === "deep"
-                  ? "bg-zinc-800 text-zinc-100 font-semibold"
-                  : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
-              )}
-            >
-              <span className="flex items-center gap-2.5">
-                <Workflow className="h-4 w-4" />
-                Deep Cohorts
-              </span>
-              <span className="flex items-center gap-1 text-[9px] font-mono text-cyan-400 px-1.5 py-0.5 rounded bg-cyan-950/40 border border-cyan-900/50">
-                <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-pulse" />
-                Live
-              </span>
-            </button>
-          </div>
-
-          {/* System Section */}
-          <div className="space-y-1.5 pt-4 border-t border-zinc-800/60">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 px-2 mb-2">
-              System Health
-            </p>
-            <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-zinc-900/40 border border-zinc-800/80 text-xs text-zinc-300">
-              <span className="flex items-center gap-2">
-                <Database className="h-3.5 w-3.5 text-zinc-400" />
-                Supabase Realtime
-              </span>
-              <span className="flex items-center gap-1.5 text-[10px] text-emerald-400 font-medium">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Active
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Sidebar Footer */}
-        <div className="p-3 border-t border-zinc-800/80 bg-zinc-900/50 space-y-2.5 mt-auto flex-shrink-0">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleSignOut}
-            className="w-full justify-start text-xs h-8 border-zinc-800 bg-zinc-950/70 text-zinc-300 hover:text-red-400 hover:bg-red-950/30 hover:border-red-900/50 transition-colors shadow-sm"
-          >
-            <LogOut className="mr-2 h-3.5 w-3.5 text-zinc-400" />
-            Log Out
-          </Button>
-
-          <div className="flex items-center justify-between p-2 rounded-lg bg-zinc-950/80 border border-zinc-800/60">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-zinc-800 border border-zinc-700 text-xs font-bold text-zinc-100">
-                {adminProfile?.fullName?.charAt(0).toUpperCase() || currentUserEmail?.charAt(0).toUpperCase()}
-              </div>
-              <div className="flex flex-col min-w-0">
-                <span className="text-xs font-semibold text-zinc-200 truncate">
-                  {adminProfile?.fullName || "Organizer"}
-                </span>
-                <span className="text-[10px] text-zinc-500 truncate" title={currentUserEmail || ""}>
-                  {currentUserEmail}
-                </span>
-              </div>
-            </div>
-            <Badge
-              variant="outline"
-              className={cn(
-                "text-[9px] uppercase tracking-wider px-1.5 py-0 flex-shrink-0",
-                adminProfile?.role === "owner" ? "border-amber-700/60 text-amber-300" : "border-zinc-700 text-zinc-300"
-              )}
-            >
-              {adminProfile?.role || "Admin"}
-            </Badge>
-          </div>
-        </div>
+        <SidebarContent {...sidebarProps} onClose={() => setIsMobileNavOpen(false)} />
       </aside>
 
-      {/* ── Left Sidebar (Desktop: Fixed in View on lg+) ── */}
-      <aside className="hidden lg:flex w-64 h-full flex-shrink-0 border-r border-zinc-800/80 bg-zinc-950 flex-col justify-between select-none z-20">
-        {/* Top: Branding & Navigation */}
-        <div className="p-4 space-y-5 overflow-y-auto flex-1">
-          {/* Logo & Portal Identity */}
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-900 border border-zinc-800 shadow-sm text-zinc-100">
-              <ShieldCheck className="h-5 w-5 text-emerald-400" />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-sm font-bold tracking-tight text-zinc-100">
-                HackIEEE 2027
-              </span>
-              <span className="text-[11px] text-zinc-400 flex items-center gap-1">
-                Organizer Portal
-              </span>
-            </div>
-          </div>
-
-          {/* Nav Section: Core Dashboard */}
-          <div className="space-y-1.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 px-2 mb-2">
-              Management
-            </p>
-
-            <button
-              onClick={() => setActiveTab("participants")}
-              className={cn(
-                "w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors text-left",
-                activeTab === "participants"
-                  ? "bg-zinc-800 text-zinc-100 font-semibold"
-                  : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
-              )}
-            >
-              <span className="flex items-center gap-2.5">
-                <Users className="h-4 w-4" />
-                Participant Directory
-              </span>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700/60 text-zinc-300">
-                {registrations.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("analytics")}
-              className={cn(
-                "w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors text-left",
-                activeTab === "analytics"
-                  ? "bg-zinc-800 text-zinc-100 font-semibold"
-                  : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
-              )}
-            >
-              <span className="flex items-center gap-2.5">
-                <BarChart3 className="h-4 w-4" />
-                Visual Analytics
-              </span>
-              <span className="flex items-center gap-1 text-[9px] font-mono text-emerald-400 px-1.5 py-0.5 rounded bg-emerald-950/40 border border-emerald-900/50">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Live
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("deep")}
-              className={cn(
-                "w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors text-left",
-                activeTab === "deep"
-                  ? "bg-zinc-800 text-zinc-100 font-semibold"
-                  : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
-              )}
-            >
-              <span className="flex items-center gap-2.5">
-                <Workflow className="h-4 w-4" />
-                Deep Cohorts
-              </span>
-              <span className="flex items-center gap-1 text-[9px] font-mono text-cyan-400 px-1.5 py-0.5 rounded bg-cyan-950/40 border border-cyan-900/50">
-                <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 animate-pulse" />
-                Live
-              </span>
-            </button>
-          </div>
-
-          {/* System Section */}
-          <div className="space-y-1.5 pt-4 border-t border-zinc-800/60">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 px-2 mb-2">
-              System Health
-            </p>
-            <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-zinc-900/40 border border-zinc-800/80 text-xs text-zinc-300">
-              <span className="flex items-center gap-2">
-                <Database className="h-3.5 w-3.5 text-zinc-400" />
-                Supabase Realtime
-              </span>
-              <span className="flex items-center gap-1.5 text-[10px] text-emerald-400 font-medium">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Active
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Sidebar Footer */}
-        <div className="p-3 border-t border-zinc-800/80 bg-zinc-900/50 space-y-2.5 mt-auto flex-shrink-0">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleSignOut}
-            className="w-full justify-start text-xs h-8 border-zinc-800 bg-zinc-950/70 text-zinc-300 hover:text-red-400 hover:bg-red-950/30 hover:border-red-900/50 transition-colors shadow-sm"
-          >
-            <LogOut className="mr-2 h-3.5 w-3.5 text-zinc-400" />
-            Log Out
-          </Button>
-
-          <div className="flex items-center justify-between p-2 rounded-lg bg-zinc-950/80 border border-zinc-800/60">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-zinc-800 border border-zinc-700 text-xs font-bold text-zinc-100">
-                {adminProfile?.fullName?.charAt(0).toUpperCase() || currentUserEmail?.charAt(0).toUpperCase()}
-              </div>
-              <div className="flex flex-col min-w-0">
-                <span className="text-xs font-semibold text-zinc-200 truncate">
-                  {adminProfile?.fullName || "Organizer"}
-                </span>
-                <span className="text-[10px] text-zinc-500 truncate" title={currentUserEmail || ""}>
-                  {currentUserEmail}
-                </span>
-              </div>
-            </div>
-            <Badge
-              variant="outline"
-              className={cn(
-                "text-[9px] uppercase tracking-wider px-1.5 py-0 flex-shrink-0",
-                adminProfile?.role === "owner" ? "border-amber-700/60 text-amber-300" : "border-zinc-700 text-zinc-300"
-              )}
-            >
-              {adminProfile?.role || "Admin"}
-            </Badge>
-          </div>
-        </div>
+      {/* ── Desktop Sidebar (lg+) ── */}
+      <aside
+        className="hidden lg:flex w-64 h-full flex-shrink-0 border-r border-zinc-800/80 bg-zinc-950 flex-col select-none z-20"
+        aria-label="Dashboard navigation"
+      >
+        <SidebarContent {...sidebarProps} />
       </aside>
 
       {/* ── Main Content Area (Inner-scrollable) ── */}
       <div className="flex-1 h-full flex flex-col min-w-0 overflow-hidden">
-        {/* Top Header Bar (Fixed & Pinned) */}
-        <header className="h-14 flex-shrink-0 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md px-3 sm:px-4 md:px-6 flex items-center justify-between z-10">
+        <header className="h-14 flex-shrink-0 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md px-3 sm:px-4 md:px-6 flex items-center justify-between gap-3 z-10">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            {/* Hamburger toggle button for Mobile/Tablet (< lg) */}
             <Button
               variant="ghost"
               size="icon"
@@ -671,34 +554,21 @@ export default function AdminDashboardPage() {
             >
               <Menu className="h-4 w-4" />
             </Button>
-
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-zinc-400 truncate">
-                <span className="hidden xs:inline">Admin</span>
-                <ChevronRight className="hidden xs:inline h-3 w-3 text-zinc-600" />
-                <span className="text-zinc-200 capitalize font-medium">{activeTab}</span>
-              </div>
-              <h2 className="text-sm sm:text-base font-semibold text-zinc-100 capitalize truncate">
-                {activeTab === "participants" && "Participant Directory"}
-                {activeTab === "analytics" && "Visual Analytics & Demographics"}
-                {activeTab === "deep" && "Deep Cohort Analytics"}
-              </h2>
-              {lastSync && (
-                <p className="text-[10px] text-zinc-500" aria-live="polite">
-                  Synced {lastSync.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
-                </p>
-              )}
-            </div>
+            <h1 className="text-sm sm:text-base font-semibold text-zinc-100 truncate">{TAB_TITLES[activeTab]}</h1>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
-            <div className="hidden md:flex items-center gap-2 text-xs text-zinc-400">
-              <span className="flex h-2 w-2 relative">
-                {realtimeConnected && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>}
-                <span className={cn("relative inline-flex rounded-full h-2 w-2", realtimeConnected ? "bg-emerald-500" : "bg-amber-500")}></span>
+          <div className="flex items-center gap-3 flex-shrink-0">
+            <span className="flex items-center gap-2 text-xs text-zinc-400" aria-live="polite">
+              <span
+                className={cn("h-2 w-2 rounded-full", realtimeConnected ? "bg-emerald-500" : "bg-amber-500")}
+                aria-hidden="true"
+              />
+              <span className="hidden sm:inline">
+                {realtimeConnected ? "Live" : "Reconnecting"}
+                {lastSync &&
+                  `, synced ${lastSync.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`}
               </span>
-              <span>{realtimeConnected ? "Live Database Channel" : "Reconnecting"}</span>
-            </div>
+            </span>
 
             <Button
               variant="outline"
@@ -707,63 +577,67 @@ export default function AdminDashboardPage() {
               disabled={loading || refreshing}
               className="text-xs h-8 px-2.5 sm:px-3 border-zinc-800"
             >
-              <RefreshCw className={cn("mr-1 sm:mr-1.5 h-3.5 w-3.5", refreshing && "animate-spin")} />
-              <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
-              <span className="hidden xs:inline">{!refreshing && " Data"}</span>
+              <RefreshCw className={cn("sm:mr-1.5 h-3.5 w-3.5", refreshing && "animate-spin")} />
+              <span className="hidden sm:inline">{refreshing ? "Refreshing" : "Refresh"}</span>
             </Button>
           </div>
         </header>
 
-        {/* Content Body (Inner-scrollable) */}
-        <main className="flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 space-y-4 sm:space-y-6">
-          {activeTab === "participants" && (
-            <>
-              {/* 4 Live KPI Stat Cards */}
-              <StatCardsGrid registrations={registrations} />
-
-              {/* Multi-Format Export Toolbar */}
-              <ExportToolbar
+        <main className="flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-[1400px] p-3 sm:p-4 md:p-6 space-y-4 sm:space-y-6">
+            {activeTab === "overview" && (
+              <AdminOverview
                 registrations={registrations}
-                filteredRegistrations={filteredRegistrations}
+                loading={loading}
+                syncedAt={lastSync}
+                onOpenTeams={openTeams}
+                onOpenDirectory={openDirectory}
               />
+            )}
 
-              {/* Participant Table */}
-              <ParticipantTable
+            {activeTab === "participants" && (
+              <>
+                <ExportToolbar
+                  registrations={registrations}
+                  filteredRegistrations={filteredRegistrations}
+                />
+                <ParticipantTable
+                  key={directoryPreset.key}
+                  registrations={registrations}
+                  onViewDetails={handleInspectParticipant}
+                  onFilteredRegistrationsChange={setFilteredRegistrations}
+                  initialTeamStatus={directoryPreset.teamStatus}
+                />
+              </>
+            )}
+
+            {activeTab === "teams" && (
+              <TeamsOverview
+                key={teamsPreset.key}
                 registrations={registrations}
-                onViewDetails={handleInspectParticipant}
-                onFilteredRegistrationsChange={setFilteredRegistrations}
+                onViewParticipant={handleInspectParticipant}
+                preset={teamsPreset.preset}
               />
-            </>
-          )}
+            )}
 
-          {activeTab === "analytics" && (
-            <div className="space-y-4 sm:space-y-6 animate-in fade-in-0 duration-200">
-              {/* 4 Live KPI Stat Cards */}
-              <StatCardsGrid registrations={registrations} />
-
-              {/* Velocity Line & Area Chart */}
-              <RegistrationTrendChart registrations={registrations} />
-
-              {/* 2-Column Grid: Donut Demographics & Top Colleges Leaderboard */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-                <DemographicsDonutChart registrations={registrations} />
-                <TopCollegesChart registrations={registrations} />
+            {activeTab === "analytics" && (
+              <div className="space-y-4 sm:space-y-6 animate-in fade-in-0 duration-200">
+                <StatCardsGrid registrations={registrations} />
+                <RegistrationTrendChart registrations={registrations} />
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+                  <DemographicsDonutChart registrations={registrations} />
+                  <TopCollegesChart registrations={registrations} />
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {activeTab === "deep" && (
-            <div className="space-y-4 sm:space-y-6 animate-in fade-in-0 duration-200">
-              {/* 4 Live KPI Stat Cards */}
-              <StatCardsGrid registrations={registrations} />
-
-              {/* Sankey Flow Diagram */}
-              <SankeyDiagram registrations={registrations} />
-
-              {/* Sunburst Radial Hierarchy */}
-              <SunburstDiagram registrations={registrations} />
-            </div>
-          )}
+            {activeTab === "deep" && (
+              <div className="space-y-4 sm:space-y-6 animate-in fade-in-0 duration-200">
+                <SankeyDiagram registrations={registrations} />
+                <SunburstDiagram registrations={registrations} />
+              </div>
+            )}
+          </div>
         </main>
       </div>
 

@@ -242,8 +242,14 @@ export default function Step1Personal({
             />
           </div>
         </div>
-        {errors.phoneNumber && (
-          <p className="mt-1 text-xs text-red-500 font-medium">{errors.phoneNumber}</p>
+        {errors.phoneNumber || errors.countryCode ? (
+          <p className="mt-1 text-xs text-red-500 font-medium">
+            {errors.phoneNumber || errors.countryCode}
+          </p>
+        ) : (
+          <p className={`mt-1 text-[11px] font-mono ${subtextClass}`}>
+            Pick the calling code of your phone number. It can differ from the country you live in.
+          </p>
         )}
       </div>
 
@@ -306,7 +312,9 @@ export default function Step1Personal({
             aria-label="Country"
             error={errors.country}
           />
-          {errors.country && <p className="mt-1 text-xs text-red-500">{errors.country}</p>}
+          {!errors.country && (
+            <p className={`mt-1 text-[11px] font-mono ${subtextClass}`}>Where you currently live.</p>
+          )}
         </div>
       </div>
 

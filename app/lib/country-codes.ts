@@ -71,38 +71,40 @@ export const COUNTRY_OPTIONS: CountryOption[] = Array.from(
   return a.label.localeCompare(b.label);
 });
 
-const PRIMARY_SHARED_DIAL_COUNTRIES: Record<string, string> = {
-  "+1": "United States",
-  "+7": "Russia",
-  "+39": "Italy",
-  "+44": "United Kingdom",
-  "+47": "Norway",
-  "+61": "Australia",
-  "+212": "Morocco",
-  "+262": "Reunion",
-  "+358": "Finland",
-  "+590": "Guadeloupe",
-  "+599": "Netherlands Antilles",
-};
+const KNOWN_DIAL_CODES = new Set(countriesByDialCode.keys());
+
+function normalizeDialCode(dialCode: string): string {
+  return `+${dialCode.replace(/\D/g, "")}`;
+}
+
+/** True when the dial code (e.g. "+1", "+91") exists in the country dataset. */
+export function isKnownDialCode(dialCode?: string | null): boolean {
+  if (!dialCode) return false;
+  return KNOWN_DIAL_CODES.has(normalizeDialCode(dialCode));
+}
 
 /**
- * Resolves the country name from a dial code (e.g. "+91" -> "India", "+44" -> "United Kingdom").
- * Falls back to the first alphabetically sorted country for shared dial codes without a primary mapping.
+ * True when the value is a country name from the dataset. Country of residence is chosen
+ * independently of the phone's dial code (e.g. a +1 number while living in India).
  */
-export function getCountryNameByDialCode(dialCode?: string | null): string {
-  const normalized = `+${(dialCode || "+91").replace(/\D/g, "")}`;
-  if (normalized === "+91" || normalized === "+") return "India";
+export function isKnownCountryName(name?: string | null): boolean {
+  if (!name) return false;
+  return uniqueCountriesByName.has(name.trim());
+}
 
-  const grouped = countriesByDialCode.get(normalized);
-  if (!grouped || grouped.length === 0) return "India";
-  if (grouped.length === 1) return grouped[0].name;
-
-  const preferred = PRIMARY_SHARED_DIAL_COUNTRIES[normalized];
-  if (preferred && grouped.some((c) => c.name === preferred)) {
-    return preferred;
+/**
+ * Splits a stored `registrations.phone` value ("+91 98765 43210") back into its
+ * dial code and local number so it can be edited. Unparseable values keep the whole
+ * string as the number with the fallback dial code.
+ */
+export function splitStoredPhone(
+  phone?: string | null,
+  fallbackDialCode = "+91"
+): { countryCode: string; phoneNumber: string } {
+  const trimmed = (phone || "").trim();
+  const match = /^(\+\d{1,4})\s+(.+)$/.exec(trimmed);
+  if (match && isKnownDialCode(match[1])) {
+    return { countryCode: normalizeDialCode(match[1]), phoneNumber: match[2].trim() };
   }
-
-  return grouped
-    .slice()
-    .sort((a, b) => a.name.localeCompare(b.name))[0].name;
+  return { countryCode: fallbackDialCode, phoneNumber: trimmed };
 }

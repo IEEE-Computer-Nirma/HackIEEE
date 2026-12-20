@@ -41,7 +41,7 @@ export const CACHE_KEYS = {
   participantMembership: (regId: number) => `hackieee:member:v1:${regId}`,
   participantInvites: (regId: number) => `hackieee:pinvites:v3:${regId}`,
   registrationByEmail: (normalizedEmail: string) =>
-    `hackieee:reg:email:v2:${encodeURIComponent(normalizedEmail)}`,
+    `hackieee:reg:email:v3:${encodeURIComponent(normalizedEmail)}`,
   adminUser: (normalizedEmail: string) =>
     `hackieee:admin:user:v1:${encodeURIComponent(normalizedEmail)}`,
   adminRegistrations: "hackieee:admin:registrations:v1",
@@ -749,7 +749,7 @@ export async function getCachedRegistrationByEmail(
       const { data: regRow, error: regErr } = await supabase
         .from("registrations")
         .select(
-          "id, registration_id, email, college_email, full_name, city, state, university, degree, branch, year_of_study, is_ieee_member, is_ieee_cs_member, linkedin_url, github_url"
+          "id, registration_id, email, college_email, full_name, phone, city, state, country, university, degree, branch, year_of_study, is_ieee_member, is_ieee_cs_member, linkedin_url, github_url"
         )
         .or(`email.ilike.${normalizedEmail},college_email.ilike.${normalizedEmail}`)
         .limit(1)

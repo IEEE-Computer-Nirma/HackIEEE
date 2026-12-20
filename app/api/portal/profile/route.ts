@@ -13,7 +13,7 @@ import { updateParticipantProfileSchema } from "@/app/lib/team-schema";
 export const dynamic = "force-dynamic";
 
 const PROFILE_SELECT_COLUMNS =
-  "id, registration_id, email, college_email, full_name, city, state, university, degree, branch, year_of_study, is_ieee_member, is_ieee_cs_member, linkedin_url, github_url";
+  "id, registration_id, email, college_email, full_name, phone, city, state, country, university, degree, branch, year_of_study, is_ieee_member, is_ieee_cs_member, linkedin_url, github_url";
 
 export async function PATCH(req: NextRequest) {
   if (!(await isLoginOpen())) {
@@ -45,8 +45,10 @@ export async function PATCH(req: NextRequest) {
   const data = parsed.data;
   const updatePayload = {
     full_name: data.fullName.trim(),
+    phone: `${data.countryCode} ${data.phoneNumber.trim()}`,
     city: data.city?.trim() || null,
     state: data.state?.trim() || null,
+    country: data.country.trim(),
     university: data.university.trim(),
     degree: data.degree.trim(),
     branch: data.branch.trim(),
