@@ -8,6 +8,7 @@ import { authNavMode, getFallbackAuthNavMode } from "../flags";
 /* The TechX 2564 logo exactly as supplied (1362 x 589),
    CSS sets the height (.hero-collab__logo--techx). */
 const TECHX_LOGO = { src: "/collab/techx-2564.png", width: 1362, height: 589 };
+const LCP_LOGO = { src: "/collab/ieee-cs-syp-lcp.png", width: 2048, height: 683 };
 
 function Backdrop() {
   const common = { alt: "", sizes: "100vw", quality: 80 };
@@ -80,6 +81,15 @@ export default async function Hero() {
               unoptimized
               priority
               className="hero-collab__logo hero-collab__logo--techx"
+            />
+            <Image
+              src={LCP_LOGO.src}
+              alt="IEEE Computer Society SYP Local Coding Program"
+              width={LCP_LOGO.width}
+              height={LCP_LOGO.height}
+              unoptimized
+              priority
+              className="hero-collab__logo hero-collab__logo--lcp"
             />
           </div>
 

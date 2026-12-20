@@ -174,6 +174,26 @@ export default async function About() {
               />
               <span className="text-[0.95rem] font-medium text-ink">IEEE Computer Society at Nirma University</span>
             </a>
+
+            <div className="org-item flex flex-col items-center gap-4 text-center">
+              <Image
+                src="/organisers/micro-mentoring-dark.png"
+                alt="IEEE CS SYP Micro Mentoring"
+                width={300}
+                height={125}
+                unoptimized
+                className="org-logo org-logo--night"
+              />
+              <Image
+                src="/organisers/micro-mentoring.png"
+                alt="IEEE CS SYP Micro Mentoring"
+                width={300}
+                height={125}
+                unoptimized
+                className="org-logo org-logo--day"
+              />
+              <span className="text-[0.95rem] font-medium text-ink">IEEE CS SYP Micro Mentoring</span>
+            </div>
           </div>
         </div>
 
