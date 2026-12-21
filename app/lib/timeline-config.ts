@@ -1,13 +1,10 @@
 /**
- * HackIEEE 2027 — Problem Statement & Registration Timeline Configuration
- * Single source of truth for problem statement launch and registration cutoff.
+ * HackIEEE 2027 — Problem Statement & Portal Timeline Configuration
+ * Single source of truth for problem statement launch and submission windows.
  */
 
 // Default problem statement launch date: December 20, 2026, 00:00:00 IST
 export const DEFAULT_PROBLEM_STATEMENT_DATE = "2026-12-20T00:00:00+05:30";
-
-// Registration stays open until problem statement release, plus exactly 24 hours post-launch
-export const REGISTRATION_WINDOW_HOURS = 24;
 
 /**
  * Returns the resolved Date for Problem Statement declaration.
@@ -25,14 +22,6 @@ export function getProblemStatementDate(): Date {
 }
 
 /**
- * Returns the exact Date when registration officially terminates (24 hours after problem statement release).
- */
-export function getRegistrationEndDate(): Date {
-  const psDate = getProblemStatementDate();
-  return new Date(psDate.getTime() + REGISTRATION_WINDOW_HOURS * 60 * 60 * 1000);
-}
-
-/**
  * Checks whether the problem statement has been launched / unlocked.
  */
 export function isProblemStatementUnlocked(now = Date.now()): boolean {
@@ -40,38 +29,22 @@ export function isProblemStatementUnlocked(now = Date.now()): boolean {
 }
 
 /**
- * Checks whether the current time is past the 24-hour post-problem-statement registration deadline.
- * When true, registrations are permanently terminated and the registration route returns 404.
+ * Represents the chronological phases of the HackIEEE problem statement timeline.
  */
-export function isRegistrationExpiredByDeadline(now = Date.now()): boolean {
-  // Allow explicit override for testing or emergency extension
-  if (process.env.NEXT_PUBLIC_FORCE_REGISTRATION_OPEN === "true") {
-    return false;
-  }
-  return now >= getRegistrationEndDate().getTime();
-}
-
-/**
- * Represents the 3 chronological phases of the HackIEEE problem statement & registration timeline.
- */
-export type TimelinePhase = 
-  | "sealed"       // Before Problem Statement launch: Sealed in Vault, countdown to release
-  | "unlocked_24h" // PS launched: Vault unsealed, Unlock Statement active, 24-Hour Registration Grace Period ticking
-  | "ended";       // > 24 hours post PS launch: Registration permanently terminated, tracks stay accessible
+export type TimelinePhase =
+  | "sealed"   // Before Problem Statement launch: Sealed in Vault
+  | "unlocked"; // PS launched: Vault unsealed, challenge tracks visible
 
 export function getTimelinePhase(now = Date.now()): TimelinePhase {
   if (!isProblemStatementUnlocked(now)) {
     return "sealed";
   }
-  if (!isRegistrationExpiredByDeadline(now)) {
-    return "unlocked_24h";
-  }
-  return "ended";
+  return "unlocked";
 }
 
 /**
  * Returns the team formation lock Date.
- * Defaults to registration cutoff (Problem Statement + 24h) unless overridden by NEXT_PUBLIC_TEAM_LOCK_DATE.
+ * Defaults to submission window start unless overridden by NEXT_PUBLIC_TEAM_LOCK_DATE.
  */
 export function getTeamLockDate(): Date {
   const customLock = process.env.NEXT_PUBLIC_TEAM_LOCK_DATE?.trim();
@@ -81,7 +54,7 @@ export function getTeamLockDate(): Date {
       return parsed;
     }
   }
-  return getRegistrationEndDate();
+  return getSubmissionWindowStartDate();
 }
 
 export function isTeamFormationLocked(now = Date.now()): boolean {

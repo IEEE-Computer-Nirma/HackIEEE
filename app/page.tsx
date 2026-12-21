@@ -5,6 +5,8 @@ import Timeline from "./components/Timeline";
 import Speakers from "./components/Speakers";
 import Footer from "./components/Footer";
 
+export const dynamic = "force-dynamic";
+
 export default function Home() {
   return (
     <main className="relative flex min-h-screen flex-col overflow-x-clip">

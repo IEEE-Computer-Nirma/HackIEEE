@@ -1,7 +1,6 @@
 import { flag } from "flags/next";
 import { vercelAdapter } from "@flags-sdk/vercel";
 import {
-  isRegistrationExpiredByDeadline,
   resolveSubmissionWindowState,
   type SubmissionWindowState,
 } from "@/app/lib/timeline-config";
@@ -10,8 +9,7 @@ export type AuthNavMode = "registration_only" | "both" | "login_only" | "none";
 
 /**
  * Resolves local / environment fallback for AUTH_NAV_MODE.
- * Supports explicit AUTH_NAV_MODE values, with backward-compatibility for IS_REGISTRATION_ACTIVE
- * and automatic 24-hour post-problem-statement registration cutoff.
+ * Supports explicit AUTH_NAV_MODE values, with backward-compatibility for IS_REGISTRATION_ACTIVE.
  */
 export function getFallbackAuthNavMode(): AuthNavMode {
   if (process.env.IS_REGISTRATION_ACTIVE === "false") {
@@ -30,22 +28,15 @@ export function getFallbackAuthNavMode(): AuthNavMode {
     resolvedMode = "registration_only";
   }
 
-  if (isRegistrationExpiredByDeadline()) {
-    if (resolvedMode === "registration_only") return "none";
-    if (resolvedMode === "both") return "login_only";
-  }
-
   return resolvedMode;
 }
 
 /**
  * Helper to check if registration is currently open.
+ * Strictly controlled by AUTH_NAV_MODE (and IS_REGISTRATION_ACTIVE fallback).
  */
 export async function isRegistrationOpen(): Promise<boolean> {
   if (process.env.IS_REGISTRATION_ACTIVE === "false") {
-    return false;
-  }
-  if (isRegistrationExpiredByDeadline()) {
     return false;
   }
   try {

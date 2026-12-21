@@ -74,7 +74,7 @@ export default function Tracks() {
     };
   }, []);
 
-  const isUnlocked = mounted && (phase === "unlocked_24h" || phase === "ended");
+  const isUnlocked = mounted && phase === "unlocked";
 
   return (
     <section id="tracks" className="relative scroll-mt-4 overflow-hidden px-5 py-24 md:px-8 md:py-36">
@@ -88,7 +88,7 @@ export default function Tracks() {
           <p className="eyebrow">02 — Tracks &amp; Challenges</p>
           <h2 className="section-title mt-5">Problem Statements</h2>
           <p className="section-lead mt-6">
-            Problem statements and challenge tracks release at declaration time, followed by a 24-hour registration grace window.
+            Problem statements and challenge tracks release at declaration time.
           </p>
         </div>
 
@@ -101,7 +101,7 @@ export default function Tracks() {
                 Problem Statements: Sealed
               </h3>
               <p className="mt-3 max-w-md text-base leading-relaxed text-ink-2">
-                Challenge tracks and problem statements unlock automatically at launch. Registrations remain open until launch plus a strictly enforced 24-hour grace window.
+                Challenge tracks and problem statements unlock automatically at launch.
               </p>
             </div>
             {/* A vault: its dial turns with the pointer until the bolts draw back. */}
