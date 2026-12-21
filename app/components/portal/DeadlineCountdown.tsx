@@ -37,7 +37,7 @@ export default function DeadlineCountdown({
         className="font-mono text-[11px] gap-1.5 border-[#f8cf96]/20 bg-[#140e0a] text-[#f3e6cf]"
       >
         {locked ? <Lock className="h-3 w-3" /> : <CalendarClock className="h-3 w-3 text-[#e2822f]" />}
-        {locked ? "Rosters Locked" : `Locks ${formatted}`}
+        {locked ? "Rosters Locked" : `Lock planned ${formatted}`}
       </Badge>
     );
   }
@@ -54,7 +54,7 @@ export default function DeadlineCountdown({
         </Badge>
       </div>
       <p className="text-xs text-muted-foreground">
-        Lock deadline:{" "}
+        Planned lock:{" "}
         <span className="font-mono font-medium text-foreground">{formatted}</span>
       </p>
     </div>

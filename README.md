@@ -113,7 +113,7 @@ Feature flags control site functionality dynamically without requiring code chan
 |---|---|---|
 | `AUTH_NAV_MODE` | `"both"` | Master navigation & auth mode flag: `"both"`, `"registration_only"`, `"login_only"`, or `"none"`. |
 | `IS_REGISTRATION_ACTIVE` | `true` | Backward-compatible toggle (`true` ➔ `"both"`, `false` ➔ `"none"`). |
-| `PORTAL_STAGE` | `"team_formation"` | Single Vercel string flag for the portal lifecycle: `"team_formation"` (create/join teams and pick tracks; submissions hidden), `"submissions"` (submissions open; teams and tracks locked), `"locked"` (everything read-only), or `"none"` (all portal actions closed). |
+| `PORTAL_STAGE` | `"team_formation"` | Single Vercel string flag for the portal lifecycle: `"team_formation"` (create/join teams and pick tracks; Submissions shows what to prepare but does not accept entries), `"submissions"` (submissions open; teams and tracks locked), `"locked"` (everything read-only), or `"none"` (all portal actions closed). Locking follows this flag only; the 2 Jan date is shown as the planned schedule and locks nothing by itself. |
 | `SUBMISSION_SCHEDULE_ENABLED` | `false` | When `true`, enforces `SUBMISSION_WINDOW_START`–`SUBMISSION_WINDOW_END` (2–3 Jan 2027 IST). |
 
 > [!IMPORTANT]

@@ -271,8 +271,18 @@ describe("Portal Integration & Security Invariants", () => {
     });
   });
 
-  it("blocks team updates, track changes, Kaggle updates, and accepts after deadline", async () => {
+  it("does not lock anything just because the planned lock date has passed", async () => {
     mockState.lockAt = "2020-01-01T00:00:00Z";
+
+    const kaggleReq = new NextRequest("http://localhost:3000/api/portal/kaggle", {
+      method: "PATCH",
+      body: JSON.stringify({ kaggleUsername: "late_user" }),
+    });
+    expect((await updateKaggle(kaggleReq)).status).not.toBe(403);
+  });
+
+  it("blocks team updates, track changes, Kaggle updates, and accepts once PORTAL_STAGE locks rosters", async () => {
+    mockState.teamLocked = true;
 
     const kaggleReq = new NextRequest("http://localhost:3000/api/portal/kaggle", {
       method: "PATCH",

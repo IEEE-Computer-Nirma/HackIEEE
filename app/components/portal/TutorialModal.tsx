@@ -27,6 +27,7 @@ const STEPS = [
     description:
       "You can either create a new team or request to join an open team from the directory. Going solo simply means creating a team of 1.",
     tip: "Invited teammates always accept before joining — nobody is added without consent.",
+    where: "Overview, then Create a Team or Join a Team",
   },
   {
     icon: Compass,
@@ -35,6 +36,7 @@ const STEPS = [
     description:
       "Leaders pick ML or SWE in Tracks when available. Only the ML track requires a Kaggle ID (compulsory for the Leader).",
     tip: "SWE teams do not require any Kaggle ID.",
+    where: "Tracks page (team leader)",
   },
   {
     icon: null,
@@ -43,14 +45,16 @@ const STEPS = [
     description:
       "Every participant must join the HackIEEE Discord server and link their account using the Discord Verification card on the Portal Overview.",
     tip: "Generate your one-time code, run /verify in #verify, and use /sync in #portal-support if you change your team or track.",
+    where: "Discord Verification card on Overview",
   },
   {
     icon: Clock,
     isDiscord: false,
     title: "4. Deadlines & Project Submission",
     description:
-      "Roster and track changes remain open until the deadline, followed by final project submission.",
+      "Roster and track changes remain open until organizers lock them, followed by final project submission.",
     tip: "You can replay this guide anytime from the Guide button in the header or sidebar.",
+    where: "Submissions page (any team member can submit)",
   },
 ] as const;
 
@@ -80,9 +84,28 @@ export default function TutorialModal({ open, onDismiss }: TutorialModalProps) {
             </span>
           </div>
           <Progress value={progressValue} className="h-1.5 mt-2" />
+          <ol className="flex items-center gap-1.5 pt-2" aria-label="Guide steps">
+            {STEPS.map((step, i) => (
+              <li key={step.title}>
+                <button
+                  type="button"
+                  onClick={() => setStepIndex(i)}
+                  aria-current={i === stepIndex ? "step" : undefined}
+                  aria-label={`Go to step ${i + 1}`}
+                  className={`h-7 min-w-7 rounded-md border px-2 font-mono text-[11px] ${
+                    i === stepIndex
+                      ? "border-[#f8cf96] bg-[#f8cf96] text-[#1e140a]"
+                      : "border-border text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {i + 1}
+                </button>
+              </li>
+            ))}
+          </ol>
           <div className="flex items-center gap-3 pt-3">
             {current.isDiscord ? (
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#5865F2]/40 bg-[#5865F2] text-white shadow-[0_0_20px_-6px_rgba(88,101,242,0.75)]">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#5865F2]/40 bg-[#5865F2] text-white">
                 <DiscordIcon className="h-5 w-5" />
               </span>
             ) : (
@@ -101,6 +124,10 @@ export default function TutorialModal({ open, onDismiss }: TutorialModalProps) {
 
         <div className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground space-y-2">
           <p>{current.tip}</p>
+          <p>
+            <span className="font-mono uppercase tracking-wider text-[10px]">Where:</span>{" "}
+            <span className="text-foreground">{current.where}</span>
+          </p>
           {current.isDiscord && (
             <a
               href="https://discord.gg/gg6NkB7Kk"

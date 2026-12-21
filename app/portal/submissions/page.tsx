@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Clock,
   ExternalLink,
+  FileText,
   FolderGit2,
   Globe,
   Lock,
@@ -39,6 +40,7 @@ import {
   resolveSubmissionEligibility,
   submissionBlockedReason,
 } from "@/app/lib/submission-eligibility";
+import SubmissionHistory from "@/app/components/portal/SubmissionHistory";
 import type {
   SubmissionLinkPingStatus,
   SubmissionPingResults,
@@ -386,39 +388,49 @@ function SubmissionsContent({
           {!isWindowOpen && !savedSub ? (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               <section className="lg:col-span-7 space-y-4">
-                <h2 className="text-base font-semibold">Prepare Your Deliverables</h2>
+                <h2 className="text-base font-semibold">What you&apos;ll submit</h2>
                 <p className="text-sm text-muted-foreground">
-                  Submit and verify your hackathon project deliverables here:
+                  Any member of {team.name} can submit once the window opens. Get these ready now:
                 </p>
-                <div className="border-y border-border divide-y divide-border text-sm">
-                  <div className="py-3.5 flex items-start gap-3">
-                    <FolderGit2 className="h-4 w-4 text-[#e2822f] mt-0.5 shrink-0" />
+                <ol className="border-y border-border divide-y divide-border text-sm">
+                  <li className="py-3.5 flex items-start gap-3">
+                    <FileText className="h-4 w-4 text-[#e2822f] mt-0.5 shrink-0" aria-hidden="true" />
+                    <div>
+                      <p className="font-medium">Project title, tech stack &amp; description</p>
+                      <p className="text-xs text-muted-foreground">
+                        Title up to 100 characters, an optional one-line tagline, and a description of
+                        30 to 3000 characters.
+                      </p>
+                    </div>
+                  </li>
+                  <li className="py-3.5 flex items-start gap-3">
+                    <FolderGit2 className="h-4 w-4 text-[#e2822f] mt-0.5 shrink-0" aria-hidden="true" />
                     <div>
                       <p className="font-medium">Public GitHub Repository / Folder URL</p>
                       <p className="text-xs text-muted-foreground">
                         Ensure your repository is set to Public so automated verification returns HTTP 200.
                       </p>
                     </div>
-                  </div>
-                  <div className="py-3.5 flex items-start gap-3">
-                    <Video className="h-4 w-4 text-[#e2822f] mt-0.5 shrink-0" />
+                  </li>
+                  <li className="py-3.5 flex items-start gap-3">
+                    <Video className="h-4 w-4 text-[#e2822f] mt-0.5 shrink-0" aria-hidden="true" />
                     <div>
                       <p className="font-medium">YouTube Demo Video Link</p>
                       <p className="text-xs text-muted-foreground">
                         Public or Unlisted walkthrough demonstrating your working build.
                       </p>
                     </div>
-                  </div>
-                  <div className="py-3.5 flex items-start gap-3">
-                    <Activity className="h-4 w-4 text-[#e2822f] mt-0.5 shrink-0" />
+                  </li>
+                  <li className="py-3.5 flex items-start gap-3">
+                    <Activity className="h-4 w-4 text-[#e2822f] mt-0.5 shrink-0" aria-hidden="true" />
                     <div>
-                      <p className="font-medium">Project Summary, Tech Stack &amp; Link Ping Check</p>
+                      <p className="font-medium">Link Ping Check</p>
                       <p className="text-xs text-muted-foreground">
                         Real-time ping confirms judges can reach every link without 404 or private-access errors.
                       </p>
                     </div>
-                  </div>
-                </div>
+                  </li>
+                </ol>
               </section>
 
               <aside className="lg:col-span-5 lg:border-l lg:border-border lg:pl-8 space-y-4">
@@ -648,6 +660,8 @@ function SubmissionsContent({
                         </div>
                       </dl>
 
+                      <SubmissionHistory version={savedSub.updated_at} />
+
                       <div className="flex flex-wrap gap-2">
                         <Button asChild size="sm" variant="outline">
                           <a href={savedSub.github_url} target="_blank" rel="noopener noreferrer">
@@ -685,7 +699,7 @@ function SubmissionsContent({
           <AlertDialogHeader>
             <AlertDialogTitle>Update the existing submission?</AlertDialogTitle>
             <AlertDialogDescription>
-              Saving replaces the current project details for {team?.name}. The new values will become the team’s submission receipt.
+              Saving replaces the current project details for {team?.name}. The new values become the team’s submission receipt, and the change is recorded in the team’s history under your name.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

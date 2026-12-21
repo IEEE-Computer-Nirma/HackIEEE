@@ -30,12 +30,6 @@ export interface TeamChecklistResult {
   missingItems: string[];
 }
 
-export function isPortalDeadlinePassed(lockAtIso: string, nowMs = Date.now()): boolean {
-  const parsed = new Date(lockAtIso).getTime();
-  if (Number.isNaN(parsed)) return false;
-  return nowMs >= parsed;
-}
-
 export function evaluateTeamChecklist(params: {
   track: DatabaseTrack | null;
   trackPreference?: string | null;

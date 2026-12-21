@@ -190,10 +190,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
   const teamCreationOpen = flags?.teamCreationOpen ?? true;
   const teamJoiningOpen = flags?.teamJoiningOpen ?? true;
   const trackSelectionOpen = flags?.trackSelectionOpen ?? true;
-  const showTracksNav = trackSelectionOpen || isLocked;
-  const showSubmissionsNav = Boolean(
-    submissionWindow?.open || submissionWindow?.locked || team?.submission
-  );
+  const showTracksNav = trackSelectionOpen || isLocked || Boolean(team?.track || team?.track_preference);
   const pageTitle = ROUTE_TITLES[pathname] || "Portal";
   const isTrackActionNeeded = Boolean(
     team &&
@@ -217,7 +214,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
       ? "Saved"
       : submissionWindow?.open
         ? "Open"
-        : undefined;
+        : "Soon";
   const leaderPendingCount = team?.incomingJoinRequests?.length ?? 0;
 
   const navGroups: Array<{
@@ -275,7 +272,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
           label: "Submissions",
           icon: FolderGit2,
           badge: submissionBadge,
-          show: showSubmissionsNav,
+          // Always visible: while closed, the page lists what teams will need to submit.
         },
         {
           href: "/portal/leader",

@@ -22,9 +22,12 @@ import InviteNotifications from "@/app/components/portal/InviteNotifications";
 import DeadlineCountdown from "@/app/components/portal/DeadlineCountdown";
 import TeamAvatarBadge from "@/app/components/portal/TeamAvatarBadge";
 import DiscordLinkCard from "@/app/components/portal/DiscordLinkCard";
+import NextStepsChecklist from "@/app/components/portal/NextStepsChecklist";
+import { useDiscordLink } from "@/app/components/portal/useDiscordLink";
 
 export default function PortalOverviewPage() {
   const { portalData, availableTeams, respondToInvite } = usePortal();
+  const discord = useDiscordLink();
 
   if (!portalData) return null;
 
@@ -43,11 +46,8 @@ export default function PortalOverviewPage() {
   const teamJoiningOpen = flags?.teamJoiningOpen ?? true;
   const trackSelectionOpen = flags?.trackSelectionOpen ?? true;
   const submissionOpen = Boolean(submissionWindow?.open);
-  const submissionLocked = Boolean(submissionWindow?.locked);
   const showTracksRoute = trackSelectionOpen || isLocked;
-  const showSubmissionsRoute = Boolean(
-    submissionOpen || submissionLocked || team?.submission
-  );
+  const showSubmissionsRoute = Boolean(team);
   const isMlTeam =
     resolveSubmissionEligibility({
       trackSlug: team?.track?.slug,
@@ -80,7 +80,7 @@ export default function PortalOverviewPage() {
             <Lock className="h-4 w-4" />
             <AlertTitle>Team Formation Locked</AlertTitle>
             <AlertDescription>
-              The deadline has passed. Creating or joining teams is now closed.
+              Organizers have locked team formation. Creating or joining teams is now closed.
             </AlertDescription>
           </Alert>
         )}
@@ -93,6 +93,8 @@ export default function PortalOverviewPage() {
           showInlineCard
           error={portalData.inviteStatusError}
         />
+
+        <NextStepsChecklist data={portalData} discord={discord} />
 
         {/* Visible Action Cards (only when the corresponding feature flag is active) */}
         {(teamCreationOpen || teamJoiningOpen) && !isLocked ? (
@@ -170,7 +172,7 @@ export default function PortalOverviewPage() {
           </div>
         )}
 
-        <DiscordLinkCard />
+        <DiscordLinkCard discord={discord} />
       </div>
     );
   }
@@ -226,10 +228,12 @@ export default function PortalOverviewPage() {
           <Lock className="h-4 w-4" />
           <AlertTitle>Rosters &amp; Tracks Locked</AlertTitle>
           <AlertDescription>
-            The deadline has passed. Your team roster and track selection are now locked.
+            Organizers have locked rosters. Your team roster and track selection can no longer change.
           </AlertDescription>
         </Alert>
       )}
+
+      <NextStepsChecklist data={portalData} discord={discord} />
 
       {/* Key Metrics Hairline Strip */}
       <div
@@ -462,7 +466,7 @@ export default function PortalOverviewPage() {
         </section>
       </div>
 
-      <DiscordLinkCard />
+      <DiscordLinkCard discord={discord} />
     </div>
   );
 }

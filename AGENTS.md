@@ -44,6 +44,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
     - `"locked"`: All team, track, and submission actions frozen read-only (receipts & rosters viewable).
     - `"none"`: All portal team/track/submission actions closed.
   - Legacy boolean env vars remain supported as fallback derivations in `getFallbackPortalStage()` if `PORTAL_STAGE` is unset, and `SUBMISSION_SCHEDULE_ENABLED=true` can still auto-gate `SUBMISSION_WINDOW_START`..`SUBMISSION_WINDOW_END`.
+  - **Locking is flag-only.** Rosters and tracks lock only when `PORTAL_STAGE` is `"submissions"` or `"locked"` (or a team's own `is_locked`). `portal_config.lock_at` / `NEXT_PUBLIC_TEAM_LOCK_DATE` are display-only schedule dates; `public.is_portal_deadline_passed()` always returns `false`. Do not reintroduce time-based locks.
+  - Closed portal pages render an in-portal notice (`PortalClosedNotice`) or their own closed state, never `notFound()` (the global 404 is the animated planet page). `/portal/submissions` stays reachable in every stage and shows what teams will submit while closed.
 
 - **Local Development Fallback Rule:**
   - `app/flags.ts` must always resolve its `defaultValue` and error catch blocks using `getFallbackAuthNavMode()`.

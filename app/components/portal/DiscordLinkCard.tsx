@@ -1,82 +1,19 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Check, CheckCircle2, Copy, ExternalLink, RefreshCw, ShieldCheck, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import DiscordIcon from "@/app/components/portal/DiscordIcon";
+import type { DiscordLinkController } from "@/app/components/portal/useDiscordLink";
 
 const DISCORD_INVITE_URL = "https://discord.gg/gg6NkB7Kk";
 
-interface DiscordLinkState {
-  linked: boolean;
-  discordUsername: string | null;
-  verifiedAt: string | null;
-  code: string | null;
-  codeExpiresAt: string | null;
-}
-
-export default function DiscordLinkCard() {
-  const [state, setState] = useState<DiscordLinkState | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [actionLoading, setActionLoading] = useState(false);
+export default function DiscordLinkCard({ discord }: { discord: DiscordLinkController }) {
+  const { state, loading, actionLoading, error, isLinked } = discord;
   const [copied, setCopied] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadStatus = useCallback(async () => {
-    try {
-      setError(null);
-      const res = await fetch("/api/portal/discord", { cache: "no-store" });
-      if (!res.ok) throw new Error("Failed to load Discord status");
-      const data = (await res.json()) as DiscordLinkState;
-      setState(data);
-    } catch {
-      setError("Could not load Discord verification status.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadStatus();
-  }, [loadStatus]);
-
-  const handleGenerateCode = async () => {
-    try {
-      setActionLoading(true);
-      setError(null);
-      const res = await fetch("/api/portal/discord", { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to generate code");
-      }
-      setState(data as DiscordLinkState);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to generate code");
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleUnlink = async () => {
-    try {
-      setActionLoading(true);
-      setError(null);
-      const res = await fetch("/api/portal/discord", { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to unlink Discord");
-      setState({
-        linked: false,
-        discordUsername: null,
-        verifiedAt: null,
-        code: null,
-        codeExpiresAt: null,
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to unlink Discord");
-    } finally {
-      setActionLoading(false);
-    }
-  };
+  const handleGenerateCode = discord.generateCode;
+  const handleUnlink = discord.unlink;
 
   const handleCopyCode = async () => {
     if (!state?.code) return;
@@ -85,19 +22,16 @@ export default function DiscordLinkCard() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const isLinked = Boolean(state?.linked);
-
   return (
     <div
-      className={`relative overflow-hidden rounded-xl border p-5 transition-colors ${
-        isLinked
-          ? "border-emerald-500/25 bg-gradient-to-br from-emerald-950/20 via-card/60 to-card/40"
-          : "border-[#5865F2]/30 bg-gradient-to-br from-[#5865F2]/10 via-[#16100b] to-[#16100b]"
+      id="discord-verification"
+      className={`scroll-mt-24 rounded-xl border bg-card p-5 ${
+        isLinked ? "border-emerald-500/25" : "border-[#5865F2]/35"
       }`}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5 min-w-0">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#5865F2]/50 bg-[#5865F2] text-white shadow-[0_0_24px_-6px_rgba(88,101,242,0.7)]">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#5865F2]/50 bg-[#5865F2] text-white">
             <DiscordIcon className="h-6 w-6" />
           </div>
 
@@ -147,7 +81,7 @@ export default function DiscordLinkCard() {
                   (expires in 10 min):
                 </p>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <code className="px-3 py-1.5 rounded-lg bg-background/90 border border-[#5865F2]/35 font-mono text-xs font-semibold tracking-[0.18em] text-[#f8cf96] shadow-inner">
+                  <code className="px-3 py-1.5 rounded-lg bg-background/90 border border-[#5865F2]/35 font-mono text-xs font-semibold tracking-[0.18em] text-[#f8cf96]">
                     {state.code}
                   </code>
                   <Button
