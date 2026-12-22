@@ -587,6 +587,8 @@ export default function PortalOverviewPage() {
                 : "Any team member can submit your public GitHub repo and demo."}
             </Notice>
           )}
+
+          <DiscordLinkCard discord={discord} />
         </div>
 
         <Card>
@@ -651,8 +653,6 @@ export default function PortalOverviewPage() {
           )}
         </Card>
       </div>
-
-      <DiscordLinkCard discord={discord} />
     </div>
   );
 }
