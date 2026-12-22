@@ -6,7 +6,7 @@ import {
   invalidateTeamsDirectoryCache,
 } from "@/app/lib/db-cache";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
-import { updateTeamSchema } from "@/app/lib/team-schema";
+import { SWE_THEME_REQUIRED_ERROR, updateTeamSchema } from "@/app/lib/team-schema";
 import {
   checkTeamLockGuard,
   checkTrackSelectionGuard,
@@ -78,6 +78,14 @@ export async function PATCH(
   const requiresKaggleForNextTrack = Boolean(
     matchedTrack?.requires_kaggle || parsed.data.track === "ML"
   );
+
+  const choosingSweTrack =
+    !clearTrack &&
+    !requiresKaggleForNextTrack &&
+    (Boolean(matchedTrack) || parsed.data.track === "SWE");
+  if (isChangingTrack && choosingSweTrack && !parsed.data.devTheme) {
+    return NextResponse.json({ success: false, error: SWE_THEME_REQUIRED_ERROR }, { status: 400 });
+  }
 
   if (isChangingTrack && !clearTrack && requiresKaggleForNextTrack && !submittedLeaderKaggle) {
     const supabase = getSupabaseAdminClient();

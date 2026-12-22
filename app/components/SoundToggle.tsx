@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { MUSIC_SRC, SOUND_EVENT, getSoundState, initSound, setSound } from "./sound";
+import { MUSIC_SRC, SOUND_EVENT, getSoundState, initSound, pauseSound, setSound } from "./sound";
 
 const subscribe = (cb: () => void) => {
   window.addEventListener(SOUND_EVENT, cb);
@@ -14,12 +14,19 @@ const subscribe = (cb: () => void) => {
    browser is still holding the sound back, it pulses and a click starts it. */
 export default function SoundToggle() {
   const pathname = usePathname();
+  const isHome = pathname === "/";
   const state = useSyncExternalStore(subscribe, getSoundState, () => "off" as const);
   const on = state === "on";
 
-  useEffect(initSound, []);
+  useEffect(() => {
+    if (!isHome) {
+      pauseSound();
+      return;
+    }
+    return initSound();
+  }, [isHome]);
 
-  if (pathname?.startsWith("/admin")) return null;
+  if (!isHome) return null;
   if (!MUSIC_SRC.length) return null;
 
   return (

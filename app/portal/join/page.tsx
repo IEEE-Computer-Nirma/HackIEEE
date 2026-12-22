@@ -208,6 +208,7 @@ export default function JoinTeamPage() {
         isLocked={joiningBlocked}
         onRespond={respondToInvite}
         showInlineCard
+        showPopup={false}
         error={portalData.inviteStatusError}
       />
 

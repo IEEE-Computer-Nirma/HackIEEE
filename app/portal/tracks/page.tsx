@@ -490,9 +490,9 @@ export default function TracksPage() {
             </div>
             <Badge
               variant="outline"
-              className="shrink-0 gap-1.5 border-[#f8cf96]/30 text-[#f8cf96]"
+              className="shrink-0 gap-1.5 rounded-full border-[#f8cf96]/60 bg-gradient-to-b from-[#f8cf96]/25 to-[#e2822f]/15 px-3 py-1 text-[#ffe3bd] font-semibold"
             >
-              <Trophy className="h-3.5 w-3.5" />
+              <Trophy className="h-3.5 w-3.5 text-[#f8cf96]" />
               <span>Unified Dev Prize Pool</span>
             </Badge>
           </div>

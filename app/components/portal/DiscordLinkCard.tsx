@@ -25,8 +25,8 @@ export default function DiscordLinkCard({ discord }: { discord: DiscordLinkContr
   return (
     <div
       id="discord-verification"
-      className={`scroll-mt-24 rounded-xl border bg-card p-5 ${
-        isLinked ? "border-emerald-500/25" : "border-[#5865F2]/35"
+      className={`scroll-mt-24 rounded-2xl border bg-card p-5 sm:p-6 ${
+        isLinked ? "border-border" : "border-[#5865F2]/35"
       }`}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

@@ -2,18 +2,16 @@
 
 import React, { useMemo, useState } from "react";
 import { Bell, Check, X, Users, Sparkles } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import TeamAvatarBadge from "./TeamAvatarBadge";
+import { DANGER_BUTTON_CLASS } from "./form-styles";
 import type { IncomingInviteRow } from "./types";
 
 interface InviteNotificationsProps {
@@ -22,6 +20,8 @@ interface InviteNotificationsProps {
   isLocked: boolean;
   onRespond: (inviteId: string, action: "accept" | "decline") => Promise<unknown>;
   showInlineCard?: boolean;
+  /** Only the portal shell shows the invitation popup, so pages do not stack a second copy. */
+  showPopup?: boolean;
   error?: string | null;
 }
 
@@ -31,6 +31,7 @@ export default function InviteNotifications({
   isLocked,
   onRespond,
   showInlineCard = true,
+  showPopup = true,
   error = null,
 }: InviteNotificationsProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -63,13 +64,13 @@ export default function InviteNotifications({
   return (
     <>
       <Dialog
-        open={Boolean(activePopupInvite && popupTeam)}
+        open={showPopup && Boolean(activePopupInvite && popupTeam)}
         onOpenChange={(open) => {
           if (!open) handleDismissPopup();
         }}
       >
         <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
+          <div className="space-y-1.5 pr-6">
             <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-muted-foreground mb-1">
               <Sparkles className="h-3.5 w-3.5" />
               Team Invitation Received
@@ -82,11 +83,11 @@ export default function InviteNotifications({
                 {popupTeam?.leader_name} ({popupTeam?.leader_university}) invited you to join their team. Accepting requires your confirmation.
               </span>
             </DialogDescription>
-          </DialogHeader>
+          </div>
 
           {activePopupInvite && popupTeam && (
             <div className="space-y-3 py-1">
-              <div className="rounded-lg border bg-muted/40 p-4 space-y-2.5">
+              <div className="rounded-xl border border-[#2c2217] bg-[#130d09] p-4 space-y-2.5">
                 <div className="flex items-start gap-3">
                   <TeamAvatarBadge avatar={popupTeam.avatar} size="md" />
                   <div className="min-w-0 flex-1">
@@ -135,7 +136,7 @@ export default function InviteNotifications({
             </div>
           )}
 
-          <DialogFooter className="gap-2">
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
             <Button
               type="button"
               variant="ghost"
@@ -171,51 +172,54 @@ export default function InviteNotifications({
                 </Button>
               </>
             )}
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
 
       {showInlineCard && (
-        <Card>
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <div className="flex items-center gap-2.5">
-                <span className="h-8 w-8 rounded-lg border bg-muted flex items-center justify-center">
-                  <Bell className="h-4 w-4" />
-                </span>
-                <div>
-                  <CardTitle className="text-base">Pending Team Invitations</CardTitle>
-                  <CardDescription className="text-xs">
-                    {error
-                      ? "Invitation status could not be fully refreshed."
-                      : invites.length > 0
-                      ? `${invites.length} pending ${invites.length === 1 ? "invitation" : "invitations"} waiting for your response`
-                      : "Your in-portal invitations will appear here."}
-                  </CardDescription>
-                </div>
+        <section
+          aria-labelledby="invites-title"
+          className="rounded-2xl border border-border bg-card"
+        >
+          <div className="flex items-start justify-between gap-4 px-5 pt-5 sm:px-6 sm:pt-6">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#f8cf96]/30 bg-[#f8cf96]/10 text-[#f8cf96]">
+                <Bell className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <h2 id="invites-title" className="text-sm font-semibold text-foreground">
+                  Invitations for you
+                </h2>
+                <p className="mt-0.5 text-[13px] text-[#8f7f66]">
+                  {error
+                    ? "Invitation status could not be fully refreshed."
+                    : invites.length > 0
+                      ? "A team leader asked you to join. Accepting puts you on their team right away."
+                      : "Invitations from team leaders appear here."}
+                </p>
               </div>
-              <Badge variant={error ? "warning" : invites.length > 0 ? "warning" : "secondary"}>
-                {error ? "Status Unavailable" : invites.length > 0 ? "Action Required" : "All Caught Up"}
-              </Badge>
             </div>
-          </CardHeader>
+            <span
+              className={`inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full border px-2 font-mono text-[11px] ${
+                invites.length > 0
+                  ? "border-[#e2822f]/40 bg-[#e2822f]/10 text-[#f0a868]"
+                  : "border-[#3d301f] text-[#8f7f66]"
+              }`}
+            >
+              {invites.length}
+            </span>
+          </div>
 
-          <CardContent className="space-y-3">
-            {error && invites.length > 0 && (
-              <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-amber-700 dark:text-amber-300">
+          <div className="space-y-3 p-5 sm:p-6">
+            {error && (
+              <p role="alert" className="rounded-xl bg-[#e2822f]/10 px-4 py-3 text-xs text-[#f0a868]">
                 {error}
               </p>
             )}
-            {invites.length === 0 && (
-              error ? (
-                <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-5 text-center text-xs text-amber-700 dark:text-amber-300">
-                  {error}
-                </p>
-              ) : (
-                <p className="rounded-lg border border-dashed border-border px-4 py-5 text-center text-xs text-muted-foreground">
-                  No pending team invitations.
-                </p>
-              )
+            {invites.length === 0 && !error && (
+              <p className="rounded-xl border border-dashed border-[#3d301f] px-4 py-5 text-center text-xs text-[#8f7f66]">
+                No pending invitations.
+              </p>
             )}
             {invites.map((inv) => {
               const team = inv.team;
@@ -223,83 +227,81 @@ export default function InviteNotifications({
               const isFull = team.member_count >= team.max_members;
 
               return (
-                <div
-                  key={inv.id}
-                  className="rounded-lg border bg-muted/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                >
+                <div key={inv.id} className="rounded-xl border border-[#2c2217] bg-[#130d09] p-4">
                   <div className="flex min-w-0 items-start gap-3">
                     <TeamAvatarBadge avatar={team.avatar} size="md" />
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="min-w-0 break-words font-semibold text-sm">{team.name}</span>
-                        <Badge variant="outline" className="font-mono text-[10px]">
-                          {team.team_code}
-                        </Badge>
-                        <Badge variant="secondary" className="font-mono text-[10px] gap-1">
-                          <Users className="h-3 w-3" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                        <span className="min-w-0 break-words text-sm font-semibold text-foreground">{team.name}</span>
+                        <span className="font-mono text-[11px] text-[#8f7f66]">{team.team_code}</span>
+                        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#8f7f66]">
+                          <Users className="h-3 w-3" aria-hidden="true" />
                           {team.member_count}/{team.max_members}
-                        </Badge>
+                        </span>
                       </div>
-
-                      {team.title && (
-                        <p className="text-xs text-muted-foreground">{team.title}</p>
-                      )}
-
-                      <p className="break-words text-xs text-muted-foreground">
-                        Invited by <span className="font-medium text-foreground">{team.leader_name}</span> ({team.leader_university})
+                      {team.title && <p className="mt-0.5 text-xs text-[#bfa988]">{team.title}</p>}
+                      <p className="mt-1 break-words text-xs text-[#8f7f66]">
+                        Invited by <span className="text-foreground">{team.leader_name}</span> · {team.leader_university}
                       </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        Sent {new Date(inv.created_at).toLocaleDateString()} · Status: {inv.status}
-                      </p>
-
                       {inv.message && (
-                        <p className="text-xs italic text-muted-foreground border-l-2 border-border pl-2.5 mt-1">
-                          &ldquo;{inv.message}&rdquo;
+                        <p className="mt-3 rounded-lg bg-[#0d0b07] px-3 py-2 text-xs leading-relaxed text-[#bfa988]">
+                          {inv.message}
                         </p>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busyId !== null}
-                      onClick={() => handleAction(inv.id, "decline")}
-                    >
-                      {busyId !== `${inv.id}:decline` && <X className="h-3.5 w-3.5" />}
-                      {busyId === `${inv.id}:decline` ? "Declining..." : "Decline"}
-                    </Button>
-
-                    <Button
-                      size="sm"
-                      disabled={busyId !== null || hasTeam || isLocked || isFull}
-                      title={
-                        hasTeam
-                          ? "Leave your current team before accepting"
-                          : isLocked
-                            ? "Team formation is locked"
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] text-[#6f604b]">
+                      Sent{" "}
+                      {new Date(inv.created_at).toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                        timeZone: "Asia/Kolkata",
+                      })}
+                    </span>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className={`h-8 rounded-lg ${DANGER_BUTTON_CLASS}`}
+                        disabled={busyId !== null}
+                        onClick={() => handleAction(inv.id, "decline")}
+                      >
+                        {busyId !== `${inv.id}:decline` && <X className="h-3.5 w-3.5" />}
+                        {busyId === `${inv.id}:decline` ? "Declining..." : "Decline"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="h-8 rounded-lg"
+                        disabled={busyId !== null || hasTeam || isLocked || isFull}
+                        title={
+                          hasTeam
+                            ? "Leave your current team before accepting"
+                            : isLocked
+                              ? "Team formation is locked"
+                              : isFull
+                                ? "Team is full"
+                                : undefined
+                        }
+                        onClick={() => handleAction(inv.id, "accept")}
+                      >
+                        {busyId !== `${inv.id}:accept` && <Check className="h-3.5 w-3.5" />}
+                        {busyId === `${inv.id}:accept`
+                          ? "Joining..."
+                          : hasTeam
+                            ? "In a team"
                             : isFull
-                              ? "Team is full"
-                              : undefined
-                      }
-                      onClick={() => handleAction(inv.id, "accept")}
-                    >
-                      {busyId !== `${inv.id}:accept` && <Check className="h-3.5 w-3.5" />}
-                      {busyId === `${inv.id}:accept`
-                        ? "Joining..."
-                        : hasTeam
-                          ? "In a Team"
-                          : isFull
-                            ? "Team Full"
-                            : "Accept & Join"}
-                    </Button>
+                              ? "Team full"
+                              : "Accept and join"}
+                      </Button>
+                    </div>
                   </div>
                 </div>
               );
             })}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       )}
     </>
   );

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { getSupabaseBrowserClient } from "@/app/lib/supabase/client";
 import type { DirectoryTeamSummary, PortalMePayload } from "./types";
+import { TRACK_REMINDER_SESSION_KEY } from "./TrackReminder";
 
 const TUTORIAL_STORAGE_KEY = "hackieee-portal-tutorial-dismissed:v1";
 
@@ -31,6 +32,11 @@ interface PortalContextValue {
   refreshProfile: () => Promise<void>;
   refreshTeams: (showSpinner?: boolean) => Promise<void>;
   refreshAll: () => Promise<void>;
+  /**
+   * Applies a local update instantly (optimistic UI). Any profile request already
+   * in flight is ignored so its older response cannot overwrite this state.
+   */
+  patchPortalData: (updater: (data: PortalMePayload) => PortalMePayload) => void;
   respondToInvite: (
     inviteId: string,
     action: "accept" | "decline" | "revoke" | "withdraw"
@@ -138,6 +144,14 @@ export default function PortalProvider({ children }: { children: React.ReactNode
     await Promise.all([fetchProfile(), fetchTeams(true)]);
   }, [fetchProfile, fetchTeams]);
 
+  const patchPortalData = useCallback(
+    (updater: (data: PortalMePayload) => PortalMePayload) => {
+      profileRequestId.current += 1;
+      setPortalData((prev) => (prev ? updater(prev) : prev));
+    },
+    []
+  );
+
   const dismissTutorial = useCallback(() => {
     setTutorialOpen(false);
     try {
@@ -234,6 +248,11 @@ export default function PortalProvider({ children }: { children: React.ReactNode
 
   const signOut = useCallback(async () => {
     const supabase = getSupabaseBrowserClient();
+    try {
+      window.sessionStorage.removeItem(TRACK_REMINDER_SESSION_KEY);
+    } catch {
+      // Ignore storage errors
+    }
     await supabase.auth.signOut();
     router.replace("/login");
     router.refresh();
@@ -256,6 +275,7 @@ export default function PortalProvider({ children }: { children: React.ReactNode
       refreshProfile: fetchProfile,
       refreshTeams: fetchTeams,
       refreshAll,
+      patchPortalData,
       respondToInvite,
       signOut,
     }),
@@ -274,6 +294,7 @@ export default function PortalProvider({ children }: { children: React.ReactNode
       fetchProfile,
       fetchTeams,
       refreshAll,
+      patchPortalData,
       respondToInvite,
       signOut,
     ]

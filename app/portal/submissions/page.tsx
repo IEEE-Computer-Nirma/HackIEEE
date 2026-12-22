@@ -4,25 +4,25 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
-  Activity,
   AlertTriangle,
-  CheckCircle2,
+  ArrowRight,
+  Check,
   Clock,
   ExternalLink,
   FileText,
   FolderGit2,
   Globe,
   Lock,
+  Plus,
   Radio,
-  Save,
+  Search,
+  Trophy,
   Video,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -41,10 +41,21 @@ import {
   submissionBlockedReason,
 } from "@/app/lib/submission-eligibility";
 import SubmissionHistory from "@/app/components/portal/SubmissionHistory";
+import { FIELD_CLASS, TEXTAREA_CLASS } from "@/app/components/portal/form-styles";
+import { cn } from "@/lib/utils";
 import type {
   SubmissionLinkPingStatus,
   SubmissionPingResults,
 } from "@/app/lib/team-schema";
+
+type Tone = "open" | "pending" | "locked" | "neutral";
+
+const TONE_DOT: Record<Tone, string> = {
+  open: "bg-[#8fcf9a]",
+  pending: "bg-[#e2822f]",
+  locked: "bg-[#f4a58c]",
+  neutral: "bg-[#8f7f66]",
+};
 
 function formatIstDateTime(iso?: string | null): string {
   if (!iso) return "-";
@@ -57,35 +68,231 @@ function formatIstDateTime(iso?: string | null): string {
   })} IST`;
 }
 
-function PingStatusRow({
-  label,
-  ping,
-}: {
-  label: string;
-  ping?: SubmissionLinkPingStatus;
-}) {
+function formatIstDay(iso?: string | null): string | null {
+  if (!iso) return null;
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+}
+
+function StatusPill({ tone, label }: { tone: Tone; label: string }) {
   return (
-    <div className="py-3 flex items-start justify-between gap-3 text-sm">
+    <span className="inline-flex h-8 items-center gap-2 rounded-full border border-[#3d301f] bg-[#120d09] px-3 text-xs font-medium text-[#e9d9bd]">
+      <span className={cn("h-1.5 w-1.5 rounded-full", TONE_DOT[tone])} aria-hidden="true" />
+      {label}
+    </span>
+  );
+}
+
+function Card({ className, children }: { className?: string; children: React.ReactNode }) {
+  return <div className={cn("rounded-2xl border border-border bg-card", className)}>{children}</div>;
+}
+
+function CardHeader({ title, description, aside }: { title: string; description?: string; aside?: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4 px-5 pt-5 sm:px-6 sm:pt-6">
       <div className="min-w-0">
-        <p className="font-medium text-foreground">{label}</p>
-        <p className="text-xs text-muted-foreground mt-0.5 break-words">
-          {ping ? ping.message : "Run Ping & Verify Links or save submission to verify."}
+        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+        {description && <p className="mt-1 text-[13px] leading-relaxed text-[#8f7f66]">{description}</p>}
+      </div>
+      {aside}
+    </div>
+  );
+}
+
+/** Inline banner for window state and blockers. */
+function Notice({
+  tone,
+  icon: Icon,
+  title,
+  children,
+  action,
+}: {
+  tone: "info" | "warning" | "danger";
+  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>;
+  title: string;
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  const iconTile =
+    tone === "danger"
+      ? "border-[#f4a58c]/30 bg-[#f4a58c]/10 text-[#f4a58c]"
+      : tone === "warning"
+        ? "border-[#e2822f]/35 bg-[#e2822f]/10 text-[#e2822f]"
+        : "border-[#f8cf96]/30 bg-[#f8cf96]/10 text-[#f8cf96]";
+  return (
+    <div
+      role={tone === "danger" ? "alert" : "status"}
+      className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:p-5"
+    >
+      <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border", iconTile)}>
+        <Icon className="h-4 w-4" aria-hidden="true" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-foreground">{title}</p>
+        <div className="mt-0.5 text-[13px] leading-relaxed text-[#bfa988]">{children}</div>
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
+    </div>
+  );
+}
+
+type StepState = "done" | "current" | "upcoming";
+
+function ProgressTracker({ steps }: { steps: { label: string; caption: string; state: StepState }[] }) {
+  return (
+    <Card className="p-5 sm:p-6">
+      <ol className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4">
+        {steps.map((step, i) => (
+          <li key={step.label} className="min-w-0">
+            <div
+              className={cn(
+                "h-1 rounded-full",
+                step.state === "done" ? "bg-[#f8cf96]" : step.state === "current" ? "bg-[#e2822f]" : "bg-[#2c2217]"
+              )}
+              aria-hidden="true"
+            />
+            <div className="mt-3 flex items-center gap-2.5">
+              <span
+                className={cn(
+                  "flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-[11px]",
+                  step.state === "done" && "bg-[#f8cf96] text-[#1e140a]",
+                  step.state === "current" && "border border-[#e2822f] text-[#e2822f]",
+                  step.state === "upcoming" && "border border-[#3d301f] text-[#8f7f66]"
+                )}
+                aria-hidden="true"
+              >
+                {step.state === "done" ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : i + 1}
+              </span>
+              <div className="min-w-0">
+                <p className={cn("truncate text-sm font-medium", step.state === "upcoming" ? "text-[#8f7f66]" : "text-foreground")}>
+                  {step.label}
+                </p>
+                <p className="truncate text-xs text-[#8f7f66]">{step.caption}</p>
+              </div>
+            </div>
+            <span className="sr-only">
+              {step.state === "done" ? "Done" : step.state === "current" ? "In progress" : "Not started"}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+}
+
+const DELIVERABLES = [
+  {
+    icon: FileText,
+    title: "Title, tech stack and description",
+    text: "Title up to 100 characters, an optional one-line tagline, and a description of 30 to 3000 characters.",
+  },
+  {
+    icon: FolderGit2,
+    title: "Public GitHub repository",
+    text: "Keep the repository public so the automated check can open it.",
+  },
+  {
+    icon: Video,
+    title: "YouTube demo video",
+    text: "A public or unlisted walkthrough of your working build.",
+  },
+  {
+    icon: Radio,
+    title: "Link check",
+    text: "The portal pings every link to confirm judges can open it.",
+  },
+];
+
+function DeliverablesCard({ teamName }: { teamName?: string }) {
+  return (
+    <Card>
+      <CardHeader
+        title="What you'll submit"
+        description={
+          teamName
+            ? `Any member of ${teamName} can submit once the window opens. Get these ready now.`
+            : "Software Engineering teams submit these on the portal. Get them ready while you build."
+        }
+      />
+      <ul className="grid gap-3 p-5 sm:grid-cols-2 sm:p-6">
+        {DELIVERABLES.map(({ icon: Icon, title, text }) => (
+          <li key={title} className="flex gap-3 rounded-xl border border-[#2c2217] bg-[#130d09] p-4">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#f8cf96]/25 bg-[#f8cf96]/10 text-[#f8cf96]">
+              <Icon className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-foreground">{title}</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-[#8f7f66]">{text}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function KeyValueList({ rows }: { rows: { label: string; value: React.ReactNode; mono?: boolean }[] }) {
+  return (
+    <dl className="space-y-2.5 text-sm">
+      {rows.map((row) => (
+        <div key={row.label} className="flex items-start justify-between gap-4">
+          <dt className="shrink-0 text-[#8f7f66]">{row.label}</dt>
+          <dd className={cn("min-w-0 text-right text-foreground", row.mono && "font-mono text-xs leading-5")}>{row.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function PingStatusRow({ label, ping }: { label: string; ping?: SubmissionLinkPingStatus }) {
+  const tone: Tone = !ping ? "neutral" : ping.ok ? "open" : "locked";
+  return (
+    <li className="flex items-start gap-3 py-3">
+      <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", TONE_DOT[tone])} aria-hidden="true" />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-medium text-foreground">{label}</p>
+          <span className="shrink-0 font-mono text-[11px] text-[#8f7f66]">
+            {ping ? `${ping.ok ? "OK" : "Failed"}${ping.status ? ` ${ping.status}` : ""} · ${ping.latencyMs}ms` : "Not checked"}
+          </span>
+        </div>
+        <p className="mt-0.5 break-words text-xs text-[#8f7f66]">
+          {ping ? ping.message : "Run the link check, or save, to verify this link."}
         </p>
       </div>
-      <div className="shrink-0 text-right">
-        {ping ? (
-          <div className="space-y-0.5">
-            <Badge variant={ping.ok ? "success" : "destructive"} className="font-mono text-[10px]">
-              {ping.ok ? `OK${ping.status ? ` ${ping.status}` : ""}` : `Fail${ping.status ? ` ${ping.status}` : ""}`}
-            </Badge>
-            <p className="font-mono text-[10px] text-muted-foreground">{ping.latencyMs}ms</p>
-          </div>
-        ) : (
-          <Badge variant="outline" className="font-mono text-[10px]">
-            Pending
-          </Badge>
-        )}
+    </li>
+  );
+}
+
+function Field({
+  htmlFor,
+  label,
+  optional,
+  hint,
+  counter,
+  className,
+  children,
+}: {
+  htmlFor: string;
+  label: string;
+  optional?: boolean;
+  hint?: string;
+  counter?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn("flex flex-col gap-2", className)}>
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor={htmlFor} className="text-[13px] font-medium text-[#d9c7a8]">
+          {label}
+          {optional && <span className="ml-1.5 font-normal text-[#8f7f66]">Optional</span>}
+        </Label>
+        {counter && <span className="font-mono text-[11px] text-[#8f7f66]">{counter}</span>}
       </div>
+      {children}
+      {hint && <p className="text-xs text-[#8f7f66]">{hint}</p>}
     </div>
   );
 }
@@ -249,446 +456,427 @@ function SubmissionsContent({
     }
   };
 
-  const statusBadge = isMlTeam
-    ? { label: "Submit on Kaggle", variant: "secondary" as const }
+  const status: { tone: Tone; label: string } = isMlTeam
+    ? { tone: "neutral", label: "Submit on Kaggle" }
     : isSubmissionLocked
-    ? { label: "Locked", variant: "destructive" as const }
-    : isWindowOpen
-      ? { label: savedSub ? "Submitted & Open" : "Window Open", variant: "success" as const }
-      : submissionWindow?.mode === "scheduled_upcoming"
-        ? { label: "Scheduled", variant: "warning" as const }
-        : { label: "Window Closed", variant: "secondary" as const };
+      ? { tone: "locked", label: "Locked" }
+      : isWindowOpen
+        ? { tone: "open", label: savedSub ? "Submitted, open for edits" : "Open" }
+        : submissionWindow?.mode === "scheduled_upcoming"
+          ? { tone: "pending", label: "Scheduled" }
+          : { tone: "neutral", label: "Not open yet" };
+
+  const hasTrack = eligibility.kind === "swe" || eligibility.kind === "ml";
+  const trackCaption =
+    eligibility.kind === "swe"
+      ? SUBMISSION_THEME_LABELS[eligibility.theme]
+      : eligibility.kind === "ml"
+        ? "Machine Learning"
+        : eligibility.kind === "swe-no-theme"
+          ? "Theme not chosen"
+          : "Pick on Tracks";
+  const scheduledOpenDay = submissionWindow?.scheduleEnabled ? formatIstDay(submissionWindow.startAt) : null;
+  const ready = Boolean(team) && hasTrack;
+  const steps: { label: string; caption: string; state: StepState }[] = [
+    { label: "Team", caption: team ? team.name : "Create or join", state: team ? "done" : "current" },
+    { label: "Track", caption: trackCaption, state: hasTrack ? "done" : team ? "current" : "upcoming" },
+    {
+      label: "Build",
+      caption: "Until 2 Jan",
+      state: ready && (isWindowOpen || savedSub) ? "done" : ready ? "current" : "upcoming",
+    },
+    {
+      label: "Submit",
+      caption: isMlTeam ? "On Kaggle" : savedSub ? "Submitted" : scheduledOpenDay ? `Opens ${scheduledOpenDay}` : "Opens 3 Jan",
+      state: savedSub ? "done" : ready && isWindowOpen && !isMlTeam ? "current" : "upcoming",
+    },
+  ];
+  const fieldDisabled = isReadOnly || prereqBlocked || saving;
+  const canCreate = teamCreationOpen && !portalData.timeline.teamFormationLocked;
+  const canJoin = teamJoiningOpen && !portalData.timeline.teamFormationLocked;
 
   return (
     <div className="space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-border pb-5">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#e2822f]">
-            Project Deliverables
-          </p>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight mt-1">
-            Project Submission Window
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1 max-w-[65ch]">
+          <h1 className="text-2xl font-semibold tracking-tight">Submissions</h1>
+          <p className="mt-1 max-w-[62ch] text-sm text-muted-foreground">
             Software Engineering teams submit their public GitHub repository, YouTube demo and project
             overview here. ML challenge teams submit on Kaggle.
           </p>
         </div>
+        <div className="shrink-0">
+          <StatusPill tone={status.tone} label={status.label} />
+        </div>
+      </header>
 
-        <Badge variant={statusBadge.variant} className="font-mono text-xs px-3 py-1 self-start sm:self-end shrink-0">
-          {statusBadge.label}
-        </Badge>
-      </div>
+      <ProgressTracker steps={steps} />
 
-      {/* Team Required State */}
       {!team ? (
-        <section className="space-y-4 py-2 max-w-xl">
-          <Alert>
-            <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>Team Required for Submission</AlertTitle>
-            <AlertDescription>
-              Join or form a team (solo participants create a 1-member team) before submitting a
-              project.
-            </AlertDescription>
-          </Alert>
-          <div className="flex flex-wrap gap-3">
-            {teamCreationOpen && !portalData.timeline.teamFormationLocked && (
-              <Button asChild size="sm">
-                <Link href="/portal/create">Create a Team</Link>
-              </Button>
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <Card className="flex flex-col p-5 sm:p-6 lg:order-2">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#e2822f]/35 bg-[#e2822f]/10 text-[#e2822f]">
+              <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <h2 className="mt-4 text-base font-semibold text-foreground">You need a team to submit</h2>
+            <p className="mt-1 text-[13px] leading-relaxed text-[#bfa988]">
+              Join or form a team before submitting a project. Going solo means creating a team of 1.
+            </p>
+            {canCreate || canJoin ? (
+              <div className="mt-5 flex flex-wrap gap-2">
+                {canCreate && (
+                  <Button asChild size="sm" className="h-9 rounded-lg">
+                    <Link href="/portal/create">
+                      <Plus className="h-3.5 w-3.5" />
+                      Create a team
+                    </Link>
+                  </Button>
+                )}
+                {canJoin && (
+                  <Button asChild size="sm" variant="outline" className="h-9 rounded-lg">
+                    <Link href="/portal/join">
+                      <Search className="h-3.5 w-3.5" />
+                      Browse open teams
+                    </Link>
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <p className="mt-4 text-xs text-[#8f7f66]">Team formation is currently closed by the organizers.</p>
             )}
-            {teamJoiningOpen && !portalData.timeline.teamFormationLocked && (
-              <Button asChild size="sm" variant="outline">
-                <Link href="/portal/join">Browse Open Teams</Link>
-              </Button>
-            )}
+          </Card>
+          <div className="lg:order-1">
+            <DeliverablesCard />
           </div>
-        </section>
+        </div>
       ) : isMlTeam ? (
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-7 space-y-4">
-            <h2 className="text-base font-semibold">Your project goes on Kaggle</h2>
-            <p className="text-sm text-muted-foreground max-w-[60ch]">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <Card className="p-5 sm:p-6">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#f8cf96]/30 bg-[#f8cf96]/10 text-[#f8cf96]">
+              <Trophy className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <h2 className="mt-4 text-base font-semibold text-foreground">Your project goes on Kaggle</h2>
+            <p className="mt-1 max-w-[60ch] text-[13px] leading-relaxed text-[#bfa988]">
               {team.name} is on the Machine Learning challenge. ML projects are scored on the Kaggle
               competition, so there is nothing to submit on this portal. Make sure your team&apos;s
               Kaggle entries are made from the IDs saved on the Tracks page.
             </p>
-            <div className="flex flex-wrap gap-3">
-              <Button asChild size="sm">
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Button asChild size="sm" className="h-9 rounded-lg">
                 <a href={KAGGLE_COMPETITION_URL} target="_blank" rel="noopener noreferrer">
-                  Open the Kaggle competition <ExternalLink className="h-3 w-3" />
+                  Open the Kaggle competition
+                  <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               </Button>
-              <Button asChild size="sm" variant="outline">
+              <Button asChild size="sm" variant="outline" className="h-9 rounded-lg">
                 <Link href="/portal/tracks">Kaggle IDs on Tracks</Link>
               </Button>
             </div>
-          </div>
-          <aside className="lg:col-span-5 lg:border-l lg:border-border lg:pl-8 space-y-4">
-            <h2 className="text-base font-semibold">Team status</h2>
-            <dl className="border-y border-border divide-y divide-border text-sm">
-              <div className="py-3 flex items-center justify-between gap-2">
-                <dt className="text-muted-foreground">Track</dt>
-                <dd className="font-medium">{trackLabel}</dd>
-              </div>
-              <div className="py-3 flex items-center justify-between gap-2">
-                <dt className="text-muted-foreground">Leader Kaggle ID</dt>
-                <dd className={leaderMissingKaggle ? "font-medium text-destructive" : "font-medium text-emerald-400"}>
-                  {leaderMissingKaggle ? "Missing" : "Saved"}
-                </dd>
-              </div>
-            </dl>
-          </aside>
-        </section>
+          </Card>
+          <Card className="p-5 sm:p-6">
+            <h2 className="text-sm font-semibold text-foreground">Team status</h2>
+            <div className="mt-4">
+              <KeyValueList
+                rows={[
+                  { label: "Team", value: team.name },
+                  { label: "Track", value: trackLabel },
+                  {
+                    label: "Leader Kaggle ID",
+                    value: (
+                      <span className={leaderMissingKaggle ? "text-[#f4a58c]" : "text-[#8fcf9a]"}>
+                        {leaderMissingKaggle ? "Missing" : "Saved"}
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+            </div>
+          </Card>
+        </div>
       ) : (
         <>
-          {/* Closed / Upcoming / Locked Banner */}
-          {!isWindowOpen && (
-            <Alert variant={isSubmissionLocked ? "destructive" : "default"}>
-              {isSubmissionLocked ? (
-                <Lock className="h-4 w-4" />
-              ) : (
-                <Clock className="h-4 w-4 text-[#e2822f]" />
+          {(!isWindowOpen || prereqBlocked) && (
+            <div className="space-y-3">
+              {!isWindowOpen && (
+                <Notice
+                  tone={isSubmissionLocked ? "danger" : "info"}
+                  icon={isSubmissionLocked ? Lock : Clock}
+                  title={
+                    isSubmissionLocked
+                      ? "Project submissions are locked"
+                      : submissionWindow?.mode === "scheduled_upcoming"
+                        ? "Submission window is scheduled"
+                        : "Submission window is not open yet"
+                  }
+                >
+                  <p>{submissionWindow?.reason}</p>
+                  {submissionWindow?.scheduleEnabled && (
+                    <p className="mt-1 font-mono text-xs text-[#8f7f66]">
+                      {formatIstDateTime(submissionWindow.startAt)} &rarr; {formatIstDateTime(submissionWindow.endAt)}
+                    </p>
+                  )}
+                </Notice>
               )}
-              <AlertTitle>
-                {isSubmissionLocked
-                  ? "Project Submissions Are Locked"
-                  : submissionWindow?.mode === "scheduled_upcoming"
-                    ? "Scheduled Submission Window"
-                    : "Submission Window Not Open Yet"}
-              </AlertTitle>
-              <AlertDescription className="space-y-1.5">
-                <p>{submissionWindow?.reason}</p>
-                {submissionWindow?.scheduleEnabled && (
-                  <p className="font-mono text-xs text-muted-foreground">
-                    Window: {formatIstDateTime(submissionWindow.startAt)} &rarr;{" "}
-                    {formatIstDateTime(submissionWindow.endAt)}
-                  </p>
-                )}
-              </AlertDescription>
-            </Alert>
+
+              {/* SWE theme (or track) still missing: show it now so teams fix it before the window opens */}
+              {prereqBlocked && (
+                <Notice
+                  tone={isWindowOpen ? "danger" : "warning"}
+                  icon={AlertTriangle}
+                  title="Choose your SWE track and theme first"
+                  action={
+                    <Button asChild size="sm" variant="outline" className="h-9 rounded-lg">
+                      <Link href="/portal/tracks">
+                        Go to Tracks
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </Button>
+                  }
+                >
+                  {blockedReason}
+                </Notice>
+              )}
+            </div>
           )}
 
-          {/* SWE theme (or track) still missing: show it now so teams fix it before the window opens */}
-          {prereqBlocked && (
-            <Alert variant={isWindowOpen ? "destructive" : "default"}>
-              <AlertTriangle className="h-4 w-4" />
-              <AlertTitle>Choose your SWE track and theme first</AlertTitle>
-              <AlertDescription className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <span>{blockedReason}</span>
-                <Button asChild size="sm" variant="outline" className="shrink-0">
-                  <Link href="/portal/tracks">Go to Tracks</Link>
-                </Button>
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {/* Closed & Nothing Submitted Preview */}
           {!isWindowOpen && !savedSub ? (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              <section className="lg:col-span-7 space-y-4">
-                <h2 className="text-base font-semibold">What you&apos;ll submit</h2>
-                <p className="text-sm text-muted-foreground">
-                  Any member of {team.name} can submit once the window opens. Get these ready now:
-                </p>
-                <ol className="border-y border-border divide-y divide-border text-sm">
-                  <li className="py-3.5 flex items-start gap-3">
-                    <FileText className="h-4 w-4 text-[#e2822f] mt-0.5 shrink-0" aria-hidden="true" />
-                    <div>
-                      <p className="font-medium">Project title, tech stack &amp; description</p>
-                      <p className="text-xs text-muted-foreground">
-                        Title up to 100 characters, an optional one-line tagline, and a description of
-                        30 to 3000 characters.
-                      </p>
-                    </div>
-                  </li>
-                  <li className="py-3.5 flex items-start gap-3">
-                    <FolderGit2 className="h-4 w-4 text-[#e2822f] mt-0.5 shrink-0" aria-hidden="true" />
-                    <div>
-                      <p className="font-medium">Public GitHub Repository / Folder URL</p>
-                      <p className="text-xs text-muted-foreground">
-                        Ensure your repository is set to Public so automated verification returns HTTP 200.
-                      </p>
-                    </div>
-                  </li>
-                  <li className="py-3.5 flex items-start gap-3">
-                    <Video className="h-4 w-4 text-[#e2822f] mt-0.5 shrink-0" aria-hidden="true" />
-                    <div>
-                      <p className="font-medium">YouTube Demo Video Link</p>
-                      <p className="text-xs text-muted-foreground">
-                        Public or Unlisted walkthrough demonstrating your working build.
-                      </p>
-                    </div>
-                  </li>
-                  <li className="py-3.5 flex items-start gap-3">
-                    <Activity className="h-4 w-4 text-[#e2822f] mt-0.5 shrink-0" aria-hidden="true" />
-                    <div>
-                      <p className="font-medium">Link Ping Check</p>
-                      <p className="text-xs text-muted-foreground">
-                        Real-time ping confirms judges can reach every link without 404 or private-access errors.
-                      </p>
-                    </div>
-                  </li>
-                </ol>
-              </section>
-
-              <aside className="lg:col-span-5 lg:border-l lg:border-border lg:pl-8 space-y-4">
-                <h2 className="text-base font-semibold">Current Team Status</h2>
-                <dl className="border-y border-border divide-y divide-border text-sm">
-                  <div className="py-3 flex items-center justify-between gap-2">
-                    <dt className="text-muted-foreground">Team</dt>
-                    <dd className="font-medium">
-                      {team.name} <span className="font-mono text-xs text-muted-foreground">({team.team_code})</span>
-                    </dd>
-                  </div>
-                  <div className="py-3 flex items-center justify-between gap-2">
-                    <dt className="text-muted-foreground">Track</dt>
-                    <dd className="font-medium">
-                      {trackLabel}
-                    </dd>
-                  </div>
-                  <div className="py-3 flex items-center justify-between gap-2">
-                    <dt className="text-muted-foreground">Window Status</dt>
-                    <dd className="font-mono text-xs">{statusBadge.label}</dd>
-                  </div>
-                </dl>
-              </aside>
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+              <DeliverablesCard teamName={team.name} />
+              <Card className="p-5 sm:p-6">
+                <h2 className="text-sm font-semibold text-foreground">Team status</h2>
+                <div className="mt-4">
+                  <KeyValueList
+                    rows={[
+                      { label: "Team", value: team.name },
+                      { label: "Code", value: team.team_code, mono: true },
+                      { label: "Track", value: trackLabel },
+                      { label: "Window", value: status.label },
+                    ]}
+                  />
+                </div>
+              </Card>
             </div>
           ) : (
-            /* Open Submission Workspace OR Locked Read-Only Receipt */
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-              <section className="lg:col-span-7 space-y-5">
-                <form onSubmit={handleSaveSubmission} className="space-y-5">
-                  {formError && (
-                    <Alert variant="destructive">
-                      <AlertTriangle className="h-4 w-4" />
-                      <AlertDescription>{formError}</AlertDescription>
-                    </Alert>
-                  )}
+            /* Open submission workspace, or the locked read-only receipt */
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+              <form onSubmit={handleSaveSubmission} className="space-y-4">
+                {formError && (
+                  <Notice tone="danger" icon={AlertTriangle} title="Could not save">
+                    {formError}
+                  </Notice>
+                )}
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="sub-title">Project Title *</Label>
-                    <Input
-                      id="sub-title"
-                      required
-                      minLength={3}
-                      maxLength={100}
-                      placeholder="e.g. Arrakis Telemetry Router"
-                      disabled={isReadOnly || prereqBlocked || saving}
-                      value={projectTitle}
-                      onChange={(e) => setProjectTitle(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="sub-tagline">One-line Tagline</Label>
+                <Card>
+                  <CardHeader title="Project" description="What you built, in your own words." />
+                  <div className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
+                    <Field htmlFor="sub-title" label="Project title" className="sm:col-span-2">
+                      <Input
+                        id="sub-title"
+                        required
+                        minLength={3}
+                        maxLength={100}
+                        placeholder="e.g. Arrakis Telemetry Router"
+                        disabled={fieldDisabled}
+                        value={projectTitle}
+                        onChange={(e) => setProjectTitle(e.target.value)}
+                        className={FIELD_CLASS}
+                      />
+                    </Field>
+                    <Field htmlFor="sub-tagline" label="Tagline" optional>
                       <Input
                         id="sub-tagline"
                         maxLength={140}
                         placeholder="Real-time disaster mesh routing"
-                        disabled={isReadOnly || prereqBlocked || saving}
+                        disabled={fieldDisabled}
                         value={tagline}
                         onChange={(e) => setTagline(e.target.value)}
+                        className={FIELD_CLASS}
                       />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="sub-stack">Tech Stack *</Label>
+                    </Field>
+                    <Field htmlFor="sub-stack" label="Tech stack">
                       <Input
                         id="sub-stack"
                         required
                         minLength={2}
                         maxLength={250}
                         placeholder="Next.js, PyTorch, Supabase, Redis"
-                        disabled={isReadOnly || prereqBlocked || saving}
+                        disabled={fieldDisabled}
                         value={techStack}
                         onChange={(e) => setTechStack(e.target.value)}
+                        className={FIELD_CLASS}
                       />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <Label htmlFor="sub-desc">Project Description *</Label>
-                      <span className="font-mono text-[11px] text-muted-foreground">
-                        {description.length}/3000
-                      </span>
-                    </div>
-                    <Textarea
-                      id="sub-desc"
-                      required
-                      minLength={30}
-                      maxLength={3000}
-                      rows={5}
-                      placeholder="Explain the problem statement, architecture, key features implemented during HackIEEE, and how judges can test it..."
-                      disabled={isReadOnly || prereqBlocked || saving}
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                    />
-                  </div>
-
-                  <div className="space-y-4 border-t border-border pt-5">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="sub-github" className="flex items-center gap-1.5">
-                        <FolderGit2 className="h-3.5 w-3.5 text-[#e2822f]" />
-                        Public GitHub Repository / Folder URL *
-                      </Label>
-                      <Input
-                        id="sub-github"
-                        type="url"
+                    </Field>
+                    <Field
+                      htmlFor="sub-desc"
+                      label="Description"
+                      counter={`${description.length}/3000`}
+                      className="sm:col-span-2"
+                    >
+                      <Textarea
+                        id="sub-desc"
                         required
-                        placeholder="https://github.com/your-org/your-public-repo"
-                        disabled={isReadOnly || prereqBlocked || saving}
-                        value={githubUrl}
-                        onChange={(e) => setGithubUrl(e.target.value)}
+                        minLength={30}
+                        maxLength={3000}
+                        rows={6}
+                        placeholder="Explain the problem statement, architecture, key features implemented during HackIEEE, and how judges can test it..."
+                        disabled={fieldDisabled}
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        className={TEXTAREA_CLASS}
                       />
-                      <p className="text-xs text-muted-foreground">
-                        Must be a public repository or subfolder link (`/tree/main/...`).
-                      </p>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="sub-youtube" className="flex items-center gap-1.5">
-                        <Video className="h-3.5 w-3.5 text-[#e2822f]" />
-                        YouTube Demo Video URL *
-                      </Label>
-                      <Input
-                        id="sub-youtube"
-                        type="url"
-                        required
-                        placeholder="https://www.youtube.com/watch?v=..."
-                        disabled={isReadOnly || prereqBlocked || saving}
-                        value={youtubeUrl}
-                        onChange={(e) => setYoutubeUrl(e.target.value)}
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        Use a Public or Unlisted YouTube demo link (`youtube.com` or `youtu.be`).
-                      </p>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="sub-live" className="flex items-center gap-1.5">
-                        <Globe className="h-3.5 w-3.5 text-[#e2822f]" />
-                        Live Deployment / Prototype URL (Optional)
-                      </Label>
-                      <Input
-                        id="sub-live"
-                        type="url"
-                        placeholder="https://your-project.vercel.app"
-                        disabled={isReadOnly || prereqBlocked || saving}
-                        value={liveDemoUrl}
-                        onChange={(e) => setLiveDemoUrl(e.target.value)}
-                      />
-                    </div>
-
+                    </Field>
                   </div>
+                </Card>
 
-                  {!isReadOnly && (
-                    <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Card>
+                  <CardHeader title="Links" description="Judges open these, so check they work before you submit." />
+                  <div className="grid gap-5 p-5 sm:p-6">
+                    {[
+                      {
+                        id: "sub-github",
+                        label: "Public GitHub repository",
+                        icon: FolderGit2,
+                        required: true,
+                        placeholder: "https://github.com/your-org/your-public-repo",
+                        hint: "Must be a public repository or subfolder link (/tree/main/...).",
+                        value: githubUrl,
+                        onChange: setGithubUrl,
+                      },
+                      {
+                        id: "sub-youtube",
+                        label: "YouTube demo video",
+                        icon: Video,
+                        required: true,
+                        placeholder: "https://www.youtube.com/watch?v=...",
+                        hint: "Use a public or unlisted YouTube link (youtube.com or youtu.be).",
+                        value: youtubeUrl,
+                        onChange: setYoutubeUrl,
+                      },
+                      {
+                        id: "sub-live",
+                        label: "Live deployment or prototype",
+                        icon: Globe,
+                        required: false,
+                        placeholder: "https://your-project.vercel.app",
+                        hint: undefined,
+                        value: liveDemoUrl,
+                        onChange: setLiveDemoUrl,
+                      },
+                    ].map(({ id, label, icon: Icon, required, placeholder, hint, value, onChange }) => (
+                      <Field key={id} htmlFor={id} label={label} optional={!required} hint={hint}>
+                        <div className="relative">
+                          <Icon
+                            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8f7f66]"
+                            aria-hidden="true"
+                          />
+                          <Input
+                            id={id}
+                            type="url"
+                            required={required}
+                            placeholder={placeholder}
+                            disabled={fieldDisabled}
+                            value={value}
+                            onChange={(e) => onChange(e.target.value)}
+                            className={cn(FIELD_CLASS, "pl-9")}
+                          />
+                        </div>
+                      </Field>
+                    ))}
+                  </div>
+                </Card>
+
+                {!isReadOnly && (
+                  <div className="flex flex-col gap-3 rounded-xl border border-[#f8cf96]/25 bg-[#1d150e] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-[13px] text-[#bfa988]">
+                      {savedSub
+                        ? "Saving replaces your team's current submission."
+                        : "Run the link check, then submit for your team."}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
                       <Button
                         type="button"
                         variant="outline"
+                        size="sm"
+                        className="h-9 rounded-lg"
                         disabled={pinging || saving || prereqBlocked}
                         onClick={handlePingLinks}
                       >
-                        <Radio className="h-4 w-4" />
-                        {pinging ? "Pinging Links..." : "Ping & Verify Links"}
+                        <Radio className="h-3.5 w-3.5" />
+                        {pinging ? "Checking links..." : "Check links"}
                       </Button>
-                      <Button type="submit" disabled={saving || pinging || prereqBlocked}>
-                        <Save className="h-4 w-4" />
-                        {saving
-                          ? "Saving Submission..."
-                          : savedSub
-                            ? "Update Submission"
-                            : "Submit Project"}
+                      <Button
+                        type="submit"
+                        size="sm"
+                        className="h-9 rounded-lg px-4"
+                        disabled={saving || pinging || prereqBlocked}
+                      >
+                        {saving ? "Saving..." : savedSub ? "Update submission" : "Submit project"}
                       </Button>
                     </div>
-                  )}
-                </form>
-              </section>
-
-              {/* Right Column: Live Ping Telemetry + Submission Receipt */}
-              <aside className="lg:col-span-5 lg:border-l lg:border-border lg:pl-8 space-y-8">
-                <section className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-base font-semibold">Live Link Ping Checks</h2>
-                    {savedSub?.last_verified_at && (
-                      <span className="font-mono text-[10px] text-muted-foreground">
-                        Checked
-                      </span>
-                    )}
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    Server verification confirms your GitHub repository is public and your YouTube
-                    demo link resolves cleanly.
-                  </p>
+                )}
+              </form>
 
-                  <div className="border-y border-border divide-y divide-border">
-                    <PingStatusRow label="GitHub Repository" ping={pingResults?.github} />
-                    <PingStatusRow label="YouTube Demo" ping={pingResults?.youtube} />
+              <aside className="space-y-4">
+                <Card>
+                  <CardHeader
+                    title="Link checks"
+                    description="Confirms your repository is public and your demo opens."
+                    aside={
+                      savedSub?.last_verified_at ? (
+                        <span className="shrink-0 font-mono text-[11px] text-[#8f7f66]">Checked</span>
+                      ) : undefined
+                    }
+                  />
+                  <ul className="divide-y divide-[#2c2217] px-5 pb-2 pt-2 sm:px-6">
+                    <PingStatusRow label="GitHub repository" ping={pingResults?.github} />
+                    <PingStatusRow label="YouTube demo" ping={pingResults?.youtube} />
                     {(liveDemoUrl.trim() || pingResults?.liveDemo) && (
-                      <PingStatusRow label="Live Deployment" ping={pingResults?.liveDemo} />
+                      <PingStatusRow label="Live deployment" ping={pingResults?.liveDemo} />
+                    )}
+                  </ul>
+                </Card>
+
+                <Card>
+                  <CardHeader title="Receipt" />
+                  <div className="space-y-4 p-5 pt-4 sm:p-6 sm:pt-4">
+                    {savedSub ? (
+                      <>
+                        <p className="flex items-center gap-2 text-[13px] text-[#8fcf9a]">
+                          <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          Recorded for {team.name}
+                        </p>
+                        <KeyValueList
+                          rows={[
+                            { label: "Track", value: trackLabel },
+                            { label: "Last updated", value: formatIstDateTime(savedSub.updated_at) },
+                            { label: "Updated by", value: savedSub.submitted_by_name || "Teammate" },
+                          ]}
+                        />
+                        <SubmissionHistory version={savedSub.updated_at} />
+                        <div className="flex flex-wrap gap-2">
+                          {[
+                            { href: savedSub.github_url, label: "GitHub" },
+                            { href: savedSub.youtube_url, label: "YouTube" },
+                            ...(savedSub.live_demo_url ? [{ href: savedSub.live_demo_url, label: "Live app" }] : []),
+                          ].map((link) => (
+                            <Button key={link.label} asChild size="sm" variant="outline" className="h-8 rounded-lg">
+                              <a href={link.href} target="_blank" rel="noopener noreferrer">
+                                {link.label}
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            </Button>
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-[13px] leading-relaxed text-[#8f7f66]">
+                        Nothing submitted yet for {team.name}. Fill in the form and submit while the
+                        window is open.
+                      </p>
                     )}
                   </div>
-                </section>
-
-                <section className="space-y-3">
-                  <h2 className="text-base font-semibold">Submission Receipt</h2>
-                  {savedSub ? (
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-2 text-xs text-emerald-400">
-                        <CheckCircle2 className="h-4 w-4 shrink-0" />
-                        <span>Recorded for {team.name}</span>
-                      </div>
-
-                      <dl className="border-y border-border divide-y divide-border text-xs">
-                        <div className="py-2.5 flex items-center justify-between gap-2">
-                          <dt className="text-muted-foreground">Track</dt>
-                          <dd className="font-medium">
-                            {trackLabel}
-                          </dd>
-                        </div>
-                        <div className="py-2.5 flex items-center justify-between gap-2">
-                          <dt className="text-muted-foreground">Last Updated</dt>
-                          <dd className="font-mono text-right">{formatIstDateTime(savedSub.updated_at)}</dd>
-                        </div>
-                        <div className="py-2.5 flex items-center justify-between gap-2">
-                          <dt className="text-muted-foreground">Updated By</dt>
-                          <dd className="font-medium">{savedSub.submitted_by_name || "Teammate"}</dd>
-                        </div>
-                      </dl>
-
-                      <SubmissionHistory version={savedSub.updated_at} />
-
-                      <div className="flex flex-wrap gap-2">
-                        <Button asChild size="sm" variant="outline">
-                          <a href={savedSub.github_url} target="_blank" rel="noopener noreferrer">
-                            GitHub <ExternalLink className="h-3 w-3" />
-                          </a>
-                        </Button>
-                        <Button asChild size="sm" variant="outline">
-                          <a href={savedSub.youtube_url} target="_blank" rel="noopener noreferrer">
-                            YouTube <ExternalLink className="h-3 w-3" />
-                          </a>
-                        </Button>
-                        {savedSub.live_demo_url && (
-                          <Button asChild size="sm" variant="outline">
-                            <a href={savedSub.live_demo_url} target="_blank" rel="noopener noreferrer">
-                              Live App <ExternalLink className="h-3 w-3" />
-                            </a>
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-xs text-muted-foreground border-t border-border pt-4">
-                      No project submitted yet for {team.name}. Complete the form and click Submit
-                      Project while the window is open.
-                    </p>
-                  )}
-                </section>
+                </Card>
               </aside>
             </div>
           )}

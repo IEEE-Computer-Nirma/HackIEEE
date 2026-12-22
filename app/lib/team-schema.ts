@@ -174,6 +174,27 @@ const trackIdSchema = z
 export const DEV_TRACK_THEMES = ["healthcare", "sustainability", "fintech"] as const;
 export type DevTrackTheme = (typeof DEV_TRACK_THEMES)[number];
 
+/** SWE sub-themes: wording mirrors the Tracks page. A SWE team must pick exactly one. */
+export const DEV_TRACK_THEME_DETAILS: Record<DevTrackTheme, { title: string; summary: string }> = {
+  healthcare: {
+    title: "Healthcare & Accessibility",
+    summary:
+      "Developing inclusive software and assistive technologies for differently abled citizens.",
+  },
+  sustainability: {
+    title: "Sustainability & CleanTech",
+    summary:
+      "Building analytics tools to audit environmental impact and suggest data-driven decarbonization strategies for businesses.",
+  },
+  fintech: {
+    title: "FinTech & Market Intelligence",
+    summary:
+      "Leveraging AI to analyze market dynamics, track volatility drivers, and uncover anomaly insights in financial markets.",
+  },
+};
+
+export const SWE_THEME_REQUIRED_ERROR = "Choose one SWE theme for your team.";
+
 const optionalKaggleFieldSchema = z
   .string()
   .trim()
@@ -223,6 +244,7 @@ export const createTeamSchema = z.object({
     .max(350, "Description must be 350 characters or fewer"),
   trackId: trackIdSchema,
   track: z.enum(["ML", "SWE"]).nullable().optional(),
+  devTheme: z.enum(DEV_TRACK_THEMES).nullable().optional(),
   kaggleId: optionalKaggleFieldSchema,
   leaderKaggleId: optionalKaggleFieldSchema,
   trackPreference: z.string().trim().max(100).optional().or(z.literal("")),

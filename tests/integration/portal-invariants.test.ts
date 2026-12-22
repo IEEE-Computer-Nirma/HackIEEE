@@ -315,10 +315,21 @@ describe("Portal Integration & Security Invariants", () => {
     expect(mockState.rpcCalls).toHaveLength(0);
   });
 
+  it("rejects a SWE track selection without a theme", async () => {
+    const res = await updateTeam(
+      new NextRequest("http://localhost:3000/api/teams/team-1", {
+        method: "PATCH",
+        body: JSON.stringify({ trackId: "22222222-2222-4222-8222-222222222222" }),
+      }),
+      { params: Promise.resolve({ id: "team-1" }) }
+    );
+    expect(res.status).toBe(400);
+  });
+
   it("persists an open track selection through the team update RPC", async () => {
     const req = new NextRequest("http://localhost:3000/api/teams/team-1", {
       method: "PATCH",
-      body: JSON.stringify({ trackId: "22222222-2222-4222-8222-222222222222" }),
+      body: JSON.stringify({ trackId: "22222222-2222-4222-8222-222222222222", devTheme: "fintech" }),
     });
 
     const res = await updateTeam(req, { params: Promise.resolve({ id: "team-1" }) });

@@ -150,6 +150,14 @@ export function releaseSound() {
   apply();
 }
 
+export function pauseSound() {
+  starting = false;
+  if (music) {
+    music.pause();
+    music.volume(0);
+  }
+}
+
 export function setSound(next: boolean) {
   // Inside the click: this is what lets a blocked context start.
   if (next) void howler?.Howler.ctx?.resume().catch(() => {});

@@ -58,6 +58,7 @@ import { cn } from "@/lib/utils";
 import { usePortal } from "./PortalProvider";
 import DeadlineCountdown from "./DeadlineCountdown";
 import TutorialModal from "./TutorialModal";
+import TrackReminder, { getTrackReminderKind } from "./TrackReminder";
 import InviteNotifications from "./InviteNotifications";
 
 const ROUTE_TITLES: Record<string, string> = {
@@ -199,13 +200,17 @@ export default function PortalShell({ children }: { children: React.ReactNode })
       (!team.checklist?.hasTrack || team.checklist?.leaderMissingKaggle)
   );
   const trackBadge = isLocked ? "Locked" : isTrackActionNeeded ? "!" : undefined;
-  const isMlTeam =
-    resolveSubmissionEligibility({
-      trackSlug: team?.track?.slug,
-      requiresKaggle: team?.track?.requires_kaggle,
-      trackPreference: team?.track_preference,
-      devTheme: team?.dev_theme,
-    }).kind === "ml";
+  const eligibility = resolveSubmissionEligibility({
+    trackSlug: team?.track?.slug,
+    requiresKaggle: team?.track?.requires_kaggle,
+    trackPreference: team?.track_preference,
+    devTheme: team?.dev_theme,
+  });
+  const isMlTeam = eligibility.kind === "ml";
+  const trackReminderKind =
+    team && trackSelectionOpen && !isLocked
+      ? getTrackReminderKind(eligibility, Boolean(team.checklist?.leaderMissingKaggle))
+      : null;
   const submissionBadge = isMlTeam
     ? "Kaggle"
     : submissionWindow?.locked
@@ -587,6 +592,11 @@ export default function PortalShell({ children }: { children: React.ReactNode })
       </div>
 
       <TutorialModal open={tutorialOpen} onDismiss={dismissTutorial} />
+      <TrackReminder
+        kind={trackReminderKind}
+        isLeader={isLeader}
+        suppressed={tutorialOpen || pathname === "/portal/tracks" || pathname === "/portal/create"}
+      />
     </div>
   );
 }
