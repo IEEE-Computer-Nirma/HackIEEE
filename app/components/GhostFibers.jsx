@@ -1073,6 +1073,8 @@ const GhostFibers = ({
         gl.deleteFramebuffer(target.framebuffer);
       });
       [dots, dust, bright, down, up, composite].forEach(entry => gl.deleteProgram(entry.program));
+      // Browsers allow only a few contexts at once. (Still connected: React's dev remount.)
+      if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
   }, []);
 
