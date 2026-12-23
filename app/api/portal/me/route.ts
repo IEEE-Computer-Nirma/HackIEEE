@@ -65,10 +65,8 @@ export async function GET(req: NextRequest) {
   }
 
   const effectiveLockDate = resolveEffectiveTeamLockDate(portalConfig.lock_at);
-
-  const deadlinePassed = isPortalDeadlinePassed(effectiveLockDate);
-  const teamFormationLocked =
-    portalFlags.teamLocked || deadlinePassed || Boolean(currentTeam?.is_locked);
+  // Locking follows the PORTAL_STAGE flag only; the lock date is shown as the schedule.
+  const teamFormationLocked = portalFlags.teamLocked || Boolean(currentTeam?.is_locked);
   const submissionWindow = resolveSubmissionWindowState({
     manualOpen: portalFlags.portalStage === "submissions",
     manualLock: portalFlags.portalStage === "locked",
