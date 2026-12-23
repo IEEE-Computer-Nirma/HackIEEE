@@ -4,8 +4,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import Navbar from "./components/Navbar";
 import {
-  authNavMode,
-  getFallbackAuthNavMode,
+  getAuthNavMode,
   type AuthNavMode,
 } from "./flags";
 import PageTransition from "./components/PageTransition";
@@ -147,12 +146,7 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  let navMode: AuthNavMode = getFallbackAuthNavMode();
-  try {
-    navMode = await authNavMode();
-  } catch {
-    navMode = getFallbackAuthNavMode();
-  }
+  const navMode: AuthNavMode = await getAuthNavMode();
 
   return (
     <html lang="en" suppressHydrationWarning>

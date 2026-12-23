@@ -3,11 +3,11 @@ import type { User } from "@supabase/supabase-js";
 import {
   getSupabaseAdminClient,
   getSupabaseSSRClient,
-  getSupabaseServerClient,
 } from "@/app/lib/supabase/server";
 import {
   CACHE_KEYS,
   CACHE_TTLS,
+  getCachedAuthUser,
   getCachedRegistrationByEmail,
   shouldRunThrottledTask,
 } from "@/app/lib/db-cache";
@@ -71,18 +71,27 @@ export async function requireVerifiedParticipant(req?: NextRequest): Promise<Por
   const authHeader = req?.headers.get("authorization");
   if (authHeader?.startsWith("Bearer ")) {
     const token = authHeader.replace("Bearer ", "").trim();
-    const supabaseTokenClient = getSupabaseServerClient();
-    const { data, error } = await supabaseTokenClient.auth.getUser(token);
-    if (!error && data?.user) {
-      verifiedUser = data.user;
+    const { user } = await getCachedAuthUser(token);
+    if (user) {
+      verifiedUser = user;
     }
   }
 
   if (!verifiedUser) {
     const supabaseSSR = await getSupabaseSSRClient();
-    const { data, error } = await supabaseSSR.auth.getUser();
-    if (!error && data?.user) {
-      verifiedUser = data.user;
+    const { data: sessionData } = await supabaseSSR.auth.getSession();
+    const accessToken = sessionData?.session?.access_token;
+    if (accessToken) {
+      const { user } = await getCachedAuthUser(accessToken);
+      if (user) {
+        verifiedUser = user;
+      }
+    }
+    if (!verifiedUser) {
+      const { data, error } = await supabaseSSR.auth.getUser();
+      if (!error && data?.user) {
+        verifiedUser = data.user;
+      }
     }
   }
 

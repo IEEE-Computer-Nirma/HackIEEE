@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import HeroTitle from "./HeroTitle";
 import SmoothLink from "./SmoothLink";
-import { authNavMode, getFallbackAuthNavMode } from "../flags";
+import { getAuthNavMode } from "../flags";
 
 /* The TechX 2564 logo exactly as supplied (1362 x 589),
    CSS sets the height (.hero-collab__logo--techx). */
@@ -51,17 +51,9 @@ function Decorations() {
 }
 
 export default async function Hero() {
-  let registrationActive = false;
-  let loginActive = false;
-  try {
-    const mode = await authNavMode();
-    registrationActive = mode === "registration_only" || mode === "both";
-    loginActive = mode === "login_only" || mode === "both";
-  } catch {
-    const fallbackMode = getFallbackAuthNavMode();
-    registrationActive = fallbackMode === "registration_only" || fallbackMode === "both";
-    loginActive = fallbackMode === "login_only" || fallbackMode === "both";
-  }
+  const mode = await getAuthNavMode();
+  const registrationActive = mode === "registration_only" || mode === "both";
+  const loginActive = mode === "login_only" || mode === "both";
 
   const currentYear = 2027;
   return (

@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdminClient, getSupabaseServerClient } from "@/app/lib/supabase/server";
+import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
 import {
   CACHE_KEYS,
+  CACHE_TAGS,
   CACHE_TTLS,
   getCachedActiveTracks,
   getCachedAdminRegistrations,
   getCachedAdminUser,
+  getCachedAuthUser,
+  readThroughCache,
   shouldRunThrottledTask,
 } from "@/app/lib/db-cache";
 
@@ -38,10 +41,9 @@ export async function GET(req: NextRequest) {
     }
 
     const token = authHeader.replace("Bearer ", "").trim();
-    const supabaseUser = getSupabaseServerClient();
-    const { data: userData, error: userError } = await supabaseUser.auth.getUser(token);
+    const { user: verifiedUser, error: userError } = await getCachedAuthUser(token);
 
-    if (userError || !userData?.user?.email) {
+    if (userError || !verifiedUser?.email) {
       return NextResponse.json(
         {
           success: false,
@@ -51,7 +53,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const userEmail = userData.user.email.toLowerCase().trim();
+    const userEmail = verifiedUser.email.toLowerCase().trim();
 
     // 2. Cached Whitelist Verification against admin_users table
     const adminRecord = await getCachedAdminUser(userEmail);
@@ -135,164 +137,149 @@ export async function GET(req: NextRequest) {
 
     results = results.slice(0, limit);
 
-    const portalSummaries = new Map<number, {
+    // Cached portal summaries (team_members, project_submissions, team_invites)
+    // so non-manual refreshes hit zero Supabase DB queries on cache hits.
+    interface CachedPortalSummaryEntry {
       team: Record<string, unknown>;
       role: string;
       submission: Record<string, unknown> | null;
-    }>();
-    let portalDataAvailable = true;
-    const registrationIds = results.map((row) => row.id).filter(Number.isFinite);
-    const idChunks: number[][] = [];
-    for (let index = 0; index < registrationIds.length; index += 250) {
-      idChunks.push(registrationIds.slice(index, index + 250));
+      pendingInvites: number | null;
+    }
+    interface CachedPortalSummaries {
+      portalDataAvailable: boolean;
+      byRegistrationId: Record<string, CachedPortalSummaryEntry>;
     }
 
-    const membershipResults = await Promise.all(
-      idChunks.map((ids) =>
-        supabaseAdmin
-          .from("team_members")
-          .select(
-            // `*` keeps this query working before supabase/dev-themes-schema.sql adds `dev_theme`.
-            "registration_row_id, role, team:team_id(*)"
-          )
-          .in("registration_row_id", ids)
-      )
-    );
+    const { data: portalSummaryData } = await readThroughCache<CachedPortalSummaries>({
+      key: CACHE_KEYS.adminPortalSummaries,
+      tag: CACHE_TAGS.adminPortalSummaries,
+      ttlSeconds: CACHE_TTLS.adminRegistrationsSeconds,
+      bypassCache,
+      fetcher: async () => {
+        const [tracks, membershipResult, submissionResult, inviteResult] = await Promise.all([
+          getCachedActiveTracks(),
+          supabaseAdmin
+            .from("team_members")
+            .select(
+              // `*` keeps this query working before supabase/dev-themes-schema.sql adds `dev_theme`.
+              "registration_row_id, role, team:team_id(*)"
+            )
+            .limit(5000),
+          supabaseAdmin
+            .from("project_submissions")
+            .select(
+              "team_id, project_title, tagline, description, tech_stack, github_url, youtube_url, live_demo_url, ping_results, last_verified_at, submitted_at, updated_at, submitted_by_name"
+            )
+            .limit(2000),
+          supabaseAdmin
+            .from("team_invites")
+            .select("team_id")
+            .eq("direction", "invite")
+            .eq("status", "pending")
+            .limit(5000),
+        ]);
 
-    // Resolve each team's track (track_id first, legacy preference second) and SWE theme.
-    // Preferences are stored as "ML", "SWE" or "SWE/<theme>".
-    const tracks = await getCachedActiveTracks();
-    const resolveTrack = (team: Record<string, unknown>) => {
-      const trackId = team.track_id ? String(team.track_id) : null;
-      const rawPreference = String(team.track_preference || "").trim();
-      const preference = rawPreference.toLowerCase();
-      const preferenceSlug = preference.split("/")[0];
-      const track =
-        (trackId ? tracks.find((t) => t.id === trackId) : undefined) ??
-        (preferenceSlug ? tracks.find((t) => t.slug.toLowerCase() === preferenceSlug) : undefined);
-      const trackSlug = track?.slug.toLowerCase() ?? (preferenceSlug || null);
+        const resolveTrack = (team: Record<string, unknown>) => {
+          const trackId = team.track_id ? String(team.track_id) : null;
+          const rawPreference = String(team.track_preference || "").trim();
+          const preference = rawPreference.toLowerCase();
+          const preferenceSlug = preference.split("/")[0];
+          const track =
+            (trackId ? tracks.find((t) => t.id === trackId) : undefined) ??
+            (preferenceSlug ? tracks.find((t) => t.slug.toLowerCase() === preferenceSlug) : undefined);
+          const trackSlug = track?.slug.toLowerCase() ?? (preferenceSlug || null);
 
-      const storedTheme = String(team.dev_theme || "");
-      const devTheme =
-        trackSlug !== "swe"
-          ? null
-          : storedTheme === "healthcare" || storedTheme === "sustainability" || storedTheme === "fintech"
-            ? storedTheme
-            : preference.includes("health")
-              ? "healthcare"
-              : preference.includes("sustain")
-                ? "sustainability"
-                : preference.includes("fintech")
-                  ? "fintech"
-                  : null;
+          const storedTheme = String(team.dev_theme || "");
+          const devTheme =
+            trackSlug !== "swe"
+              ? null
+              : storedTheme === "healthcare" || storedTheme === "sustainability" || storedTheme === "fintech"
+                ? storedTheme
+                : preference.includes("health")
+                  ? "healthcare"
+                  : preference.includes("sustain")
+                    ? "sustainability"
+                    : preference.includes("fintech")
+                      ? "fintech"
+                      : null;
 
-      return {
-        track_name: track?.name ?? (rawPreference || null),
-        track_slug: trackSlug,
-        dev_theme: devTheme,
-      };
-    };
+          return {
+            track_name: track?.name ?? (rawPreference || null),
+            track_slug: trackSlug,
+            dev_theme: devTheme,
+          };
+        };
 
-    const teamIds = new Set<string>();
-    for (const membershipResult of membershipResults) {
-      if (membershipResult.error) {
-        portalDataAvailable = false;
-        console.error("[Admin API] Failed loading participant team summaries:", membershipResult.error);
-        continue;
-      }
-      for (const membership of membershipResult.data || []) {
-        const relatedTeam = membership.team as
-          | Record<string, unknown>
-          | Record<string, unknown>[]
-          | null;
-        const team = Array.isArray(relatedTeam) ? relatedTeam[0] : relatedTeam;
-        const registrationId = Number(membership.registration_row_id);
-        if (!team || !Number.isFinite(registrationId)) continue;
-        const teamId = String(team.id);
-        teamIds.add(teamId);
-        portalSummaries.set(registrationId, {
-          team: {
-            id: team.id,
-            name: team.name,
-            team_code: team.team_code,
-            track_preference: team.track_preference ?? null,
-            track_id: team.track_id ?? null,
-            member_count: team.member_count,
-            max_members: team.max_members,
-            is_locked: team.is_locked ?? false,
-            created_at: team.created_at ?? null,
-            ...resolveTrack(team),
-          },
-          role: String(membership.role || "member"),
-          submission: null,
-        });
-      }
-    }
+        let portalDataAvailable = true;
+        let invitationSummaryAvailable = true;
 
-    const teamIdList = Array.from(teamIds);
-    let invitationSummaryAvailable = true;
-    const submissionResults = await Promise.all(
-      Array.from({ length: Math.ceil(teamIdList.length / 250) }, (_, chunkIndex) =>
-        supabaseAdmin
-          .from("project_submissions")
-          .select(
-            "team_id, project_title, tagline, description, tech_stack, github_url, youtube_url, live_demo_url, ping_results, last_verified_at, submitted_at, updated_at, submitted_by_name"
-          )
-          .in("team_id", teamIdList.slice(chunkIndex * 250, (chunkIndex + 1) * 250))
-      )
-    );
-    const submissionsByTeam = new Map<string, Record<string, unknown>>();
-    for (const submissionResult of submissionResults) {
-      if (submissionResult.error) {
-        portalDataAvailable = false;
-        console.error("[Admin API] Failed loading participant submission summaries:", submissionResult.error);
-        continue;
-      }
-      for (const submission of submissionResult.data || []) {
-        submissionsByTeam.set(String(submission.team_id), submission as Record<string, unknown>);
-      }
-    }
+        const submissionsByTeam = new Map<string, Record<string, unknown>>();
+        if (submissionResult.error) {
+          portalDataAvailable = false;
+          console.error("[Admin API] Failed loading participant submission summaries:", submissionResult.error);
+        } else {
+          for (const submission of submissionResult.data || []) {
+            submissionsByTeam.set(String(submission.team_id), submission as Record<string, unknown>);
+          }
+        }
 
-    const pendingInviteResults = await Promise.all(
-      Array.from({ length: Math.ceil(teamIdList.length / 250) }, (_, chunkIndex) =>
-        supabaseAdmin
-          .from("team_invites")
-          .select("team_id")
-          .in("team_id", teamIdList.slice(chunkIndex * 250, (chunkIndex + 1) * 250))
-          .eq("direction", "invite")
-          .eq("status", "pending")
-      )
-    );
-    const pendingInvitesByTeam = new Map<string, number>();
-    for (const inviteResult of pendingInviteResults) {
-      if (inviteResult.error) {
-        portalDataAvailable = false;
-        invitationSummaryAvailable = false;
-        console.error("[Admin API] Failed loading pending invitation summaries:", inviteResult.error);
-        continue;
-      }
-      for (const invite of inviteResult.data || []) {
-        const teamId = String(invite.team_id);
-        pendingInvitesByTeam.set(teamId, (pendingInvitesByTeam.get(teamId) || 0) + 1);
-      }
-    }
+        const pendingInvitesByTeam = new Map<string, number>();
+        if (inviteResult.error) {
+          portalDataAvailable = false;
+          invitationSummaryAvailable = false;
+          console.error("[Admin API] Failed loading pending invitation summaries:", inviteResult.error);
+        } else {
+          for (const invite of inviteResult.data || []) {
+            const teamId = String(invite.team_id);
+            pendingInvitesByTeam.set(teamId, (pendingInvitesByTeam.get(teamId) || 0) + 1);
+          }
+        }
 
-    const enrichedResults = results.map((row) => {
-      const portal = portalSummaries.get(row.id);
-      return {
-        ...row,
-        portalDataAvailable,
-        portalTeam: portal
-          ? {
-              ...portal,
-              submission: submissionsByTeam.get(String(portal.team.id)) ?? null,
+        const byRegistrationId: Record<string, CachedPortalSummaryEntry> = {};
+        if (membershipResult.error) {
+          portalDataAvailable = false;
+          console.error("[Admin API] Failed loading participant team summaries:", membershipResult.error);
+        } else {
+          for (const membership of membershipResult.data || []) {
+            const relatedTeam = membership.team as
+              | Record<string, unknown>
+              | Record<string, unknown>[]
+              | null;
+            const team = Array.isArray(relatedTeam) ? relatedTeam[0] : relatedTeam;
+            const registrationId = Number(membership.registration_row_id);
+            if (!team || !Number.isFinite(registrationId)) continue;
+            const teamId = String(team.id);
+            byRegistrationId[String(registrationId)] = {
+              team: {
+                id: team.id,
+                name: team.name,
+                team_code: team.team_code,
+                track_preference: team.track_preference ?? null,
+                track_id: team.track_id ?? null,
+                member_count: team.member_count,
+                max_members: team.max_members,
+                is_locked: team.is_locked ?? false,
+                created_at: team.created_at ?? null,
+                ...resolveTrack(team),
+              },
+              role: String(membership.role || "member"),
+              submission: submissionsByTeam.get(teamId) ?? null,
               pendingInvites: invitationSummaryAvailable
-                ? pendingInvitesByTeam.get(String(portal.team.id)) ?? 0
+                ? pendingInvitesByTeam.get(teamId) ?? 0
                 : null,
-            }
-          : null,
-      };
+            };
+          }
+        }
+
+        return { portalDataAvailable, byRegistrationId };
+      },
     });
+
+    const enrichedResults = results.map((row) => ({
+      ...row,
+      portalDataAvailable: portalSummaryData.portalDataAvailable,
+      portalTeam: portalSummaryData.byRegistrationId[String(row.id)] ?? null,
+    }));
 
     return NextResponse.json(
       {
@@ -300,7 +287,7 @@ export async function GET(req: NextRequest) {
         cacheSource,
         admin: {
           email: adminRecord.email,
-          fullName: adminRecord.full_name || userData.user.user_metadata?.full_name || "Organizer",
+          fullName: adminRecord.full_name || verifiedUser.user_metadata?.full_name || "Organizer",
           role: adminRecord.role || "organizer",
         },
         count: results.length,

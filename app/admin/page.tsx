@@ -197,6 +197,7 @@ export default function AdminDashboardPage() {
   const [lastSync, setLastSync] = React.useState<Date | null>(null);
   const [realtimeConnected, setRealtimeConnected] = React.useState(false);
   const registrationRequestId = React.useRef(0);
+  const lastSyncMsRef = React.useRef(0);
 
   // Selected participant for modal inspection
   const [selectedParticipant, setSelectedParticipant] = React.useState<Registration | null>(null);
@@ -258,7 +259,9 @@ export default function AdminDashboardPage() {
       if (json.admin) {
         setAdminProfile(json.admin);
       }
-      setLastSync(new Date());
+      const now = new Date();
+      lastSyncMsRef.current = now.getTime();
+      setLastSync(now);
     } catch (err: unknown) {
       if (requestId !== registrationRequestId.current) return;
       const msg = err instanceof Error ? err.message : "Network error";
@@ -298,7 +301,7 @@ export default function AdminDashboardPage() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event: AuthChangeEvent) => {
-      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+      if (event === "SIGNED_IN") {
         fetchRegistrations();
       } else if (event === "SIGNED_OUT") {
         setCurrentUserEmail(null);
@@ -318,13 +321,16 @@ export default function AdminDashboardPage() {
   React.useEffect(() => {
     if (!adminProfile) return;
 
+    const REALTIME_DEBOUNCE_MS = 5000;
+    const FOCUS_COOLDOWN_MS = 60_000;
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     const supabase = getSupabaseBrowserClient();
     const refreshRoster = () => {
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
-        fetchRegistrations(false, true);
-      }, 250);
+        // Use cached endpoint for automatic updates; only manual Refresh bypasses cache.
+        fetchRegistrations(false, false);
+      }, REALTIME_DEBOUNCE_MS);
     };
     const channel = supabase.channel("admin-realtime-portal");
     for (const table of ["registrations", "teams", "team_members", "team_invites", "project_submissions"]) {
@@ -332,19 +338,20 @@ export default function AdminDashboardPage() {
     }
     channel.subscribe((status: string) => {
       setRealtimeConnected(status === "SUBSCRIBED");
-      if (status === "SUBSCRIBED") refreshRoster();
     });
 
     const refreshWhenVisible = () => {
-      if (document.visibilityState === "visible") refreshRoster();
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastSyncMsRef.current < FOCUS_COOLDOWN_MS) return;
+      refreshRoster();
     };
     document.addEventListener("visibilitychange", refreshWhenVisible);
-    window.addEventListener("focus", refreshRoster);
+    window.addEventListener("focus", refreshWhenVisible);
 
     return () => {
       if (debounceTimer) clearTimeout(debounceTimer);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
-      window.removeEventListener("focus", refreshRoster);
+      window.removeEventListener("focus", refreshWhenVisible);
       supabase.removeChannel(channel);
     };
   }, [adminProfile, fetchRegistrations]);
