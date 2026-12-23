@@ -79,7 +79,7 @@ export const CACHE_TTLS = {
   registrationPositiveSeconds: 1800,
   registrationNegativeSeconds: 30,
   adminUserSeconds: 300,
-  adminRegistrationsSeconds: 300,
+  adminRegistrationsSeconds: 120,
   participantAccountSyncSeconds: 3600,
   adminLoginSyncSeconds: 900,
   jwtVerifySeconds: 600,
@@ -91,7 +91,6 @@ const inFlightRequests = new Map<string, Promise<unknown>>();
 const localThrottleMarkers = new Map<string, number>();
 const localNegativeCache = new Map<string, number>();
 const localJwtUserCache = new Map<string, { user: User; expiresAt: number }>();
-const localValueCache = new Map<string, { value: unknown; expiresAt: number }>();
 
 class DoNotCacheSignal<T> extends Error {
   readonly value: T;
@@ -171,10 +170,6 @@ export async function readThroughCache<T>(
   if (bypassCache) {
     const fresh = await withSingleFlight(`${key}:bypass`, fetcher);
     if (shouldCache(fresh)) {
-      setBoundedMapEntry(localValueCache, key, {
-        value: fresh,
-        expiresAt: Date.now() + ttlSeconds * 1000,
-      });
       if (redis) {
         try {
           if (fresh === null) {
@@ -199,14 +194,6 @@ export async function readThroughCache<T>(
     return { data: fresh, source: "db" };
   }
 
-  const localCached = localValueCache.get(key);
-  if (localCached && Date.now() < localCached.expiresAt) {
-    return { data: localCached.value as T, source: "nextjs-cache" };
-  }
-  if (localCached) {
-    localValueCache.delete(key);
-  }
-
   if (redis) {
     try {
       const cached = await redis.get<unknown>(key);
@@ -214,20 +201,12 @@ export async function readThroughCache<T>(
         if (isNullSentinel(cached)) {
           return { data: null as T, source: "redis" };
         }
-        setBoundedMapEntry(localValueCache, key, {
-          value: cached,
-          expiresAt: Date.now() + ttlSeconds * 1000,
-        });
         return { data: cached as T, source: "redis" };
       }
 
       const fresh = await withSingleFlight(key, async () => {
         const value = await fetcher();
         if (shouldCache(value)) {
-          setBoundedMapEntry(localValueCache, key, {
-            value,
-            expiresAt: Date.now() + ttlSeconds * 1000,
-          });
           try {
             if (value === null) {
               if (cacheNullTtlSeconds > 0) {
@@ -278,12 +257,6 @@ export async function readThroughCache<T>(
 
   try {
     const data = await withSingleFlight(key, cachedFn);
-    if (shouldCache(data)) {
-      setBoundedMapEntry(localValueCache, key, {
-        value: data,
-        expiresAt: Date.now() + ttlSeconds * 1000,
-      });
-    }
     return { data, source: "nextjs-cache" };
   } catch (err) {
     if (err instanceof DoNotCacheSignal) {
@@ -312,7 +285,6 @@ export async function invalidateCacheEntries(
     if (entry.key) {
       uniqueKeys.add(entry.key);
       localNegativeCache.delete(entry.key);
-      localValueCache.delete(entry.key);
     }
   }
 
@@ -904,7 +876,7 @@ export async function getCachedAdminRegistrations(
           "id, registration_id, email, full_name, phone, city, state, country, college_email, university, degree, branch, year_of_study, graduation_year, is_ieee_member, ieee_membership_number, is_ieee_cs_member, linkedin_url, github_url, hear_about, created_at, updated_at"
         )
         .order("created_at", { ascending: false })
-        .limit(1000);
+        .limit(5000);
 
       if (error) {
         fetchError = error.message;
