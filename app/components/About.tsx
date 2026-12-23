@@ -195,6 +195,39 @@ export default async function About() {
               <span className="text-[0.95rem] font-medium text-ink">IEEE CS SYP Micro Mentoring</span>
             </div>
           </div>
+
+          <h3 className="mono-meta mt-14 flex items-center justify-center gap-4 text-center text-[0.62rem] font-normal text-ink-3 md:mt-16 md:text-[0.7rem]">
+            <span className="h-px w-10 bg-line-strong md:w-20" />
+            In collaboration with
+            <span className="h-px w-10 bg-line-strong md:w-20" />
+          </h3>
+          <div className="org-logos mt-8 flex flex-col items-center justify-center gap-10 md:flex-row md:items-end md:gap-14 lg:gap-20">
+            <a
+              href="https://ieeenirma.org/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="org-item flex flex-col items-center gap-5 text-center"
+            >
+              {/* Full lockup; the day theme swaps in the dark-text version. */}
+              <Image
+                src="/organisers/ieee-sb-nirma-dark.png"
+                alt="IEEE Student Branch at Nirma University"
+                width={576}
+                height={154}
+                unoptimized
+                className="org-logo org-logo--night"
+              />
+              <Image
+                src="/organisers/ieee-sb-nirma.png"
+                alt="IEEE Student Branch at Nirma University"
+                width={576}
+                height={154}
+                unoptimized
+                className="org-logo org-logo--day"
+              />
+              <span className="text-[0.95rem] font-medium text-ink">IEEE Student Branch at Nirma University</span>
+            </a>
+          </div>
         </div>
 
         <div className="reveal mt-16 md:mt-24 max-w-3xl mx-auto flex flex-col gap-10 md:gap-14">
