@@ -5,7 +5,8 @@ import { PLACES, PRIZE_TRACKS, TOTAL_POOL, TRACK_POOL } from "../data/prizes";
 
 /* The prize money, drawn in sand. The same grains keep remixing themselves:
    the total, the two tracks, the four places, and back. A number at rest is
-   perfectly still; only the pointer stirs it.
+   perfectly still, with a little spice drifting off it; only the pointer
+   stirs it.
 
    The numbers are real text laid out by CSS, and prizeSandEngine.ts pours the
    sand over them. Without motion or WebGL the text itself is shown (see

@@ -72,6 +72,26 @@ const GRAIN_GLSL = /* glsl */ `
   }
 `;
 
+const FLOW_GLSL = /* glsl */ `
+  /* Curl of a few travelling waves: the sand swirls without bunching up. */
+  vec2 flow(vec2 p, float t) {
+    vec2 q = p * 0.0058;
+    float a = cos(q.x * 1.1 + q.y * 1.7 + t * 0.9);
+    float b = cos(q.x * -2.3 + q.y * 1.3 - t * 1.3);
+    float c = cos(q.x * 3.7 + q.y * 4.1 + t * 1.9);
+    return vec2(1.7 * a + 0.8 * b + 1.1 * c, -1.1 * a + 1.4 * b - 1.0 * c);
+  }
+`;
+
+const COLOR_GLSL = /* glsl */ `
+  vec3 sand(float l) {
+    vec3 c = mix(vec3(0.27, 0.12, 0.05), vec3(0.56, 0.26, 0.10), smoothstep(0.0, 0.28, l));
+    c = mix(c, vec3(0.89, 0.51, 0.18), smoothstep(0.22, 0.52, l));
+    c = mix(c, vec3(0.97, 0.81, 0.59), smoothstep(0.46, 0.78, l));
+    return mix(c, vec3(1.0, 0.95, 0.85), smoothstep(0.78, 1.05, l));
+  }
+`;
+
 /* The hover. Each grain carries its own speed: the pointer drags it along,
    the air curls it, and a soft spring brings it home. */
 const STIR_SHADER = /* glsl */ `
@@ -83,15 +103,7 @@ const STIR_SHADER = /* glsl */ `
   uniform float uStep;
 
   ${GRAIN_GLSL}
-
-  /* Curl of a few travelling waves: the sand swirls without bunching up. */
-  vec2 flow(vec2 p, float t) {
-    vec2 q = p * 0.0058;
-    float a = cos(q.x * 1.1 + q.y * 1.7 + t * 0.9);
-    float b = cos(q.x * -2.3 + q.y * 1.3 - t * 1.3);
-    float c = cos(q.x * 3.7 + q.y * 4.1 + t * 1.9);
-    return vec2(1.7 * a + 0.8 * b + 1.1 * c, -1.1 * a + 1.4 * b - 1.0 * c);
-  }
+  ${FLOW_GLSL}
 
   void main() {
     ivec2 cell = ivec2(gl_FragCoord.xy);
@@ -138,13 +150,7 @@ const VERTEX_SHADER = /* glsl */ `
   varying float vAlpha;
 
   ${GRAIN_GLSL}
-
-  vec3 sand(float l) {
-    vec3 c = mix(vec3(0.27, 0.12, 0.05), vec3(0.56, 0.26, 0.10), smoothstep(0.0, 0.28, l));
-    c = mix(c, vec3(0.89, 0.51, 0.18), smoothstep(0.22, 0.52, l));
-    c = mix(c, vec3(0.97, 0.81, 0.59), smoothstep(0.46, 0.78, l));
-    return mix(c, vec3(1.0, 0.95, 0.85), smoothstep(0.78, 1.05, l));
-  }
+  ${COLOR_GLSL}
 
   void main() {
     ivec2 cell = ivec2(gl_VertexID % ${SIDE}, gl_VertexID / ${SIDE});
@@ -170,6 +176,48 @@ const VERTEX_SHADER = /* glsl */ `
 
     gl_PointSize = (1.25 + 0.85 * g.seed.w + glint * 1.4) * uDpr;
     gl_Position = vec4(p.x / uView.x * 2.0 - 1.0, 1.0 - p.y / uView.y * 2.0, 0.0, 1.0);
+  }
+`;
+
+/* Spice in the air: extra grains that lift off the numbers and drift downwind
+   until they fade. The numbers underneath them do not move. */
+const SPICE_VERTEX = /* glsl */ `
+  uniform sampler2D tLight;
+  uniform float uDpr;
+  uniform float uSpice;
+
+  varying vec3 vColor;
+  varying float vAlpha;
+
+  ${GRAIN_GLSL}
+  ${FLOW_GLSL}
+  ${COLOR_GLSL}
+
+  void main() {
+    int n = int(float(gl_VertexID) * ${GRAINS}.0 / uSpice);
+    ivec2 cell = ivec2(n % ${SIDE}, n / ${SIDE});
+    Grain g = grain(cell);
+    vec4 state = texelFetch(tState, cell, 0);
+    float life = fract(uTime * (0.09 + 0.13 * g.seed.z) + g.seed.w);
+    vec2 p = g.at + state.xy;
+    p += life * uReach * (vec2(70.0 + 150.0 * g.seed.x, -16.0) + flow(p, uTime * 0.6) * 16.0);
+
+    vec3 suns = texelFetch(tLight, cell, 0).xyz;
+    float l = uTo < 0.5 ? suns.x : uTo < 1.5 ? suns.y : suns.z;
+    vColor = sand(l + (g.seed.z - 0.5) * 0.24);
+    vAlpha = g.alpha * (1.0 - g.air) * smoothstep(0.0, 0.06, life) * (1.0 - life);
+
+    // Mostly fine dust, with a few grains closer to the eye.
+    gl_PointSize = (1.25 + 0.85 * g.seed.w + 1.1 * pow(g.seed.y, 6.0)) * uDpr;
+    gl_Position = vec4(p.x / uView.x * 2.0 - 1.0, 1.0 - p.y / uView.y * 2.0, 0.0, 1.0);
+  }
+`;
+
+const COPY_SHADER = /* glsl */ `
+  uniform sampler2D tNumbers;
+
+  void main() {
+    gl_FragColor = texelFetch(tNumbers, ivec2(gl_FragCoord.xy), 0);
   }
 `;
 
@@ -316,6 +364,7 @@ export function startSand(scene: HTMLElement, stage: HTMLElement, mount: HTMLEle
   }
   renderer.setClearColor(0x000000, 0);
   const canvas = renderer.domElement;
+  canvas.style.cssText = "display:block;width:100%;height:100%";
   mount.appendChild(canvas);
 
   const shapes = new Float32Array(SIDE * SIDE * 4);
@@ -337,6 +386,12 @@ export function startSand(scene: HTMLElement, stage: HTMLElement, mount: HTMLEle
         depthBuffer: false,
       }),
   );
+  /* The numbers are drawn here, and only again when their sand moves. */
+  const picture = new THREE.WebGLRenderTarget(1, 1, {
+    minFilter: THREE.NearestFilter,
+    magFilter: THREE.NearestFilter,
+    depthBuffer: false,
+  });
   const canStir =
     renderer.extensions.has("EXT_color_buffer_float") || renderer.extensions.has("EXT_color_buffer_half_float");
 
@@ -349,6 +404,8 @@ export function startSand(scene: HTMLElement, stage: HTMLElement, mount: HTMLEle
     uView: { value: new THREE.Vector2(1, 1) },
     uReach: { value: 1 },
     uDpr: { value: 1 },
+    uSpice: { value: 1 },
+    tNumbers: { value: picture.texture },
     uTime: { value: 0 },
     uFrom: { value: -1 },
     uTo: { value: 0 },
@@ -391,6 +448,31 @@ export function startSand(scene: HTMLElement, stage: HTMLElement, mount: HTMLEle
   stirWorld.add(sheet);
   const camera = new THREE.Camera();
 
+  /* What the visitor sees: the picture of the numbers, then the spice. */
+  const copyMaterial = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: STIR_VERTEX,
+    fragmentShader: COPY_SHADER,
+    blending: THREE.NoBlending,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const backdrop = new THREE.Mesh(stirGeometry, copyMaterial);
+  backdrop.frustumCulled = false;
+  const spiceMaterial = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: SPICE_VERTEX,
+    fragmentShader: FRAGMENT_SHADER,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const spiceGeometry = new THREE.BufferGeometry();
+  const spice = new THREE.Points(spiceGeometry, spiceMaterial);
+  spice.frustumCulled = false;
+  const view = new THREE.Scene();
+  view.add(backdrop, spice);
+
   const numbers = (kind: string) => Array.from(stage.querySelectorAll<HTMLElement>(`[data-sand="${kind}"]`));
 
   let disposed = false;
@@ -401,7 +483,7 @@ export function startSand(scene: HTMLElement, stage: HTMLElement, mount: HTMLEle
   let last = 0;
   let rested = 0;
   let untouched = SETTLE_SECONDS;
-  let stale = true; // the canvas no longer shows the current state
+  let stale = true; // the picture no longer shows the current state
   let pours = 0;
   let resizeTimer = 0;
   const bounds = { width: 0, height: 0 };
@@ -463,12 +545,11 @@ export function startSand(scene: HTMLElement, stage: HTMLElement, mount: HTMLEle
 
     bounds.width = origin.width;
     bounds.height = origin.height;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    renderer.setPixelRatio(dpr);
-    renderer.setSize(origin.width, origin.height);
     const reach = Math.min(1, Math.max(0.4, origin.width / 1440));
-    uniforms.uDpr.value = dpr;
     uniforms.uReach.value = reach;
+    // Larger numbers leave more air to fill.
+    uniforms.uSpice.value = Math.round(4000 + 13000 * (reach - 0.4));
+    spiceGeometry.setDrawRange(0, uniforms.uSpice.value);
     uniforms.uRadius.value = 60 + 50 * reach;
     uniforms.uView.value.set(origin.width, origin.height);
     for (const texture of textures) texture.needsUpdate = true;
@@ -521,6 +602,43 @@ export function startSand(scene: HTMLElement, stage: HTMLElement, mount: HTMLEle
     uniforms.tState.value = state.texture;
   };
 
+  const draw = () => {
+    // Numbers at rest are a still picture; only the spice is drawn anew.
+    const mixing = uniforms.uMix.value < 1;
+    if (stale || mixing) {
+      renderer.setRenderTarget(picture);
+      renderer.render(sandWorld, camera);
+      renderer.setRenderTarget(null);
+    }
+    stale = mixing; // one more frame, once it has landed
+    renderer.render(view, camera);
+  };
+
+  /* One canvas pixel for each screen pixel the canvas covers. The browser has
+     to say how many: off by one, it would stretch the canvas and smear every
+     grain. Phones with more than two pixels per point get two. */
+  const sharpen = new ResizeObserver(([entry]) => {
+    const dpr = window.devicePixelRatio || 1;
+    const exact = entry.devicePixelContentBoxSize?.[0];
+    const shrink = Math.min(1, 2 / dpr);
+    // Emulated screens in dev tools report points here, hence the check.
+    const pixels = (points: number, told = 0) =>
+      Math.round((Math.abs(told - points * dpr) < 2 ? told : points * dpr) * shrink);
+    const width = pixels(entry.contentRect.width, exact?.inlineSize);
+    const height = pixels(entry.contentRect.height, exact?.blockSize);
+    if (!width || !height || (canvas.width === width && canvas.height === height)) return;
+    renderer.setSize(width, height, false);
+    picture.setSize(width, height);
+    uniforms.uDpr.value = dpr * shrink;
+    stale = true;
+    if (ready) draw();
+  });
+  try {
+    sharpen.observe(canvas, { box: "device-pixel-content-box" });
+  } catch {
+    sharpen.observe(canvas); // Safari
+  }
+
   const frame = (now: number) => {
     raf = 0;
     if (!visible || disposed) return;
@@ -529,16 +647,13 @@ export function startSand(scene: HTMLElement, stage: HTMLElement, mount: HTMLEle
     if (dt > 0) {
       if (begun) remix(dt);
       untouched = pointer.over ? 0 : untouched + dt;
+      uniforms.uTime.value += dt;
       if (canStir && untouched < SETTLE_SECONDS) {
-        uniforms.uTime.value += dt;
         stir(dt);
         stale = true;
       }
     }
-    // Sand at rest is a still picture, so it is left as it is.
-    const mixing = uniforms.uMix.value < 1;
-    if (stale || mixing) renderer.render(sandWorld, camera);
-    stale = mixing; // one more frame, once it has landed
+    draw();
     raf = requestAnimationFrame(frame);
   };
   const wake = () => {
@@ -600,11 +715,11 @@ export function startSand(scene: HTMLElement, stage: HTMLElement, mount: HTMLEle
     if (disposed) return;
     await breathe();
     if (disposed) return;
-    const compiled = [renderer.compileAsync(sandWorld, camera)];
+    const compiled = [renderer.compileAsync(view, camera)];
     await breathe();
     if (disposed) return;
     renderer.setRenderTarget(state);
-    compiled.push(renderer.compileAsync(stirWorld, camera));
+    compiled.push(renderer.compileAsync(stirWorld, camera), renderer.compileAsync(sandWorld, camera));
     renderer.setRenderTarget(null);
     await Promise.all([pour(), ...compiled]);
     if (disposed) return;
@@ -622,6 +737,7 @@ export function startSand(scene: HTMLElement, stage: HTMLElement, mount: HTMLEle
     onScreen.disconnect();
     inView.disconnect();
     resize.disconnect();
+    sharpen.disconnect();
     scene.removeEventListener("pointermove", onPointer);
     scene.removeEventListener("pointerdown", onPointer);
     scene.removeEventListener("pointerup", onPointerUp);
@@ -631,10 +747,14 @@ export function startSand(scene: HTMLElement, stage: HTMLElement, mount: HTMLEle
     for (const texture of textures) texture.dispose();
     state.dispose();
     nextState.dispose();
+    picture.dispose();
     sandGeometry.dispose();
     stirGeometry.dispose();
+    spiceGeometry.dispose();
     sandMaterial.dispose();
     stirMaterial.dispose();
+    copyMaterial.dispose();
+    spiceMaterial.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
     canvas.remove();
