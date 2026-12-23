@@ -196,8 +196,9 @@ export default function AdminDashboardPage() {
   const [refreshing, setRefreshing] = React.useState(false);
   const [lastSync, setLastSync] = React.useState<Date | null>(null);
   const [realtimeConnected, setRealtimeConnected] = React.useState(false);
+  const [hasPendingUpdates, setHasPendingUpdates] = React.useState(false);
   const registrationRequestId = React.useRef(0);
-  const lastSyncMsRef = React.useRef(0);
+  const initialLoadStartedRef = React.useRef(false);
 
   // Selected participant for modal inspection
   const [selectedParticipant, setSelectedParticipant] = React.useState<Registration | null>(null);
@@ -260,8 +261,8 @@ export default function AdminDashboardPage() {
         setAdminProfile(json.admin);
       }
       const now = new Date();
-      lastSyncMsRef.current = now.getTime();
       setLastSync(now);
+      setHasPendingUpdates(false);
     } catch (err: unknown) {
       if (requestId !== registrationRequestId.current) return;
       const msg = err instanceof Error ? err.message : "Network error";
@@ -279,6 +280,7 @@ export default function AdminDashboardPage() {
   // Check initial session & listen for auth state changes
   React.useEffect(() => {
     const initAuth = async () => {
+      initialLoadStartedRef.current = true;
       const supabase = getSupabaseBrowserClient();
       if (typeof window !== "undefined") {
         const urlParams = new URLSearchParams(window.location.search);
@@ -302,12 +304,17 @@ export default function AdminDashboardPage() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event: AuthChangeEvent) => {
       if (event === "SIGNED_IN") {
-        fetchRegistrations();
+        if (!initialLoadStartedRef.current) {
+          fetchRegistrations();
+        }
+        initialLoadStartedRef.current = false;
       } else if (event === "SIGNED_OUT") {
+        initialLoadStartedRef.current = false;
         setCurrentUserEmail(null);
         setAdminProfile(null);
         setRegistrations([]);
         setFilteredRegistrations([]);
+        setHasPendingUpdates(false);
         setSessionChecked(true);
       }
     });
@@ -317,44 +324,26 @@ export default function AdminDashboardPage() {
     };
   }, [fetchRegistrations]);
 
-  // Refresh organizer roster and participant portal summaries on relevant changes.
+  // Listen for relevant DB changes and flag "Updates available" instead of auto-polling Supabase.
   React.useEffect(() => {
     if (!adminProfile) return;
 
-    const REALTIME_DEBOUNCE_MS = 5000;
-    const FOCUS_COOLDOWN_MS = 60_000;
-    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     const supabase = getSupabaseBrowserClient();
-    const refreshRoster = () => {
-      if (debounceTimer) clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(() => {
-        // Use cached endpoint for automatic updates; only manual Refresh bypasses cache.
-        fetchRegistrations(false, false);
-      }, REALTIME_DEBOUNCE_MS);
+    const markUpdatesAvailable = () => {
+      setHasPendingUpdates(true);
     };
     const channel = supabase.channel("admin-realtime-portal");
     for (const table of ["registrations", "teams", "team_members", "team_invites", "project_submissions"]) {
-      channel.on("postgres_changes", { event: "*", schema: "public", table }, refreshRoster);
+      channel.on("postgres_changes", { event: "*", schema: "public", table }, markUpdatesAvailable);
     }
     channel.subscribe((status: string) => {
       setRealtimeConnected(status === "SUBSCRIBED");
     });
 
-    const refreshWhenVisible = () => {
-      if (document.visibilityState !== "visible") return;
-      if (Date.now() - lastSyncMsRef.current < FOCUS_COOLDOWN_MS) return;
-      refreshRoster();
-    };
-    document.addEventListener("visibilitychange", refreshWhenVisible);
-    window.addEventListener("focus", refreshWhenVisible);
-
     return () => {
-      if (debounceTimer) clearTimeout(debounceTimer);
-      document.removeEventListener("visibilitychange", refreshWhenVisible);
-      window.removeEventListener("focus", refreshWhenVisible);
       supabase.removeChannel(channel);
     };
-  }, [adminProfile, fetchRegistrations]);
+  }, [adminProfile]);
 
   // ── Google OAuth Sign-in Handler ──
   const handleGoogleSignIn = async () => {
@@ -576,11 +565,22 @@ export default function AdminDashboardPage() {
           <div className="flex items-center gap-3 flex-shrink-0">
             <span className="flex items-center gap-2 text-xs text-zinc-400" aria-live="polite">
               <span
-                className={cn("h-2 w-2 rounded-full", realtimeConnected ? "bg-emerald-500" : "bg-amber-500")}
+                className={cn(
+                  "h-2 w-2 rounded-full",
+                  hasPendingUpdates
+                    ? "bg-amber-400 animate-pulse"
+                    : realtimeConnected
+                      ? "bg-emerald-500"
+                      : "bg-amber-500"
+                )}
                 aria-hidden="true"
               />
               <span className="hidden sm:inline">
-                {realtimeConnected ? "Live" : "Reconnecting"}
+                {hasPendingUpdates
+                  ? "Updates available"
+                  : realtimeConnected
+                    ? "Live"
+                    : "Reconnecting"}
                 {lastSync &&
                   `, synced ${lastSync.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`}
               </span>
@@ -589,12 +589,26 @@ export default function AdminDashboardPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => fetchRegistrations(true)}
-              disabled={loading || refreshing}
-              className="text-xs h-8 px-2.5 sm:px-3 border-zinc-800"
+              onClick={() => {
+                if (!hasPendingUpdates && realtimeConnected && !authError) return;
+                fetchRegistrations(true);
+              }}
+              disabled={loading || refreshing || (!hasPendingUpdates && realtimeConnected && !authError)}
+              className={cn(
+                "text-xs h-8 px-2.5 sm:px-3 border-zinc-800",
+                hasPendingUpdates && "border-amber-500/50 text-amber-200 hover:bg-amber-950/40"
+              )}
             >
               <RefreshCw className={cn("sm:mr-1.5 h-3.5 w-3.5", refreshing && "animate-spin")} />
-              <span className="hidden sm:inline">{refreshing ? "Refreshing" : "Refresh"}</span>
+              <span className="hidden sm:inline">
+                {refreshing
+                  ? "Refreshing"
+                  : hasPendingUpdates
+                    ? "Refresh updates"
+                    : !realtimeConnected || authError
+                      ? "Refresh"
+                      : "Up to date"}
+              </span>
             </Button>
           </div>
         </header>

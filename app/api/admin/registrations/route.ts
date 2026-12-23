@@ -87,8 +87,8 @@ export async function GET(req: NextRequest) {
     const search = url.searchParams.get("search")?.trim().toLowerCase();
     const college = url.searchParams.get("college")?.trim();
     const membership = url.searchParams.get("membership")?.trim().toLowerCase();
-    const rawLimit = Number.parseInt(url.searchParams.get("limit") || "2000", 10);
-    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : 2000;
+    const rawLimit = Number.parseInt(url.searchParams.get("limit") || "1000", 10);
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : 1000;
     const bypassCache = url.searchParams.get("refresh") === "1";
 
     // 4. Cached Registrations Roster Read (filters applied in memory)
@@ -164,19 +164,19 @@ export async function GET(req: NextRequest) {
               // `*` keeps this query working before supabase/dev-themes-schema.sql adds `dev_theme`.
               "registration_row_id, role, team:team_id(*)"
             )
-            .limit(5000),
+            .limit(1000),
           supabaseAdmin
             .from("project_submissions")
             .select(
               "team_id, project_title, tagline, description, tech_stack, github_url, youtube_url, live_demo_url, ping_results, last_verified_at, submitted_at, updated_at, submitted_by_name"
             )
-            .limit(2000),
+            .limit(500),
           supabaseAdmin
             .from("team_invites")
             .select("team_id")
             .eq("direction", "invite")
             .eq("status", "pending")
-            .limit(5000),
+            .limit(1000),
         ]);
 
         const resolveTrack = (team: Record<string, unknown>) => {
