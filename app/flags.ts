@@ -1,11 +1,61 @@
 import { flag } from "flags/next";
 import { vercelAdapter } from "@flags-sdk/vercel";
+import { cookies } from "next/headers";
 import {
   resolveSubmissionWindowState,
   type SubmissionWindowState,
 } from "@/app/lib/timeline-config";
 
 export type AuthNavMode = "registration_only" | "both" | "login_only" | "none";
+
+// Cache Vercel Flag evaluations for 2 minutes per warm instance (bypassed when
+// Vercel Toolbar overrides are active) to stay well within Vercel Free Plan quotas.
+const FLAG_CACHE_TTL_MS = 120_000;
+let cachedAuthNavMode: { value: AuthNavMode; expiresAt: number } | null = null;
+let pendingAuthNavMode: Promise<AuthNavMode> | null = null;
+let cachedPortalStage: { value: PortalStage; expiresAt: number } | null = null;
+let pendingPortalStage: Promise<PortalStage> | null = null;
+
+async function hasVercelFlagOverrideCookie(): Promise<boolean> {
+  try {
+    const cookieStore = await cookies();
+    return Boolean(cookieStore.get("vercel-flag-overrides")?.value);
+  } catch {
+    return false;
+  }
+}
+
+export async function getAuthNavMode(): Promise<AuthNavMode> {
+  const hasOverride = await hasVercelFlagOverrideCookie();
+  if (!hasOverride && cachedAuthNavMode && Date.now() < cachedAuthNavMode.expiresAt) {
+    return cachedAuthNavMode.value;
+  }
+
+  if (!hasOverride && pendingAuthNavMode) {
+    return pendingAuthNavMode;
+  }
+
+  const work = (async (): Promise<AuthNavMode> => {
+    try {
+      const value = await authNavMode();
+      if (!hasOverride) {
+        cachedAuthNavMode = { value, expiresAt: Date.now() + FLAG_CACHE_TTL_MS };
+      }
+      return value;
+    } catch {
+      const fallback = getFallbackAuthNavMode();
+      if (!hasOverride) {
+        cachedAuthNavMode = { value: fallback, expiresAt: Date.now() + FLAG_CACHE_TTL_MS };
+      }
+      return fallback;
+    }
+  })().finally(() => {
+    if (!hasOverride) pendingAuthNavMode = null;
+  });
+
+  if (!hasOverride) pendingAuthNavMode = work;
+  return work;
+}
 
 /**
  * Resolves local / environment fallback for AUTH_NAV_MODE.
@@ -39,26 +89,16 @@ export async function isRegistrationOpen(): Promise<boolean> {
   if (process.env.IS_REGISTRATION_ACTIVE === "false") {
     return false;
   }
-  try {
-    const mode = await authNavMode();
-    return mode === "registration_only" || mode === "both";
-  } catch {
-    const fallback = getFallbackAuthNavMode();
-    return fallback === "registration_only" || fallback === "both";
-  }
+  const mode = await getAuthNavMode();
+  return mode === "registration_only" || mode === "both";
 }
 
 /**
  * Helper to check if attendee login is currently open.
  */
 export async function isLoginOpen(): Promise<boolean> {
-  try {
-    const mode = await authNavMode();
-    return mode === "login_only" || mode === "both";
-  } catch {
-    const fallback = getFallbackAuthNavMode();
-    return fallback === "login_only" || fallback === "both";
-  }
+  const mode = await getAuthNavMode();
+  return mode === "login_only" || mode === "both";
 }
 
 /**
@@ -136,11 +176,35 @@ export const portalStageFlag = flag<PortalStage>({
 });
 
 export async function getPortalStage(): Promise<PortalStage> {
-  try {
-    return await portalStageFlag();
-  } catch {
-    return getFallbackPortalStage();
+  const hasOverride = await hasVercelFlagOverrideCookie();
+  if (!hasOverride && cachedPortalStage && Date.now() < cachedPortalStage.expiresAt) {
+    return cachedPortalStage.value;
   }
+
+  if (!hasOverride && pendingPortalStage) {
+    return pendingPortalStage;
+  }
+
+  const work = (async (): Promise<PortalStage> => {
+    try {
+      const value = await portalStageFlag();
+      if (!hasOverride) {
+        cachedPortalStage = { value, expiresAt: Date.now() + FLAG_CACHE_TTL_MS };
+      }
+      return value;
+    } catch {
+      const fallback = getFallbackPortalStage();
+      if (!hasOverride) {
+        cachedPortalStage = { value: fallback, expiresAt: Date.now() + FLAG_CACHE_TTL_MS };
+      }
+      return fallback;
+    }
+  })().finally(() => {
+    if (!hasOverride) pendingPortalStage = null;
+  });
+
+  if (!hasOverride) pendingPortalStage = work;
+  return work;
 }
 
 export async function isTeamCreationOpen(): Promise<boolean> {

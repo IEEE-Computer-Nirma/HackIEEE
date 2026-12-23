@@ -64,6 +64,7 @@ export default function PortalProvider({ children }: { children: React.ReactNode
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const profileRequestId = useRef(0);
   const teamsRequestId = useRef(0);
+  const lastRefreshMsRef = useRef(0);
 
   const fetchProfile = useCallback(async () => {
     const requestId = ++profileRequestId.current;
@@ -87,6 +88,7 @@ export default function PortalProvider({ children }: { children: React.ReactNode
         return;
       }
 
+      lastRefreshMsRef.current = Date.now();
       setAuthError(null);
       const nextData = json as PortalMePayload;
       setPortalData(nextData);
@@ -161,6 +163,8 @@ export default function PortalProvider({ children }: { children: React.ReactNode
 
     void hydrate();
 
+    const REALTIME_DEBOUNCE_MS = 3000;
+    const FOCUS_COOLDOWN_MS = 30_000;
     let realtimeDebounce: ReturnType<typeof setTimeout> | null = null;
     const supabase = getSupabaseBrowserClient();
     const refreshChangedData = () => {
@@ -170,22 +174,23 @@ export default function PortalProvider({ children }: { children: React.ReactNode
           void fetchProfile();
           void fetchTeams(false);
         }
-      }, 250);
+      }, REALTIME_DEBOUNCE_MS);
     };
     const channel = supabase.channel("portal-live-data");
-    for (const table of ["teams", "team_members", "team_invites", "project_submissions", "tracks", "portal_config"]) {
+    for (const table of ["teams", "team_members", "team_invites", "project_submissions"]) {
       channel.on("postgres_changes", { event: "*", schema: "public", table }, refreshChangedData);
     }
     channel
       .subscribe((status: string) => {
         if (active) {
           setRealtimeConnected(status === "SUBSCRIBED");
-          if (status === "SUBSCRIBED") refreshChangedData();
         }
       });
 
     const refreshWhenVisible = () => {
-      if (document.visibilityState === "visible") refreshChangedData();
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastRefreshMsRef.current < FOCUS_COOLDOWN_MS) return;
+      refreshChangedData();
     };
     document.addEventListener("visibilitychange", refreshWhenVisible);
     window.addEventListener("focus", refreshChangedData);
