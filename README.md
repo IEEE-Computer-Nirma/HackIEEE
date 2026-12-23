@@ -120,7 +120,7 @@ Feature flags control site functionality dynamically without requiring code chan
 > `PORTAL_STAGE` replaces the legacy `TEAM_CREATION_OPEN`, `TEAM_JOINING_OPEN`, `TEAM_LOCK_ACTIVE`, `TRACK_SELECTION_OPEN`, `SUBMISSION_WINDOW_OPEN` and `SUBMISSION_LOCK_ACTIVE` variables. They are only read when `PORTAL_STAGE` is unset, and then `SUBMISSION_WINDOW_OPEN=true` forces the `"submissions"` stage. Set `PORTAL_STAGE` explicitly (on Vercel as well as in `.env.local`) and delete the legacy variables. Without a Vercel Flags SDK key (`FLAGS`), as on localhost, every flag falls back to its environment variable.
 
 > [!TIP]
-> For exact resolution logic, 4-state behavior (`Hidden` · `To Be Unlocked` · `Unlocked` · `Locked`), phase recipes, and anti-patterns, see **[docs/wiki/Feature-Flags-and-Lifecycle-Playbook.md](docs/wiki/Feature-Flags-and-Lifecycle-Playbook.md)**.
+> For what each stage opens and locks, the steps for running the event, and common mistakes, see **[docs/wiki/Feature-Flags-and-Lifecycle-Playbook.md](docs/wiki/Feature-Flags-and-Lifecycle-Playbook.md)**.
 
 #### Navigation & Auth Flag Modes (`AUTH_NAV_MODE`)
 

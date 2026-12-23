@@ -1,203 +1,113 @@
 # Feature Flags & Portal Lifecycle Playbook
 
-This guide explains **every Vercel Feature Flag & environment toggle** in HackIEEE 2027 for **developers and organizers** — **the exact resolution logic** driving sidebar visibility and route gates, **step-by-step phase playbooks**, and **common mistakes to avoid**. (Note: Internal flag names and lock/unlock matrices are strictly for developers and never exposed on participant dashboards.)
+How to open, close and lock HackIEEE 2027 without touching code. Written for organizers and developers.
 
-> **Rule of thumb:** Manage all stage transitions and schedule dates in **Vercel Environment Variables** (or **Vercel Flags** via `/.well-known/vercel/flags`). **Never** modify Supabase database schemas (`supabase/teams-schema.sql`) just to extend, delay, open, or lock a hackathon phase.
+> **Status:** this page describes the `priyansh` branch ([PR #33](https://github.com/IEEE-Computer-Nirma/HackIEEE/pull/33)). Until it is merged, `main` still locks teams by itself when `portal_config.lock_at` passes, and closed portal pages still return 404.
 
----
-
-## 1. The Four Developer Lifecycle States (How Routes & Sidebar Behave)
-
-Every modular portal feature maps cleanly to one of four internal lifecycle states across the sidebar (`PortalShell.tsx`) and route guards (`layout.tsx` / API):
-
-| Internal State | Sidebar Item | Direct URL Route (`/portal/...`) | Participant Visibility | API Behavior |
-| :--- | :--- | :--- | :--- | :--- |
-| **Hidden / Closed (Flag OFF)** | Removed | Returns HTTP **404 (`notFound()`)** | Invisible to participants | Returns `403` / closed |
-| **Staged / Pending Window** | Removed | Returns HTTP **404 (`notFound()`)** | Hidden until launched | Returns `403` |
-| **Unlocked (Live)** | Visible (normal / count badge) | Full interactive workspace | Active feature tab | Allowed |
-| **Locked (Frozen)** | Visible with `Locked` badge | Read-only view (forms disabled, receipts visible) | Clear read-only lock banner | Mutations blocked (`403`) |
+> **Rule of thumb:** two flags run the event. `AUTH_NAV_MODE` decides who can register and sign in. `PORTAL_STAGE` decides what teams can do in the portal. Never edit the database to open, delay or lock a phase.
 
 ---
 
-## 2. Exact Resolution Logic
+## 1. `AUTH_NAV_MODE`: registration and login
 
-### A. Route & Navigation Flags
+| Value | `/register`, `/registration` | `/login`, `/portal` | Navbar |
+| :--- | :--- | :--- | :--- |
+| `"both"` | Open | Open | Login and Register |
+| `"registration_only"` (default) | Open | 404 | Register |
+| `"login_only"` | 404 | Open | Login |
+| `"none"` | 404 | 404 | Contact Us |
 
-Implemented across [`app/flags.ts`](../../app/flags.ts), [`src/middleware/portal-guards.ts`](../../src/middleware/portal-guards.ts), [`app/components/portal/PortalShell.tsx`](../../app/components/portal/PortalShell.tsx), and route `layout.tsx` files:
+- Registration follows this flag only. There is no automatic cutoff after the problem statements launch.
+- `IS_REGISTRATION_ACTIVE` is a legacy toggle. `"false"` always closes registration. `"true"` means `registration_only` when `AUTH_NAV_MODE` is unset.
 
-```ts
-// 1. Master Navigation & Auth Gate (app/flags.ts)
-//    "both"              -> /login, /register, /portal all open
-//    "registration_only" -> /register open; /login & /portal return 404
-//    "login_only"        -> /login & /portal open; /register returns 404
-//    "none"              -> /login, /register, /portal all return 404 (Navbar -> Contact Us)
-//    Note: Auto-cuts off registration 24h after NEXT_PUBLIC_PROBLEM_STATEMENT_DATE unless
-//          NEXT_PUBLIC_FORCE_REGISTRATION_OPEN="true".
+---
 
-// 2. Portal Team & Track Visibility Logic
-isTeamLocked = TEAM_LOCK_ACTIVE || isPortalDeadlinePassed(effectiveLockDate) || team.is_locked
+## 2. `PORTAL_STAGE`: what teams can do
 
-// Sidebar + Route Gates:
-Create a Team (/portal/create) : visible & open  <=>  TEAM_CREATION_OPEN && !isTeamLocked  (else 404 if !TEAM_CREATION_OPEN)
-Join a Team   (/portal/join)   : visible & open  <=>  TEAM_JOINING_OPEN  && !isTeamLocked  (else 404 if !TEAM_JOINING_OPEN)
-Tracks        (/portal/tracks) : visible & open  <=>  TRACK_SELECTION_OPEN                 (when !TRACK_SELECTION_OPEN && !isTeamLocked -> hidden in sidebar + 404)
-                               : read-only lock  <=>  isTeamLocked
-```
+| Stage | Create and join teams | Tracks | Submissions |
+| :--- | :--- | :--- | :--- |
+| `"team_formation"` (default) | Open | Open | Closed. The page shows what teams will submit. |
+| `"submissions"` | Locked | Locked | Open |
+| `"locked"` | Locked | Locked | Read-only. Saved projects stay visible. |
+| `"none"` | Closed | Closed | Closed |
 
-### B. Track & Kaggle Logic
+- **Locking follows the flag only.** `portal_config.lock_at` and `NEXT_PUBLIC_TEAM_LOCK_DATE` are dates shown in the portal header. They lock nothing.
+- A single team can also be locked on its own with `teams.is_locked`.
+- The server checks the stage before every change and answers `403` when the action is closed. Hiding a button is never the only protection.
 
-- **`SWE` Track (`requires_kaggle = false`):** All Kaggle UI inputs, sidebar text, roster table columns, and submission Kaggle fields are **completely hidden**.
-- **`ML` Track (`requires_kaggle = true`):** Team Leader Kaggle ID is **compulsory** (prompts via popup on track selection or team creation); teammate Kaggle IDs are **optional**.
+### What participants see when something is closed
 
-### C. Project Submissions State Machine
+Closed portal pages show a short notice inside the portal, not a 404.
 
-Implemented in `resolveSubmissionWindowState()` inside [`app/lib/timeline-config.ts`](../../app/lib/timeline-config.ts):
+| Menu item | Shown when |
+| :--- | :--- |
+| Overview, Profile Settings | Always |
+| My Team | The person is on a team |
+| Create a Team, Join a Team | The person has no team and the stage is `team_formation` |
+| Tracks | Track selection is open, teams are locked, or the team already has a track |
+| Submissions | Always. ML teams are pointed to Kaggle from there. |
+| Leader Console | The person leads the team |
 
-```ts
-// Evaluation priority order (highest to lowest):
-1. if (SUBMISSION_LOCK_ACTIVE === true)
-     -> mode = "locked"              // Sidebar + /portal/submissions open READ-ONLY (receipts preserved, edits blocked)
+---
 
-2. if (SUBMISSION_SCHEDULE_ENABLED === true) {
-     if (now > SUBMISSION_WINDOW_END)
-       -> mode = "locked"            // Auto-locked after end window; edits blocked, receipt stays visible
-     else if (now >= SUBMISSION_WINDOW_START && now <= SUBMISSION_WINDOW_END)
-       -> mode = "open"              // Submission form + GitHub/YouTube ping live
-     else if (SUBMISSION_WINDOW_OPEN === true)
-       -> mode = "open"              // Early manual organizer override
-     else
-       -> mode = "scheduled_upcoming"// Sidebar hidden + /portal/submissions 404 (not exposed to participants until open)
-   }
+## 3. Submissions schedule (optional)
 
-3. // Schedule disabled (default — 100% manual organizer control):
-   if (SUBMISSION_WINDOW_OPEN === true)
-     -> mode = "open"                // Submission form + GitHub/YouTube ping live
-   else
-     -> mode = "closed"              // Completely hidden everywhere (no sidebar item, 404 route, omitted on Overview)
-```
+`SUBMISSION_SCHEDULE_ENABLED=true` lets the clock open and close submissions between `SUBMISSION_WINDOW_START` and `SUBMISSION_WINDOW_END`. It is checked in this order (`resolveSubmissionWindowState()` in [`app/lib/timeline-config.ts`](https://github.com/IEEE-Computer-Nirma/HackIEEE/blob/main/app/lib/timeline-config.ts)):
 
 ```mermaid
 flowchart TD
-    A["Request / Portal Render"] --> B{"SUBMISSION_LOCK_ACTIVE?"}
-    B -- "true" --> LOCKED["LOCKED (Read-Only Receipt)"]
-    B -- "false" --> C{"SUBMISSION_SCHEDULE_ENABLED?"}
-    C -- "false" --> D{"SUBMISSION_WINDOW_OPEN?"}
-    D -- "true" --> OPEN["UNLOCKED (Submissions Live + Ping)"]
-    D -- "false" --> HIDDEN["HIDDEN (No Sidebar Item, 404 Route)"]
-    C -- "true" --> E{"Compare now vs START..END"}
-    E -- "After END" --> LOCKED
-    E -- "Inside START..END" --> OPEN
-    E -- "Before START & OPEN=true" --> OPEN
-    E -- "Before START & OPEN=false" --> UPCOMING["PENDING WINDOW (Hidden Sidebar, Route 404)"]
+    A["Is PORTAL_STAGE locked?"] -- "yes" --> LOCKED["Read-only"]
+    A -- "no" --> B{"SUBMISSION_SCHEDULE_ENABLED?"}
+    B -- "false" --> C{"PORTAL_STAGE = submissions?"}
+    C -- "yes" --> OPEN["Open"]
+    C -- "no" --> CLOSED["Closed"]
+    B -- "true" --> D{"Time now"}
+    D -- "after END" --> LOCKED
+    D -- "between START and END" --> OPEN
+    D -- "before START, stage = submissions" --> OPEN
+    D -- "before START, any other stage" --> UPCOMING["Closed, opening date shown"]
 ```
+
+The schedule only affects submissions. **It does not lock teams or tracks.** Set `PORTAL_STAGE="submissions"` for that.
 
 ---
 
-## 3. Complete Flag Reference
+## 4. Flag and variable reference
 
-### Auth, Registration & Brand Flags
-
-| Flag / Variable | Type | Default | Description |
+| Name | Type | Default | What it does |
 | :--- | :--- | :--- | :--- |
-| `AUTH_NAV_MODE` | String | `"registration_only"` | `"both"` · `"registration_only"` · `"login_only"` · `"none"`. Controls `/login`, `/register`, and `/portal`. |
-| `IS_REGISTRATION_ACTIVE` | Boolean | `true` | Legacy compatibility flag (`"false"` forces `AUTH_NAV_MODE="none"`). |
-| `NEXT_PUBLIC_PROBLEM_STATEMENT_DATE` | ISO Date | `"2026-12-20T00:00:00+05:30"` | Vault reveal time + triggers 24h post-launch registration cutoff. |
-| `NEXT_PUBLIC_FORCE_REGISTRATION_OPEN` | Boolean | `false` | Local/emergency bypass preventing automatic 24h registration cutoff. |
-| `SHOW_KIRO_COLLABORATION` | Boolean | `true` | Master toggle for KIRO supporter branding. |
-| `SHOW_KIRO_IN_NAV` / `_HERO` / `_ABOUT` | Boolean | `true` / `false` / `false` | Individual placement trials for KIRO supporter badge. |
+| `AUTH_NAV_MODE` | String | `"registration_only"` | Registration, login and portal access |
+| `PORTAL_STAGE` | String | `"team_formation"` | Teams, tracks and submissions |
+| `IS_REGISTRATION_ACTIVE` | Boolean | unset | Legacy registration toggle |
+| `NEXT_PUBLIC_PROBLEM_STATEMENT_DATE` | ISO date | `2026-12-20T00:00:00+05:30` | When the problem statement vault opens |
+| `NEXT_PUBLIC_TEAM_LOCK_DATE` | ISO date | unset | Lock date shown in the portal. Display only. |
+| `SUBMISSION_SCHEDULE_ENABLED` | Boolean | `false` | Turns the submissions schedule on |
+| `SUBMISSION_WINDOW_START` | ISO date | `2027-01-02T00:00:00+05:30` | Schedule start |
+| `SUBMISSION_WINDOW_END` | ISO date | `2027-01-03T23:59:59+05:30` | Schedule end |
 
-### Participant Portal Lifecycle Flags
+`PORTAL_STAGE` replaced `TEAM_CREATION_OPEN`, `TEAM_JOINING_OPEN`, `TEAM_LOCK_ACTIVE`, `TRACK_SELECTION_OPEN`, `SUBMISSION_WINDOW_OPEN` and `SUBMISSION_LOCK_ACTIVE`. Those are read only when `PORTAL_STAGE` is unset. Set `PORTAL_STAGE` and delete them.
 
-| Flag / Variable | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `TEAM_CREATION_OPEN` | Boolean | `true` | Opens/closes `/portal/create` and `POST /api/teams`. |
-| `TEAM_JOINING_OPEN` | Boolean | `true` | Opens/closes `/portal/join`, join requests, invites, and invite acceptances. |
-| `TEAM_LOCK_ACTIVE` | Boolean | `false` | Master freeze: locks rosters, edits, leaves, disbands, leadership transfer, Kaggle edits, and track changes. |
-| `NEXT_PUBLIC_TEAM_LOCK_DATE` | ISO Date | Unset | Optional timestamp override for team lock (otherwise uses DB `portal_config.lock_at`). |
-| `TRACK_SELECTION_OPEN` | Boolean | `true` | Controls ML/SWE track selection (`/portal/tracks`). When `false` pre-lock, teams form cleanly first while Tracks shows under **To Be Unlocked**. |
-| `SUBMISSION_WINDOW_OPEN` | Boolean | **`false`** | Master toggle opening `/portal/submissions`, `GET/PUT /api/submissions`, and `POST /api/submissions/ping`. |
-| `SUBMISSION_LOCK_ACTIVE` | Boolean | `false` | Freezes submissions read-only while keeping submitted project receipts visible. |
-| `SUBMISSION_SCHEDULE_ENABLED` | Boolean | `false` | Enables time-window evaluation using `SUBMISSION_WINDOW_START` & `SUBMISSION_WINDOW_END`. |
-| `SUBMISSION_WINDOW_START` | ISO Date | `"2027-01-02T00:00:00+05:30"` | Schedule start timestamp (only active when `SUBMISSION_SCHEDULE_ENABLED=true`). |
-| `SUBMISSION_WINDOW_END` | ISO Date | `"2027-01-03T23:59:59+05:30"` | Schedule end timestamp; automatically transitions to `"locked"` once passed. |
+### A switch in code: `SHOW_ML_LEADERBOARD`
+
+This is not a Vercel flag. It is a constant in `app/lib/leaderboard-view.ts`, currently `false`, that hides the ML leaderboard. To bring it back, set it to `true` and deploy. See [Participant Portal & Team Formation](Participant-Portal-and-Team-Formation).
 
 ---
 
-## 4. Phase-by-Phase Organizer Playbook (How to Use)
+## 5. Running the event, step by step
 
-### Stage 1: Registration Only (No Portal Yet)
-```env
-AUTH_NAV_MODE=registration_only
-IS_REGISTRATION_ACTIVE=true
-```
-- Only `/register` is open. `/login` and `/portal` return 404.
+1. **Registration only:** `AUTH_NAV_MODE=registration_only`
+2. **Teams form and pick tracks:** `AUTH_NAV_MODE=both` (or `login_only` once registration ends) and `PORTAL_STAGE=team_formation`
+3. **Submissions open, teams freeze:** `PORTAL_STAGE=submissions`
+4. **Judging, everything read-only:** `PORTAL_STAGE=locked`
 
-### Stage 2: Launch Team Formation First (Tracks Open Later)
-```env
-AUTH_NAV_MODE=both              # or "login_only" after registrations end
-TEAM_CREATION_OPEN=true
-TEAM_JOINING_OPEN=true
-TEAM_LOCK_ACTIVE=false
-TRACK_SELECTION_OPEN=false      # Teams form squads first; Tracks stays hidden until opened
-SUBMISSION_WINDOW_OPEN=false    # Submissions completely hidden from sidebar & Overview (404)
-SUBMISSION_LOCK_ACTIVE=false
-SUBMISSION_SCHEDULE_ENABLED=false
-```
-
-### Stage 3: Open Track Selection (`ML` / `SWE`)
-```env
-TRACK_SELECTION_OPEN=true
-```
-- **Tracks** unlocks in the sidebar and `/portal/tracks`.
-- `ML` prompts Team Leaders for a compulsory Kaggle ID; `SWE` hides Kaggle IDs everywhere.
-
-### Stage 4: Freeze Team Rosters & Tracks Before Hacking Starts
-```env
-TEAM_LOCK_ACTIVE=true
-```
-- Existing teams see **My Team** and **Tracks** in read-only **Locked** mode; creation, joining, leaving, kicking, invites, and track switches return `403` and hide creation/join actions.
-
-### Stage 5: Submissions Lifecycle (Hidden -> Teased -> Live -> Extended -> Locked)
-1. **Before Event (Completely Hidden — Recommended Default):**
-   ```env
-   SUBMISSION_WINDOW_OPEN=false
-   SUBMISSION_LOCK_ACTIVE=false
-   SUBMISSION_SCHEDULE_ENABLED=false
-   ```
-2. **Pre-Scheduled Window (Hold Closed Until `SUBMISSION_WINDOW_START`):**
-   ```env
-   SUBMISSION_WINDOW_OPEN=false
-   SUBMISSION_SCHEDULE_ENABLED=true
-   SUBMISSION_WINDOW_START=2027-01-02T00:00:00+05:30
-   SUBMISSION_WINDOW_END=2027-01-03T23:59:59+05:30
-   ```
-   `/portal/submissions` stays hidden from the sidebar and returns 404 until start time, then opens automatically on the configured start timestamp.
-3. **Manual Testing or Instant Launch Anytime:**
-   ```env
-   SUBMISSION_WINDOW_OPEN=true
-   ```
-4. **Extend / Delay Submission Deadline by Hours:**
-   Update **`SUBMISSION_WINDOW_END`** in Vercel Environment Variables (e.g., `2027-01-04T03:00:00+05:30`) and redeploy — zero SQL or code edits required!
-5. **Final Freeze After Judging Cutoff:**
-   ```env
-   SUBMISSION_LOCK_ACTIVE=true
-   ```
-   All submitted GitHub / YouTube / live links remain viewable as verified receipts on `/portal/submissions`, while updates are blocked (`403`).
+**To extend the deadline:** without the schedule, stay on `submissions` for longer. With the schedule on, move `SUBMISSION_WINDOW_END` later and redeploy.
 
 ---
 
-## 5. How NOT to Use These Flags (Avoid These Mistakes)
+## 6. Common mistakes
 
-1. **Do NOT use `TEAM_CREATION_OPEN=false` when you want to freeze existing teams.**
-   - *Why:* `TEAM_CREATION_OPEN=false` only stops *new* teams from being created. Existing members could still leave, join, or switch tracks unless **`TEAM_LOCK_ACTIVE=true`** is set!
-   - *Correct usage:* Use `TEAM_LOCK_ACTIVE=true` whenever you want all squads, invites, and tracks frozen.
-2. **Do NOT leave `SUBMISSION_WINDOW_OPEN=true` while running pre-hackathon team formation.**
-   - *Why:* Teams would see an active **Submissions** tab prematurely. Keep it `false` until ready to test or launch.
-3. **Do NOT put submission dates inside Supabase SQL (`portal_config`).**
-   - *Why:* Schedule timestamps belong strictly in Vercel Environment Variables (`SUBMISSION_WINDOW_START`, `SUBMISSION_WINDOW_END`) so extending a deadline takes 10 seconds on Vercel without database migrations.
-4. **Do NOT keep an expired `SUBMISSION_WINDOW_END` when turning `SUBMISSION_SCHEDULE_ENABLED=true`.**
-   - *Why:* Because `now > end` evaluates to `"locked"`, an old end timestamp will override `SUBMISSION_WINDOW_OPEN=true` and keep submissions read-only locked.
-5. **Do NOT expect `.env.local` edits to update a live browser session without restarting the server.**
-   - *Why:* Next.js loads `.env.local` environment variables on server startup (and Vercel applies env changes on redeploy). Always restart `npm run dev` locally after editing `.env.local`, or use Vercel Toolbar flag overrides (`FLAGS_SECRET`) in preview deployments.
-6. **Do NOT add a flag in code without mirroring it across the repository.**
-   - *Why:* Per `AGENTS.md`, any new flag must be updated together in [`app/flags.ts`](../../app/flags.ts), [`.env.local.example`](../../.env.local.example), `.env.local`, [`README.md`](../../README.md), and [`AGENTS.md`](../../AGENTS.md).
+1. **Expecting teams to lock on the published date.** They do not. Someone has to set `PORTAL_STAGE=submissions`.
+2. **Leaving an old `SUBMISSION_WINDOW_END` in place.** With the schedule on, a past end date keeps submissions locked even when the stage is `submissions`.
+3. **Expecting a flag change to show at once.** Each server instance remembers flag values for up to 2 minutes. Vercel Toolbar overrides skip this wait.
+4. **Changing an environment variable without a redeploy.** Vercel applies it on the next deployment. Locally, restart `npm run dev`.
+5. **Adding a flag in one place.** Update `app/flags.ts`, `.env.local.example`, `.env.local`, `README.md` and `AGENTS.md` together.
