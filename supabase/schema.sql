@@ -34,6 +34,9 @@ CREATE TABLE IF NOT EXISTS public.registrations (
 
 -- 2. Indexes for high performance searches
 CREATE INDEX IF NOT EXISTS idx_registrations_email ON public.registrations(email);
+CREATE INDEX IF NOT EXISTS idx_registrations_lower_email ON public.registrations(lower(email));
+CREATE INDEX IF NOT EXISTS idx_registrations_lower_college_email ON public.registrations(lower(college_email))
+  WHERE college_email IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_registrations_registration_id ON public.registrations(registration_id);
 CREATE INDEX IF NOT EXISTS idx_registrations_university ON public.registrations(university);
 CREATE INDEX IF NOT EXISTS idx_registrations_is_ieee_member ON public.registrations(is_ieee_member);

@@ -1,6 +1,8 @@
+import { createHash } from "crypto";
 import { Redis } from "@upstash/redis";
 import { revalidateTag, unstable_cache } from "next/cache";
-import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
+import type { User } from "@supabase/supabase-js";
+import { getSupabaseAdminClient, getSupabaseServerClient } from "@/app/lib/supabase/server";
 import type {
   DatabaseTrack,
   PortalConfigData,
@@ -45,9 +47,11 @@ export const CACHE_KEYS = {
   adminUser: (normalizedEmail: string) =>
     `hackieee:admin:user:v1:${encodeURIComponent(normalizedEmail)}`,
   adminRegistrations: "hackieee:admin:registrations:v1",
+  adminPortalSummaries: "hackieee:admin:portal-summaries:v1",
   participantAccountSyncMarker: (authUserId: string) =>
     `hackieee:pa:synced:v1:${authUserId}`,
   adminLoginMarker: (adminId: string) => `hackieee:admin:login-ts:v1:${adminId}`,
+  jwtUser: (tokenHash: string) => `hackieee:auth:jwt:v1:${tokenHash}`,
 } as const;
 
 export const CACHE_TAGS = {
@@ -62,10 +66,11 @@ export const CACHE_TAGS = {
   adminUser: (normalizedEmail: string) =>
     `admin-user:${encodeURIComponent(normalizedEmail)}`,
   adminRegistrations: "admin-registrations",
+  adminPortalSummaries: "admin-portal-summaries",
 } as const;
 
 export const CACHE_TTLS = {
-  portalConfigSeconds: 60,
+  portalConfigSeconds: 300,
   tracksSeconds: 300,
   teamsDirectorySeconds: 120,
   teamBundleSeconds: 120,
@@ -74,9 +79,10 @@ export const CACHE_TTLS = {
   registrationPositiveSeconds: 1800,
   registrationNegativeSeconds: 30,
   adminUserSeconds: 300,
-  adminRegistrationsSeconds: 60,
+  adminRegistrationsSeconds: 300,
   participantAccountSyncSeconds: 3600,
   adminLoginSyncSeconds: 900,
+  jwtVerifySeconds: 600,
 } as const;
 
 const NULL_SENTINEL = { __hackieeeCacheNull: true } as const;
@@ -84,6 +90,8 @@ const MAX_LOCAL_MARKERS = 4000;
 const inFlightRequests = new Map<string, Promise<unknown>>();
 const localThrottleMarkers = new Map<string, number>();
 const localNegativeCache = new Map<string, number>();
+const localJwtUserCache = new Map<string, { user: User; expiresAt: number }>();
+const localValueCache = new Map<string, { value: unknown; expiresAt: number }>();
 
 class DoNotCacheSignal<T> extends Error {
   readonly value: T;
@@ -163,6 +171,10 @@ export async function readThroughCache<T>(
   if (bypassCache) {
     const fresh = await withSingleFlight(`${key}:bypass`, fetcher);
     if (shouldCache(fresh)) {
+      setBoundedMapEntry(localValueCache, key, {
+        value: fresh,
+        expiresAt: Date.now() + ttlSeconds * 1000,
+      });
       if (redis) {
         try {
           if (fresh === null) {
@@ -187,6 +199,14 @@ export async function readThroughCache<T>(
     return { data: fresh, source: "db" };
   }
 
+  const localCached = localValueCache.get(key);
+  if (localCached && Date.now() < localCached.expiresAt) {
+    return { data: localCached.value as T, source: "nextjs-cache" };
+  }
+  if (localCached) {
+    localValueCache.delete(key);
+  }
+
   if (redis) {
     try {
       const cached = await redis.get<unknown>(key);
@@ -194,12 +214,20 @@ export async function readThroughCache<T>(
         if (isNullSentinel(cached)) {
           return { data: null as T, source: "redis" };
         }
+        setBoundedMapEntry(localValueCache, key, {
+          value: cached,
+          expiresAt: Date.now() + ttlSeconds * 1000,
+        });
         return { data: cached as T, source: "redis" };
       }
 
       const fresh = await withSingleFlight(key, async () => {
         const value = await fetcher();
         if (shouldCache(value)) {
+          setBoundedMapEntry(localValueCache, key, {
+            value,
+            expiresAt: Date.now() + ttlSeconds * 1000,
+          });
           try {
             if (value === null) {
               if (cacheNullTtlSeconds > 0) {
@@ -250,6 +278,12 @@ export async function readThroughCache<T>(
 
   try {
     const data = await withSingleFlight(key, cachedFn);
+    if (shouldCache(data)) {
+      setBoundedMapEntry(localValueCache, key, {
+        value: data,
+        expiresAt: Date.now() + ttlSeconds * 1000,
+      });
+    }
     return { data, source: "nextjs-cache" };
   } catch (err) {
     if (err instanceof DoNotCacheSignal) {
@@ -278,6 +312,7 @@ export async function invalidateCacheEntries(
     if (entry.key) {
       uniqueKeys.add(entry.key);
       localNegativeCache.delete(entry.key);
+      localValueCache.delete(entry.key);
     }
   }
 
@@ -865,9 +900,11 @@ export async function getCachedAdminRegistrations(
     fetcher: async () => {
       const { data, error } = await supabase
         .from("registrations")
-        .select("*")
+        .select(
+          "id, registration_id, email, full_name, phone, city, state, country, college_email, university, degree, branch, year_of_study, graduation_year, is_ieee_member, ieee_membership_number, is_ieee_cs_member, linkedin_url, github_url, hear_about, created_at, updated_at"
+        )
         .order("created_at", { ascending: false })
-        .limit(5000);
+        .limit(1000);
 
       if (error) {
         fetchError = error.message;
@@ -889,4 +926,94 @@ export async function invalidateAdminRegistrationsCache(): Promise<void> {
   await invalidateCacheEntries([
     { key: CACHE_KEYS.adminRegistrations, tag: CACHE_TAGS.adminRegistrations },
   ]);
+}
+
+function getJwtRemainingSeconds(token: string): number | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8")) as {
+      exp?: unknown;
+    };
+    if (typeof payload.exp !== "number" || !Number.isFinite(payload.exp)) return null;
+    return Math.floor(payload.exp - Date.now() / 1000);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Verifies a Supabase JWT via `supabase.auth.getUser(token)` and caches the
+ * verified User for up to 10 minutes (600s, capped by the token's `exp` claim)
+ * to avoid hitting Supabase Auth on every request.
+ */
+export async function getCachedAuthUser(
+  token: string
+): Promise<{ user: User | null; error?: string }> {
+  const trimmed = token.trim();
+  if (!trimmed) {
+    return { user: null, error: "Missing token" };
+  }
+
+  const remainingSeconds = getJwtRemainingSeconds(trimmed);
+  if (remainingSeconds !== null && remainingSeconds <= 0) {
+    return { user: null, error: "JWT expired" };
+  }
+
+  const ttlSeconds =
+    remainingSeconds !== null
+      ? Math.min(CACHE_TTLS.jwtVerifySeconds, Math.max(1, remainingSeconds))
+      : CACHE_TTLS.jwtVerifySeconds;
+
+  const tokenHash = createHash("sha256").update(trimmed).digest("hex");
+  const cacheKey = CACHE_KEYS.jwtUser(tokenHash);
+  const now = Date.now();
+
+  const localEntry = localJwtUserCache.get(cacheKey);
+  if (localEntry && now < localEntry.expiresAt) {
+    return { user: localEntry.user };
+  }
+  if (localEntry) {
+    localJwtUserCache.delete(cacheKey);
+  }
+
+  const redis = getRedisClient();
+  if (redis) {
+    try {
+      const cachedUser = await redis.get<User>(cacheKey);
+      if (cachedUser && cachedUser.id) {
+        setBoundedMapEntry(localJwtUserCache, cacheKey, {
+          user: cachedUser,
+          expiresAt: now + ttlSeconds * 1000,
+        });
+        return { user: cachedUser };
+      }
+    } catch (err) {
+      console.warn("[JWT Cache] Redis read warning:", err);
+    }
+  }
+
+  return withSingleFlight(cacheKey, async () => {
+    const supabaseUser = getSupabaseServerClient();
+    const { data, error } = await supabaseUser.auth.getUser(trimmed);
+
+    if (error || !data?.user) {
+      return { user: null, error: error?.message || "Invalid or expired session." };
+    }
+
+    setBoundedMapEntry(localJwtUserCache, cacheKey, {
+      user: data.user,
+      expiresAt: Date.now() + ttlSeconds * 1000,
+    });
+
+    if (redis) {
+      try {
+        await redis.set(cacheKey, data.user, { ex: ttlSeconds });
+      } catch (writeErr) {
+        console.warn("[JWT Cache] Redis write warning:", writeErr);
+      }
+    }
+
+    return { user: data.user };
+  });
 }

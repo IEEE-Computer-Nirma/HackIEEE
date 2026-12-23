@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPortalFeatureFlags, getResolvedSubmissionWindow, isLoginOpen } from "@/app/flags";
+import { getPortalFeatureFlags, isLoginOpen } from "@/app/flags";
+import { resolveSubmissionWindowState } from "@/app/lib/timeline-config";
 import {
   getCachedActiveTracks,
   getCachedParticipantInvites,
@@ -64,9 +65,15 @@ export async function GET(req: NextRequest) {
   }
 
   const effectiveLockDate = resolveEffectiveTeamLockDate(portalConfig.lock_at);
-  // Locking follows the PORTAL_STAGE flag only; the lock date is shown as the schedule.
-  const teamFormationLocked = portalFlags.teamLocked || Boolean(currentTeam?.is_locked);
-  const submissionWindow = await getResolvedSubmissionWindow();
+
+  const deadlinePassed = isPortalDeadlinePassed(effectiveLockDate);
+  const teamFormationLocked =
+    portalFlags.teamLocked || deadlinePassed || Boolean(currentTeam?.is_locked);
+  const submissionWindow = resolveSubmissionWindowState({
+    manualOpen: portalFlags.portalStage === "submissions",
+    manualLock: portalFlags.portalStage === "locked",
+    scheduleEnabled: portalFlags.submissionScheduleEnabled,
+  });
 
   let resolvedTrack: DatabaseTrack | null = null;
   let checklist = null;
