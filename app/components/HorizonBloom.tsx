@@ -1094,6 +1094,7 @@ const HorizonBloom = forwardRef<HorizonBloomHandle, HorizonBloomProps>(function 
         sceneTarget.dispose();
         for (const t of bloomPyramid) t.dispose();
         renderer.dispose();
+        renderer.forceContextLoss(); // browsers allow only a few contexts at once
         canvas.remove();
       },
     };
