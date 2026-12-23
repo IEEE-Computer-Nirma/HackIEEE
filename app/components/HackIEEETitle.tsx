@@ -500,6 +500,8 @@ const HackIEEETitle = forwardRef<HackIEEETitleHandle, HackIEEETitleProps>(functi
       brushed?.dispose();
       scene.environment?.dispose();
       renderer.dispose();
+      // Browsers allow only a few contexts at once. (Still connected: the effect is re-running.)
+      if (!canvas.isConnected) renderer.forceContextLoss();
     };
   }, [surface, sides, depth, bevel, sweep, rim, order, ending, trigger]);
 
