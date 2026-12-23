@@ -95,6 +95,19 @@ describe("Portal Business Rules", () => {
     expect(res.missingItems).toHaveLength(0);
   });
 
+  it("asks the leader to verify a saved Kaggle ID, but only when verification is available", () => {
+    const evaluate = (kaggleVerified: boolean | null) =>
+      evaluateTeamChecklist({
+        track: ML_TRACK,
+        members: [
+          { registrationRowId: 1, fullName: "Priyansh Patel", role: "leader", kaggleUsername: "priyansh_ai", kaggleVerified },
+        ],
+      });
+    expect(evaluate(false)).toMatchObject({ leaderKaggleUnverified: true, isComplete: false });
+    expect(evaluate(true)).toMatchObject({ leaderKaggleUnverified: false, isComplete: true });
+    expect(evaluate(null)).toMatchObject({ leaderKaggleUnverified: false, isComplete: true });
+  });
+
   it("marks team Complete without Kaggle usernames on non-Kaggle tracks", () => {
     const res = evaluateTeamChecklist({
       track: SWE_TRACK,

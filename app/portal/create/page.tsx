@@ -671,7 +671,8 @@ export default function CreateTeamPage() {
                             </FormControl>
                           </div>
                           <p className="text-xs text-[#8f7f66]">
-                            The username from your Kaggle profile URL. Teammates can add theirs later on the Tracks page.
+                            The name after kaggle.com/ in your profile link. Once the team is created, you prove it is
+                            yours on the Tracks page. Teammates verify their own.
                           </p>
                           <FormMessage />
                         </FormItem>

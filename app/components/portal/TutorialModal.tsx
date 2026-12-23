@@ -16,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import DiscordIcon from "@/app/components/portal/DiscordIcon";
+import { SHOW_ML_LEADERBOARD } from "@/app/lib/leaderboard-view";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 
@@ -63,7 +64,7 @@ const STEPS: GuideStep[] = [
     caption: "ML or SWE",
     title: "Select Your Track (ML or SWE)",
     description:
-      "Leaders pick ML or SWE in Tracks when available. Only the ML track requires a Kaggle ID (compulsory for the Leader).",
+      "Leaders pick ML or SWE in Tracks when available. Only the ML track requires a Kaggle ID, which each person verifies as their own.",
     rows: [where("Tracks page (team leader)"), note("SWE teams do not require any Kaggle ID.")],
   },
   {
@@ -84,7 +85,9 @@ const STEPS: GuideStep[] = [
       {
         icon: BrainCircuit,
         label: "ML",
-        text: "Everything is managed on Kaggle. Enter your Kaggle ID on the Tracks page and start developing on Kaggle.",
+        text: `Verify your Kaggle ID on the Tracks page, then build and submit on Kaggle.${
+          SHOW_ML_LEADERBOARD ? " Follow your rank on the Leaderboard page." : ""
+        }`,
         emphasis: true,
       },
     ],

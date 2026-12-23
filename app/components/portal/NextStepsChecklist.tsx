@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { CheckCircle2, Circle, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SHOW_ML_LEADERBOARD } from "@/app/lib/leaderboard-view";
 import { resolveSubmissionEligibility } from "@/app/lib/submission-eligibility";
 import type { PortalMePayload } from "@/app/components/portal/types";
 import type { DiscordLinkController } from "@/app/components/portal/useDiscordLink";
@@ -99,18 +100,42 @@ export function buildNextSteps(
     });
 
     if (team.checklist?.requiresKaggle) {
-      const missing = Boolean(team.checklist.leaderMissingKaggle);
+      const { leaderMissingKaggle: missing, leaderKaggleUnverified: unverified } = team.checklist;
+      const kaggleLink = "/portal/tracks#kaggle-verification";
+      const canAct = isLeader && !(missing && locked);
       steps.push({
         key: "kaggle",
-        title: "Leader Kaggle ID (ML track)",
-        detail: !missing
-          ? "Saved. Teammates can optionally add theirs on Tracks."
-          : isLeader
-            ? "The ML track needs the team leader's Kaggle ID."
-            : `Waiting on ${team.leader_name} to add their Kaggle ID.`,
-        status: !missing ? "done" : isLeader && !locked ? "todo" : "waiting",
-        action: missing && isLeader && !locked ? { label: "Add Kaggle ID", href: "/portal/tracks" } : undefined,
+        title: isLeader ? "Verify your Kaggle ID" : "Leader Kaggle ID",
+        detail: missing
+          ? isLeader
+            ? "The ML track needs your Kaggle ID, and a quick check that it is yours."
+            : `Waiting on ${team.leader_name} to add their Kaggle ID.`
+          : unverified
+            ? isLeader
+              ? SHOW_ML_LEADERBOARD
+                ? "Prove your Kaggle ID is yours so your team appears on the leaderboard."
+                : "Prove your Kaggle ID is yours. It takes about a minute."
+              : `Waiting on ${team.leader_name} to verify their Kaggle ID.`
+            : SHOW_ML_LEADERBOARD
+              ? "Done. Follow your rank on the Leaderboard page."
+              : "Done. Build and submit on Kaggle.",
+        status: !missing && !unverified ? "done" : canAct ? "todo" : "waiting",
+        action:
+          (missing || unverified) && canAct
+            ? { label: missing ? "Add Kaggle ID" : "Verify Kaggle ID", href: kaggleLink }
+            : undefined,
       });
+
+      const me = team.members.find((m) => m.registration_row_id === data.participant.id);
+      if (!isLeader && me?.kaggle_username && me.kaggle_verified === false) {
+        steps.push({
+          key: "my-kaggle",
+          title: "Verify your Kaggle ID",
+          detail: "Your ID is saved but not verified yet. Everyone in your team's Kaggle entry has to be verified.",
+          status: "todo",
+          action: { label: "Verify Kaggle ID", href: kaggleLink },
+        });
+      }
     }
   }
 

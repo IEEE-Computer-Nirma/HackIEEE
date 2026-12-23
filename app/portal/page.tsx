@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { SHOW_ML_LEADERBOARD } from "@/app/lib/leaderboard-view";
 import {
   KAGGLE_COMPETITION_URL,
   resolveSubmissionEligibility,
@@ -420,7 +421,9 @@ export default function PortalOverviewPage() {
     eligibility.kind === "ml"
       ? checklist?.leaderMissingKaggle
         ? "Leader Kaggle ID still needed"
-        : "Built and scored on Kaggle"
+        : checklist?.leaderKaggleUnverified
+          ? "Leader Kaggle ID not verified yet"
+          : "Built and scored on Kaggle"
       : eligibility.kind === "swe"
         ? DEV_TRACK_THEME_DETAILS[eligibility.theme].title
         : eligibility.kind === "swe-no-theme"
@@ -430,20 +433,25 @@ export default function PortalOverviewPage() {
             : "Your leader picks the track";
   const TrackIcon = eligibility.kind === "ml" ? BrainCircuit : eligibility.kind === "no-track" ? Compass : Code2;
 
-  const submissionValue = isMlTeam
-    ? "On Kaggle"
-    : team.submission
-      ? "Submitted"
-      : submissionOpen
-        ? "Open now"
-        : submissionOpensLabel;
-  const submissionDetail = isMlTeam
-    ? "ML projects are submitted on Kaggle"
-    : team.submission
-      ? `${team.submission.project_title}`
-      : submissionOpen
-        ? "Any team member can submit"
-        : "Build until 2 Jan";
+  const showLeaderboard = SHOW_ML_LEADERBOARD && isMlTeam;
+  const submissionValue = showLeaderboard
+    ? "Live standings"
+    : isMlTeam
+      ? "On Kaggle"
+      : team.submission
+        ? "Submitted"
+        : submissionOpen
+          ? "Open now"
+          : submissionOpensLabel;
+  const submissionDetail = showLeaderboard
+    ? "Submit on Kaggle, follow your rank here"
+    : isMlTeam
+      ? "ML projects are submitted on Kaggle"
+      : team.submission
+        ? `${team.submission.project_title}`
+        : submissionOpen
+          ? "Any team member can submit"
+          : "Build until 2 Jan";
 
   return (
     <div className="space-y-8">
@@ -514,11 +522,11 @@ export default function PortalOverviewPage() {
           linkLabel={isLeader && trackSelectionOpen && !isLocked ? (eligibility.kind === "no-track" ? "Choose" : "Change") : "View"}
         />
         <StatTile
-          label="Submission"
+          label={showLeaderboard ? "Leaderboard" : "Submission"}
           value={submissionValue}
           detail={<span className="block truncate">{submissionDetail}</span>}
-          href={isMlTeam ? KAGGLE_COMPETITION_URL : "/portal/submissions"}
-          linkLabel={isMlTeam ? "Kaggle" : team.submission ? "Receipt" : submissionOpen && !isMlTeam ? "Submit" : "Details"}
+          href={showLeaderboard ? "/portal/leaderboard" : isMlTeam ? KAGGLE_COMPETITION_URL : "/portal/submissions"}
+          linkLabel={showLeaderboard ? "View" : isMlTeam ? "Kaggle" : team.submission ? "Receipt" : submissionOpen ? "Submit" : "Details"}
         />
       </div>
 
@@ -551,13 +559,15 @@ export default function PortalOverviewPage() {
                   </div>
                   <p className="mt-1 text-[13px] leading-relaxed text-[#8f7f66]">
                     {isMlTeam
-                      ? "Team, track, Kaggle ID and Discord are done. Build and submit everything on Kaggle."
+                      ? `Team, track, Kaggle ID and Discord are done. Build and submit on Kaggle${
+                          SHOW_ML_LEADERBOARD ? ", and follow your rank on the Leaderboard" : ""
+                        }.`
                       : "Team, track and Discord are done. Build in your public GitHub repo until 2 January. Submissions open on 3 January."}
                   </p>
                   {checklist?.requiresKaggle && (checklist.optionalMissingTeammates?.length ?? 0) > 0 && (
                     <p className="mt-2 text-xs text-[#8f7f66]">
                       Optional: {checklist.optionalMissingTeammates.map((m) => m.fullName).join(", ")} can still add
-                      a Kaggle ID on{" "}
+                      and verify a Kaggle ID on{" "}
                       <Link href="/portal/tracks" className="text-[#f8cf96] hover:underline">
                         Tracks
                       </Link>

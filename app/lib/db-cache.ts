@@ -3,6 +3,7 @@ import { Redis } from "@upstash/redis";
 import { revalidateTag, unstable_cache } from "next/cache";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseAdminClient, getSupabaseServerClient } from "@/app/lib/supabase/server";
+import { loadVerifiedKaggleIds } from "@/src/dao/kaggle-dao";
 import type {
   DatabaseTrack,
   PortalConfigData,
@@ -39,7 +40,7 @@ export const CACHE_KEYS = {
   portalConfig: "hackieee:portal:config:v2",
   tracks: "hackieee:portal:tracks:v1",
   teamsDirectory: "hackieee:teams:directory:v3",
-  teamBundle: (teamId: string) => `hackieee:team:bundle:v4:${teamId}`,
+  teamBundle: (teamId: string) => `hackieee:team:bundle:v5:${teamId}`,
   participantMembership: (regId: number) => `hackieee:member:v1:${regId}`,
   participantInvites: (regId: number) => `hackieee:pinvites:v3:${regId}`,
   registrationByEmail: (normalizedEmail: string) =>
@@ -48,6 +49,9 @@ export const CACHE_KEYS = {
     `hackieee:admin:user:v1:${encodeURIComponent(normalizedEmail)}`,
   adminRegistrations: "hackieee:admin:registrations:v1",
   adminPortalSummaries: "hackieee:admin:portal-summaries:v1",
+  kaggleRows: "hackieee:kaggle:rows:v1",
+  kaggleRowsLastGood: "hackieee:kaggle:rows-last-good:v1",
+  kaggleRoster: "hackieee:kaggle:roster:v1",
   participantAccountSyncMarker: (authUserId: string) =>
     `hackieee:pa:synced:v1:${authUserId}`,
   adminLoginMarker: (adminId: string) => `hackieee:admin:login-ts:v1:${adminId}`,
@@ -67,6 +71,8 @@ export const CACHE_TAGS = {
     `admin-user:${encodeURIComponent(normalizedEmail)}`,
   adminRegistrations: "admin-registrations",
   adminPortalSummaries: "admin-portal-summaries",
+  kaggleRows: "kaggle-rows",
+  kaggleRoster: "kaggle-roster",
 } as const;
 
 export const CACHE_TTLS = {
@@ -83,6 +89,9 @@ export const CACHE_TTLS = {
   participantAccountSyncSeconds: 3600,
   adminLoginSyncSeconds: 900,
   jwtVerifySeconds: 600,
+  kaggleRowsSeconds: 60,
+  kaggleRowsLastGoodSeconds: 7 * 24 * 3600,
+  kaggleRosterSeconds: 30,
 } as const;
 
 const NULL_SENTINEL = { __hackieeeCacheNull: true } as const;
@@ -511,6 +520,8 @@ export async function getCachedAvailableTeams(): Promise<{
 export async function invalidateTeamsDirectoryCache(teamId?: string): Promise<void> {
   const entries: Array<{ key?: string; tag?: string }> = [
     { key: CACHE_KEYS.teamsDirectory, tag: CACHE_TAGS.teamsDirectory },
+    // Track and roster changes decide who is on the ML leaderboard and who may open it.
+    { key: CACHE_KEYS.kaggleRoster, tag: CACHE_TAGS.kaggleRoster },
   ];
   if (teamId) {
     entries.push({ key: CACHE_KEYS.teamBundle(teamId), tag: CACHE_TAGS.team(teamId) });
@@ -574,6 +585,22 @@ export async function getCachedTeamBundle(teamId: string): Promise<CachedTeamBun
         membersData = (legacyMembers.data || []) as Record<string, unknown>[];
       }
 
+      // A verified Kaggle ID always wins over whatever was typed for this team.
+      const verifiedKaggle = await loadVerifiedKaggleIds(
+        (membersData || []).map((m) => Number(m.registration_row_id))
+      ).catch((err: unknown) => {
+        console.warn("[Team Bundle] Kaggle verification not read:", err);
+        return null;
+      });
+      membersData = (membersData || []).map((m) => {
+        const verified = verifiedKaggle?.get(Number(m.registration_row_id));
+        return {
+          ...m,
+          kaggle_username: verified ?? m.kaggle_username ?? null,
+          kaggle_verified: verifiedKaggle ? Boolean(verified) : null,
+        };
+      });
+
       const pendingRows = (teamInvitesRes.data || []) as Record<string, unknown>[];
       const submissionData =
         submissionRes.error || !submissionRes.data
@@ -582,7 +609,7 @@ export async function getCachedTeamBundle(teamId: string): Promise<CachedTeamBun
 
       return {
         team: teamRes.data as Record<string, unknown>,
-        members: membersData || [],
+        members: membersData,
         outgoingInvites: pendingRows.filter((row) => row.direction === "invite"),
         incomingJoinRequests: pendingRows.filter((row) => row.direction === "request"),
         submission: submissionData,

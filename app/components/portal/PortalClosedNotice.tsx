@@ -3,15 +3,17 @@ import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 /**
- * Shown inside the portal shell when a page is closed by the PORTAL_STAGE flag.
- * Replaces the site-wide animated 404 so participants stay oriented.
+ * Shown inside the portal shell when a page is closed, either by the PORTAL_STAGE
+ * flag or because it is not for the viewer's track. Replaces the site-wide animated 404 so participants stay oriented.
  */
 export default function PortalClosedNotice({
   title,
   description,
+  action = { href: "/portal", label: "Back to Overview" },
 }: {
   title: string;
   description: string;
+  action?: { href: string; label: string };
 }) {
   return (
     <section
@@ -28,7 +30,7 @@ export default function PortalClosedNotice({
         </div>
       </div>
       <Button asChild size="sm" variant="outline">
-        <Link href="/portal">Back to Overview</Link>
+        <Link href={action.href}>{action.label}</Link>
       </Button>
     </section>
   );

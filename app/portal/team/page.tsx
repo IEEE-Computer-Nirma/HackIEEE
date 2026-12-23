@@ -53,6 +53,7 @@ import { compressTeamAvatarFile } from "@/app/lib/avatar-compress";
 import { usePortal } from "@/app/components/portal/PortalProvider";
 import TeamAvatarBadge from "@/app/components/portal/TeamAvatarBadge";
 import RoleBadge from "@/app/components/portal/RoleBadge";
+import KaggleHandle from "@/app/components/portal/KaggleHandle";
 import { DANGER_BUTTON_CLASS } from "@/app/components/portal/form-styles";
 import ParticipantProfileDialog from "@/app/components/portal/ParticipantProfileDialog";
 import type { ParticipantProfileSummary } from "@/app/components/portal/types";
@@ -387,7 +388,7 @@ export default function MyTeamPage() {
               {requiresKaggle && (trackSelectionOpen || isLocked) && (
                 <>
                   {" "}
-                  Manage Kaggle handles in{" "}
+                  Each member verifies their own Kaggle ID in{" "}
                   <Link href="/portal/tracks" className="text-[#f8cf96] hover:underline">
                     Tracks
                   </Link>
@@ -438,15 +439,8 @@ export default function MyTeamPage() {
 
                 <div className="flex items-center justify-between gap-2 text-xs">
                   {requiresKaggle ? (
-                    <span>
-                      Kaggle:{" "}
-                      {m.kaggle_username ? (
-                        <span className="font-mono text-emerald-400">@{m.kaggle_username}</span>
-                      ) : m.role === "leader" ? (
-                        <span className="text-amber-400 font-medium">Leader required</span>
-                      ) : (
-                        <span className="text-muted-foreground">Optional</span>
-                      )}
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      Kaggle: <KaggleHandle member={m} />
                     </span>
                   ) : (
                     <span />
@@ -528,15 +522,7 @@ export default function MyTeamPage() {
                     </TableCell>
                     {requiresKaggle && (trackSelectionOpen || isLocked) && (
                       <TableCell>
-                        {m.kaggle_username ? (
-                          <span className="font-mono text-xs text-emerald-400">
-                            @{m.kaggle_username}
-                          </span>
-                        ) : m.role === "leader" ? (
-                          <span className="text-xs font-medium text-amber-400">Leader required</span>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">Optional</span>
-                        )}
+                        <KaggleHandle member={m} />
                       </TableCell>
                     )}
                     {showActionCol && (

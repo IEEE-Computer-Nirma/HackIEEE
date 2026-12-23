@@ -101,6 +101,7 @@ export async function GET(req: NextRequest) {
           fullName: String(regRow?.full_name || "Participant"),
           role: m.role === "leader" ? "leader" : "member",
           kaggleUsername: (m.kaggle_username as string | null | undefined) ?? null,
+          kaggleVerified: (m.kaggle_verified as boolean | null | undefined) ?? null,
         };
       }),
     });

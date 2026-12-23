@@ -207,18 +207,6 @@ const optionalKaggleFieldSchema = z
   .nullable()
   .or(z.literal(""));
 
-export const memberKaggleEntrySchema = z.object({
-  registrationRowId: z.number().int().positive(),
-  kaggleUsername: z
-    .string()
-    .trim()
-    .max(60, "Kaggle username cannot exceed 60 characters")
-    .refine(
-      (val) => val === "" || /^[A-Za-z0-9_-]{1,60}$/.test(val),
-      "Kaggle username may only contain letters, numbers, underscores, and hyphens."
-    ),
-});
-
 export const createTeamSchema = z.object({
   name: z
     .string()
@@ -289,7 +277,6 @@ export const updateTeamSchema = z.object({
   devTheme: z.enum(DEV_TRACK_THEMES).nullable().optional(),
   kaggleId: optionalKaggleFieldSchema,
   leaderKaggleId: optionalKaggleFieldSchema,
-  memberKaggleIds: z.array(memberKaggleEntrySchema).max(4).optional(),
   trackPreference: z.string().trim().max(100).optional().nullable(),
   isRecruiting: z.boolean().optional(),
 });

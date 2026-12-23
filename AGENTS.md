@@ -47,6 +47,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - **Locking is flag-only.** Rosters and tracks lock only when `PORTAL_STAGE` is `"submissions"` or `"locked"` (or a team's own `is_locked`). `portal_config.lock_at` / `NEXT_PUBLIC_TEAM_LOCK_DATE` are display-only schedule dates; `public.is_portal_deadline_passed()` always returns `false`. Do not reintroduce time-based locks.
   - Closed portal pages render an in-portal notice (`PortalClosedNotice`) or their own closed state, never `notFound()` (the global 404 is the animated planet page). `/portal/submissions` stays reachable in every stage and shows what teams will submit while closed.
 
+- **ML leaderboard (hidden for now, kept on purpose):**
+  - `SHOW_ML_LEADERBOARD` in `app/lib/leaderboard-view.ts` is `false`: no menu item, links or copy mention it, `/portal/leaderboard` shows a closed notice, and ML teams use Submissions, which points them to Kaggle. This is not dead code. Do not delete the page, API, helpers or tests; set the switch to `true` to bring it all back.
+  - When shown, `/portal/submissions` redirects ML teams to `/portal/leaderboard`; SWE teams keep Submissions. The Leaderboard tab, page and `/api/portal/leaderboard` are open only to members of a team that is on the ML track right now (the API returns 403 otherwise). Standings come from Kaggle through `KAGGLE_API_TOKEN`, which stays server-only and is never prefixed with `NEXT_PUBLIC_`.
+  - Match Kaggle rows only by verified Kaggle IDs (`buildLeaderboard` in `app/lib/kaggle-leaderboard.ts`), never by team name, and never return Kaggle usernames in leaderboard entries.
+  - Cities and states are typed by hand. Group them through `normalizeCity` / `resolveIndianState` in `app/lib/regions.ts` (add new misspellings there); never rewrite `public.registrations`.
+
 - **Local Development Fallback Rule:**
   - `app/flags.ts` must always resolve its `defaultValue` and error catch blocks using `getFallbackAuthNavMode()`.
   - Never hardcode a static string as `defaultValue` that ignores `process.env.AUTH_NAV_MODE` or `process.env.IS_REGISTRATION_ACTIVE`.
@@ -74,6 +80,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - `supabase/schema.sql`: Base `public.registrations` table schema, indexes, and RLS policies.
   - `supabase/admin-schema.sql`: `public.admin_users` table schema, RLS policies, and Realtime publication setup.
   - `supabase/teams-schema.sql`: `public.participant_accounts`, `public.tracks`, `public.portal_config`, `public.teams`, `public.team_members`, `public.team_invites`, `public.project_submissions`, atomic RPCs, and Realtime setup.
+  - `supabase/kaggle-schema.sql`: `public.kaggle_links` (verified Kaggle IDs). Server-only: RLS on, no policies, no `anon`/`authenticated` grants. `kaggle_username` is written only after the bio-code check, so non-null means verified.
   - `supabase/queries.sql`: Pre-written analysis and inspection queries for the Supabase SQL Editor.
 - **Table Immutability:**
   - The live `public.registrations` table is production-critical. Never alter its columns, types, or data schema.

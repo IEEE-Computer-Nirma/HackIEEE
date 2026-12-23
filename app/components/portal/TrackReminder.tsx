@@ -2,23 +2,26 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { BrainCircuit, Compass, Layers } from "lucide-react";
+import { BadgeCheck, BrainCircuit, Compass, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import type { TeamChecklist } from "@/app/components/portal/types";
+import { SHOW_ML_LEADERBOARD } from "@/app/lib/leaderboard-view";
 import type { SubmissionEligibility } from "@/app/lib/submission-eligibility";
 
 /** Cleared on sign-out so the reminder shows again on the next sign-in. */
 export const TRACK_REMINDER_SESSION_KEY = "hackieee-track-reminder-seen:v1";
 
-type ReminderKind = "no-track" | "swe-no-theme" | "ml-no-kaggle";
+type ReminderKind = "no-track" | "swe-no-theme" | "ml-no-kaggle" | "ml-unverified";
 
 export function getTrackReminderKind(
   eligibility: SubmissionEligibility,
-  leaderMissingKaggle: boolean
+  checklist: TeamChecklist | null | undefined
 ): ReminderKind | null {
   if (eligibility.kind === "no-track") return "no-track";
   if (eligibility.kind === "swe-no-theme") return "swe-no-theme";
-  if (eligibility.kind === "ml" && leaderMissingKaggle) return "ml-no-kaggle";
+  if (eligibility.kind === "ml" && checklist?.leaderMissingKaggle) return "ml-no-kaggle";
+  if (eligibility.kind === "ml" && checklist?.leaderKaggleUnverified) return "ml-unverified";
   return null;
 }
 
@@ -44,6 +47,15 @@ const COPY: Record<ReminderKind, { icon: typeof Compass; title: string; leader: 
     title: "Add the leader's Kaggle ID",
     leader: "The ML challenge runs on Kaggle, so your Kaggle ID is required as team leader.",
     member: "The ML challenge needs your team leader's Kaggle ID. Ask them to add it on the Tracks page.",
+  },
+  "ml-unverified": {
+    icon: BadgeCheck,
+    title: "Kaggle ID not verified yet",
+    leader: SHOW_ML_LEADERBOARD
+      ? "Prove your Kaggle ID is yours so your team can appear on the live leaderboard. It takes about a minute."
+      : "The ML track needs proof that your Kaggle ID is yours. It takes about a minute.",
+    member:
+      "Your team leader still needs to verify their Kaggle ID. Verify yours too if you are part of the Kaggle entry.",
   },
 };
 
@@ -102,7 +114,7 @@ export default function TrackReminder({
             Later
           </Button>
           <Button asChild className="h-9 rounded-lg" onClick={dismiss}>
-            <Link href="/portal/tracks">{isLeader ? "Choose track" : "View tracks"}</Link>
+            <Link href="/portal/tracks">{kind.startsWith("ml-") ? "Go to Kaggle ID" : isLeader ? "Choose track" : "View tracks"}</Link>
           </Button>
         </div>
       </DialogContent>

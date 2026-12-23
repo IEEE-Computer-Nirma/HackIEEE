@@ -182,10 +182,24 @@ hackieee/
 > All Supabase schemas, SQL migrations, RLS policies, and query scripts **must strictly remain in the `supabase/` directory**, never in `docs/`.
 > - [`supabase/schema.sql`](supabase/schema.sql): Base table definitions (`registrations`), indexes, and RLS policies.
 > - [`supabase/admin-schema.sql`](supabase/admin-schema.sql): Admin access control table (`admin_users`) and Supabase Realtime publication setup.
+> - [`supabase/kaggle-schema.sql`](supabase/kaggle-schema.sql): `kaggle_links`, the Kaggle IDs participants have proven are theirs. Run it once before the ML leaderboard goes live.
 > - [`supabase/queries.sql`](supabase/queries.sql): Ready-to-run participant inspection, count, and analytics queries for the Supabase SQL Editor.
 >
 > The organizer dashboard validates access against active `admin_users` records. Its Realtime subscriptions also rely on matching active-admin `SELECT` policies and publication entries for registrations, teams, members, invitations, and project submissions.
 > Portal `SECURITY DEFINER` RPCs are restricted to the server `service_role`; participant routes must authenticate and authorize users before invoking them. Participant team invitations are delivered only in the portal and do not use Resend.
+
+---
+
+## 🏆 ML Leaderboard & Verified Kaggle IDs
+
+> **Hidden for now.** `SHOW_ML_LEADERBOARD` in `app/lib/leaderboard-view.ts` is `false`, so participants do not see the leaderboard anywhere. The code stays; set it to `true` to bring it back. Kaggle ID verification is still on.
+
+ML teams submit on Kaggle, so `/portal/leaderboard` replaces the Submissions page for them. The tab appears for every member once the team is on the ML track; other teams do not see it.
+
+- **Verification:** each participant enters their own Kaggle ID on Tracks, puts a one-time code in their Kaggle bio, and the server reads the public profile to confirm it. One Kaggle account can belong to one participant only.
+- **Who is ranked:** a Kaggle team counts when every account in it is a verified member of the same HackIEEE team, and that team is on the ML track right now. Everyone else on Kaggle is left out and ranks are renumbered from 1.
+- **Filters:** continent, country, Indian state, city, team size and a team or university search. Different spellings of a city count as one.
+- **Sync:** the server downloads the standings at most once a minute with `KAGGLE_API_TOKEN` (server-only; also set it on Vercel) and keeps the last good copy when Kaggle is down.
 
 ---
 

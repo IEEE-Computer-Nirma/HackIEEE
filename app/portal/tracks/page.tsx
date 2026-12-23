@@ -9,7 +9,6 @@ import {
   Lock,
   Users,
   Compass,
-  KeyRound,
   HeartPulse,
   Leaf,
   TrendingUp,
@@ -19,6 +18,9 @@ import {
   ExternalLink,
   Sparkles,
 } from "lucide-react";
+import KaggleHandle from "@/app/components/portal/KaggleHandle";
+import KaggleVerifyCard from "@/app/components/portal/KaggleVerifyCard";
+import RoleBadge from "@/app/components/portal/RoleBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,13 +36,14 @@ import {
 } from "@/components/ui/dialog";
 import type { DatabaseTrack } from "@/app/lib/team-schema";
 import { usePortal } from "@/app/components/portal/PortalProvider";
+import { SHOW_ML_LEADERBOARD } from "@/app/lib/leaderboard-view";
 import { KAGGLE_COMPETITION_URL } from "@/app/lib/submission-eligibility";
 
 const KAGGLE_HANDLE_REGEX = /^[A-Za-z0-9_-]{1,60}$/;
 
 function getCleanTrackDescription(track: DatabaseTrack): string {
   if (track.slug.toLowerCase() === "ml" || track.requires_kaggle) {
-    return "Build predictive models, neural systems, or data pipelines. Team Leader Kaggle ID is compulsory; teammates optional.";
+    return "Build predictive models, neural systems, or data pipelines. The team leader verifies a Kaggle ID; so does every teammate in the Kaggle entry.";
   }
   return track.description;
 }
@@ -86,14 +89,10 @@ const DEV_TRACK_THEMES = [
 
 export default function TracksPage() {
   const { portalData, refreshAll } = usePortal();
-  const [selectingTrackId, setSelectingTrackId] = useState<string | null>(null);
-  const [kaggleInput, setKaggleInput] = useState<string | null>(null);
-  const [savingKaggle, setSavingKaggle] = useState(false);
 
   // Pop-up modal state when selecting or editing a Kaggle-required track (e.g. ML)
   const [modalTrack, setModalTrack] = useState<DatabaseTrack | null>(null);
   const [leaderKaggleDraft, setLeaderKaggleDraft] = useState("");
-  const [teammateDrafts, setTeammateDrafts] = useState<Record<number, string>>({});
   const [modalError, setModalError] = useState<string | null>(null);
   const [savingModal, setSavingModal] = useState(false);
 
@@ -116,9 +115,7 @@ export default function TracksPage() {
   const isLeader = team?.myRole === "leader";
 
   const myMemberRow = team?.members.find((m) => m.registration_row_id === participant.id);
-  const effectiveKaggle = kaggleInput ?? (myMemberRow?.kaggle_username || "");
   const leaderRow = team?.members.find((m) => m.role === "leader");
-  const teammateRows = team?.members.filter((m) => m.role !== "leader") ?? [];
   const checklist = team?.checklist;
   const isMlTrackActive = Boolean(team && checklist?.requiresKaggle);
   const isDevTrackActive = Boolean(
@@ -153,11 +150,6 @@ export default function TracksPage() {
     if (!team || !isLeader) return;
     setModalError(null);
     setLeaderKaggleDraft(leaderRow?.kaggle_username || "");
-    const nextTeammates: Record<number, string> = {};
-    for (const m of teammateRows) {
-      nextTeammates[m.registration_row_id] = m.kaggle_username || "";
-    }
-    setTeammateDrafts(nextTeammates);
     setModalTrack(track);
   };
 
@@ -233,24 +225,6 @@ export default function TracksPage() {
       return;
     }
 
-    const memberKaggleIds: Array<{ registrationRowId: number; kaggleUsername: string }> = [];
-    for (const m of teammateRows) {
-      const val = (teammateDrafts[m.registration_row_id] || "").trim();
-      if (val && !KAGGLE_HANDLE_REGEX.test(val)) {
-        const name = m.registrations?.full_name || "Teammate";
-        setModalError(
-          `${name}'s Kaggle ID may only contain letters, numbers, underscores, and hyphens.`
-        );
-        return;
-      }
-      if (val !== (m.kaggle_username || "")) {
-        memberKaggleIds.push({
-          registrationRowId: m.registration_row_id,
-          kaggleUsername: val,
-        });
-      }
-    }
-
     setSavingModal(true);
     try {
       const res = await fetch(`/api/teams/${team.id}`, {
@@ -259,45 +233,25 @@ export default function TracksPage() {
         body: JSON.stringify({
           trackId: modalTrack.id,
           leaderKaggleId: cleanLeader,
-          memberKaggleIds,
         }),
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setModalError(json.error || "Could not update track and Kaggle IDs.");
+        setModalError(json.error || "Could not update your track and Kaggle ID.");
         return;
       }
 
-      toast.success(`${modalTrack.name} and Kaggle IDs saved.`);
+      toast.success(
+        leaderRow?.kaggle_verified
+          ? `${modalTrack.name} saved.`
+          : `${modalTrack.name} saved. Now verify your Kaggle ID below.`
+      );
       setModalTrack(null);
       await refreshAll();
     } catch (err: unknown) {
       setModalError(err instanceof Error ? err.message : "Failed to save track details.");
     } finally {
       setSavingModal(false);
-    }
-  };
-
-  const handleSaveMyKaggle = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSavingKaggle(true);
-    try {
-      const res = await fetch("/api/portal/kaggle", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kaggleUsername: effectiveKaggle.trim() }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Failed to save Kaggle ID.");
-      }
-      setKaggleInput(null);
-      toast.success("Your Kaggle ID was saved.");
-      await refreshAll();
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Failed to save Kaggle ID.");
-    } finally {
-      setSavingKaggle(false);
     }
   };
 
@@ -411,7 +365,9 @@ export default function TracksPage() {
 
                 <p className="text-xs text-[#f3e6cf]/70 pt-1">
                   {track.requires_kaggle
-                    ? "Kaggle ID: Compulsory for Team Leader \u2022 Optional for teammates"
+                    ? SHOW_ML_LEADERBOARD
+                      ? "Submitted and scored on Kaggle, ranked live on the Leaderboard"
+                      : "Submitted and scored on Kaggle"
                     : "Deliverables: Public GitHub Repo + YouTube Demo in Submission Window"}
                 </p>
               </div>
@@ -426,17 +382,6 @@ export default function TracksPage() {
                           ? `Selected: ${DEV_TRACK_THEMES.find((t) => t.id === savedDevTheme)?.title}`
                           : "Selected track (choose theme below)"}
                     </span>
-                    {track.requires_kaggle && isLeader && !isLocked && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => openKaggleModalForTrack(track)}
-                      >
-                        <KeyRound className="h-3.5 w-3.5" />
-                        Update Kaggle IDs
-                      </Button>
-                    )}
                     {!track.requires_kaggle && isLeader && !isLocked && trackSelectionOpen && (
                       <Button
                         type="button"
@@ -453,12 +398,10 @@ export default function TracksPage() {
                     type="button"
                     size="sm"
                     variant={track.requires_kaggle ? "default" : "outline"}
-                    disabled={Boolean(disabledReason) || selectingTrackId !== null}
+                    disabled={Boolean(disabledReason)}
                     onClick={() => handleSelectTrackClick(track)}
                   >
-                    {selectingTrackId === track.id
-                      ? "Saving..."
-                      : `Select ${track.slug.toUpperCase()}`}
+                    Select {track.slug.toUpperCase()}
                   </Button>
                 )}
 
@@ -610,7 +553,7 @@ export default function TracksPage() {
         </section>
       )}
 
-      {/* ML Track Only: Official Kaggle Challenge Card + Kaggle ID Verification Panel */}
+      {/* ML track only: the Kaggle challenge, ID verification and the team's status */}
       {isMlTrackActive && team && (
         <section className="rounded-xl border border-[#e2822f]/50 bg-[#17110b] p-5 sm:p-6 space-y-5">
           {/* Official Kaggle Challenge Card */}
@@ -630,8 +573,8 @@ export default function TracksPage() {
               </h2>
               <p className="text-xs text-muted-foreground leading-relaxed max-w-[65ch]">
                 Single unified Machine Learning challenge. Join the competition on Kaggle with
-                your registered Team Leader Kaggle ID, train your models, and submit predictions
-                for leaderboard + notebook reproducibility evaluation.
+                your verified Kaggle ID, train your models, and submit predictions
+                there.{SHOW_ML_LEADERBOARD && " Your rank shows on the Leaderboard page."}
               </p>
             </div>
             <Button
@@ -650,110 +593,41 @@ export default function TracksPage() {
             </Button>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-            <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#e2822f]">
-                ML Track Requirement
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+            <KaggleVerifyCard
+              savedUsername={myMemberRow?.kaggle_username ?? ""}
+              isLeader={isLeader}
+              isLocked={isLocked}
+              onVerified={refreshAll}
+            />
+
+            <div className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+              <h3 className="text-sm font-semibold text-foreground">Your team on Kaggle</h3>
+              <p className="mt-1 text-[13px] leading-relaxed text-[#bfa988]">
+                {SHOW_ML_LEADERBOARD
+                  ? "Your team is ranked when everyone in its Kaggle entry is verified here."
+                  : "Everyone in your team's Kaggle entry has to be verified here."}
               </p>
-              <h2 className="text-base font-semibold mt-0.5">Kaggle ID Verification</h2>
-              <p className="text-sm text-muted-foreground mt-0.5">
-                Compulsory for the Team Leader. Optional for teammates — adding theirs is
-                encouraged.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0 flex-wrap">
-              <Badge variant={checklist?.isComplete ? "success" : "warning"}>
-                {checklist?.isComplete ? "Leader Verified" : "Leader ID Required"}
-              </Badge>
-              {isLeader && !isLocked && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    if (team.track) {
-                      openKaggleModalForTrack(team.track);
-                    }
-                  }}
-                >
-                  <KeyRound className="h-3.5 w-3.5" />
-                  Edit All Handles
+              <ul className="mt-4 divide-y divide-[#2c2217] border-t border-[#2c2217]">
+                {team.members.map((m) => (
+                  <li key={m.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3">
+                    <span className="flex min-w-0 items-center gap-2 text-[13px] text-foreground">
+                      <span className="truncate">{m.registrations?.full_name || "Member"}</span>
+                      <RoleBadge role={m.role} size="xs" />
+                    </span>
+                    <KaggleHandle member={m} />
+                  </li>
+                ))}
+              </ul>
+              {SHOW_ML_LEADERBOARD && (
+                <Button asChild size="sm" variant="outline" className="mt-2 h-9 w-full rounded-lg">
+                  <Link href="/portal/leaderboard">
+                    <Trophy className="h-3.5 w-3.5" />
+                    Open the leaderboard
+                  </Link>
                 </Button>
               )}
             </div>
-          </div>
-
-          {checklist?.leaderMissingKaggle && (
-            <Alert variant="destructive">
-              <AlertTriangle className="h-4 w-4" />
-              <AlertTitle>Team Leader Kaggle ID Required</AlertTitle>
-              <AlertDescription>
-                {isLeader
-                  ? "Save your Kaggle username below (or click Edit All Handles) to complete your ML track registration."
-                  : "Your Team Leader must enter their Kaggle username to complete ML track setup."}
-              </AlertDescription>
-            </Alert>
-          )}
-
-          <form
-            onSubmit={handleSaveMyKaggle}
-            className="flex flex-col sm:flex-row sm:items-end gap-3 max-w-md"
-          >
-            <div className="flex-1 space-y-1.5">
-              <Label htmlFor="my-kaggle-id" className="text-xs text-muted-foreground">
-                Your Kaggle ID ({participant.full_name}) {isLeader ? "*" : "(Optional)"}
-              </Label>
-              <Input
-                id="my-kaggle-id"
-                placeholder="e.g. priyansh_ml"
-                maxLength={60}
-                disabled={isLocked || savingKaggle}
-                value={effectiveKaggle}
-                onChange={(e) => setKaggleInput(e.target.value)}
-              />
-            </div>
-            <Button
-              type="submit"
-              size="sm"
-              className="h-9 sm:w-auto w-full"
-              disabled={isLocked || savingKaggle}
-            >
-              {savingKaggle ? "Saving..." : "Save Handle"}
-            </Button>
-          </form>
-
-          <div className="border-t border-border/70 divide-y divide-border/70">
-            {team.members.map((m) => {
-              const name = m.registrations?.full_name || "Member";
-              const handle = m.kaggle_username?.trim();
-              const isMemberLeader = m.role === "leader";
-
-              return (
-                <div
-                  key={m.id}
-                  className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-sm"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-medium truncate">{name}</span>
-                    <span className="text-xs text-muted-foreground">
-                      &bull; {isMemberLeader ? "Team Leader" : "Member"}
-                    </span>
-                  </div>
-
-                  <div>
-                    {handle ? (
-                      <span className="font-mono text-xs text-emerald-400">@{handle}</span>
-                    ) : isMemberLeader ? (
-                      <span className="text-xs font-medium text-amber-400">
-                        Required &bull; Not set
-                      </span>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">Optional &bull; Not set</span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
           </div>
         </section>
       )}
@@ -767,10 +641,10 @@ export default function TracksPage() {
       >
         <DialogContent className="portal-dune sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Kaggle IDs for {modalTrack?.name}</DialogTitle>
+            <DialogTitle>Switch to {modalTrack?.name}</DialogTitle>
             <DialogDescription>
-              A Kaggle ID is <strong>compulsory for the Team Leader</strong> and{" "}
-              <strong>optional for teammates</strong> (enter theirs if available).
+              The ML challenge runs on Kaggle, so we need your Kaggle ID as team leader. Teammates add and verify their
+              own afterwards.
             </DialogDescription>
           </DialogHeader>
 
@@ -783,56 +657,26 @@ export default function TracksPage() {
 
             <div className="space-y-1.5">
               <Label htmlFor="popup-leader-kaggle">
-                Team Leader Kaggle ID ({leaderRow?.registrations?.full_name || participant.full_name}) *
+                Your Kaggle ID
               </Label>
               <Input
                 id="popup-leader-kaggle"
                 required
-                placeholder="e.g. leader_kaggle_id"
+                placeholder="your-kaggle-id"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 maxLength={60}
                 value={leaderKaggleDraft}
                 onChange={(e) => setLeaderKaggleDraft(e.target.value)}
-                disabled={savingModal}
+                disabled={savingModal || Boolean(leaderRow?.kaggle_verified)}
               />
               <p className="text-xs text-muted-foreground">
-                Compulsory before confirming the ML track.
+                {leaderRow?.kaggle_verified
+                  ? "Already verified as yours."
+                  : "The name after kaggle.com/ in your profile link. Next, you prove it is yours."}
               </p>
             </div>
-
-            {teammateRows.length > 0 ? (
-              <div className="space-y-3 pt-2 border-t border-border">
-                <p className="text-xs font-medium text-muted-foreground">
-                  Other Teammates (Optional)
-                </p>
-                {teammateRows.map((m) => {
-                  const name = m.registrations?.full_name || "Teammate";
-                  return (
-                    <div key={m.id} className="space-y-1">
-                      <Label htmlFor={`teammate-kaggle-${m.registration_row_id}`} className="text-xs">
-                        {name} (Optional)
-                      </Label>
-                      <Input
-                        id={`teammate-kaggle-${m.registration_row_id}`}
-                        placeholder="Optional Kaggle username"
-                        maxLength={60}
-                        value={teammateDrafts[m.registration_row_id] || ""}
-                        onChange={(e) =>
-                          setTeammateDrafts((prev) => ({
-                            ...prev,
-                            [m.registration_row_id]: e.target.value,
-                          }))
-                        }
-                        disabled={savingModal}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground border-t border-border pt-3">
-                Teammates who join later can optionally add their Kaggle ID from Tracks &amp; Kaggle.
-              </p>
-            )}
 
             <DialogFooter>
               <Button

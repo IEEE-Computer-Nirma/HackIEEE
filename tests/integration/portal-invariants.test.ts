@@ -149,6 +149,10 @@ vi.mock("@/app/lib/supabase/server", () => ({
   })),
 }));
 
+vi.mock("@/app/lib/kaggle", () => ({
+  kaggleAccountError: vi.fn(async () => "There is no such Kaggle account."),
+}));
+
 vi.mock("@/src/dao/portal-dao", () => ({
   callPortalRpc: vi.fn(async (fnName: string, args: Record<string, unknown>) => {
     mockState.rpcCalls.push({ fn: fnName, args });
@@ -204,7 +208,7 @@ vi.mock("@/services/email", () => ({
 import { GET as getTeams, POST as createTeam } from "@/app/api/teams/route";
 import { POST as respondInvite } from "@/app/api/invites/[id]/respond/route";
 import { POST as sendInvite } from "@/app/api/invites/route";
-import { PATCH as updateKaggle } from "@/app/api/portal/kaggle/route";
+import { POST as startKaggle } from "@/app/api/portal/kaggle/route";
 import { PATCH as updateTeam } from "@/app/api/teams/[id]/route";
 import { PUT as saveSubmission } from "@/app/api/submissions/route";
 import { sendTeamInviteEmail } from "@/services/email";
@@ -275,20 +279,20 @@ describe("Portal Integration & Security Invariants", () => {
     mockState.lockAt = "2020-01-01T00:00:00Z";
 
     const kaggleReq = new NextRequest("http://localhost:3000/api/portal/kaggle", {
-      method: "PATCH",
+      method: "POST",
       body: JSON.stringify({ kaggleUsername: "late_user" }),
     });
-    expect((await updateKaggle(kaggleReq)).status).not.toBe(403);
+    expect((await startKaggle(kaggleReq)).status).not.toBe(403);
   });
 
   it("blocks team updates, track changes, Kaggle updates, and accepts once PORTAL_STAGE locks rosters", async () => {
     mockState.teamLocked = true;
 
     const kaggleReq = new NextRequest("http://localhost:3000/api/portal/kaggle", {
-      method: "PATCH",
+      method: "POST",
       body: JSON.stringify({ kaggleUsername: "late_user" }),
     });
-    expect((await updateKaggle(kaggleReq)).status).toBe(403);
+    expect((await startKaggle(kaggleReq)).status).toBe(403);
 
     const teamReq = new NextRequest("http://localhost:3000/api/teams/team-1", {
       method: "PATCH",

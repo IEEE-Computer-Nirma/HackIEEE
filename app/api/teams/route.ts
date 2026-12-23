@@ -9,6 +9,7 @@ import {
   invalidateParticipantMembershipCache,
   invalidateTeamsDirectoryCache,
 } from "@/app/lib/db-cache";
+import { kaggleAccountError } from "@/app/lib/kaggle";
 import { checkRateLimit } from "@/app/lib/redis";
 import {
   createTeamSchema,
@@ -224,6 +225,13 @@ export async function POST(req: NextRequest) {
       if (trackResp) return trackResp;
     }
 
+    if (matchedTrackRequiresKaggle) {
+      const accountError = await kaggleAccountError(cleanLeaderKaggle);
+      if (accountError) {
+        return NextResponse.json({ success: false, error: accountError }, { status: 400 });
+      }
+    }
+
     const teamCode = await generateUniqueTeamCode();
     const maxMembers = portalConfig.max_team_size || 4;
 
@@ -322,7 +330,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (cleanLeaderKaggle) {
+    if (matchedTrackRequiresKaggle) {
       await supabase
         .from("team_members")
         .update({ kaggle_username: cleanLeaderKaggle })

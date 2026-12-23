@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -34,6 +35,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { usePortal } from "@/app/components/portal/PortalProvider";
+import { SHOW_ML_LEADERBOARD } from "@/app/lib/leaderboard-view";
 import {
   KAGGLE_COMPETITION_URL,
   SUBMISSION_THEME_LABELS,
@@ -355,9 +357,15 @@ function SubmissionsContent({
     devTheme: team?.dev_theme,
   });
   const isMlTeam = eligibility.kind === "ml";
+  // ML teams submit on Kaggle and follow their rank instead.
+  if (SHOW_ML_LEADERBOARD && isMlTeam) redirect("/portal/leaderboard");
   const blockedReason = submissionBlockedReason(eligibility);
   const prereqBlocked = blockedReason !== null;
-  const leaderMissingKaggle = Boolean(team?.checklist?.leaderMissingKaggle);
+  const leaderKaggle = team?.checklist?.leaderMissingKaggle
+    ? { label: "Missing", ok: false }
+    : team?.checklist?.leaderKaggleUnverified
+      ? { label: "Not verified yet", ok: false }
+      : { label: "Done", ok: true };
   const trackLabel =
     eligibility.kind === "swe"
       ? `Software Engineering: ${SUBMISSION_THEME_LABELS[eligibility.theme]}`
@@ -583,8 +591,8 @@ function SubmissionsContent({
                   {
                     label: "Leader Kaggle ID",
                     value: (
-                      <span className={leaderMissingKaggle ? "text-[#f4a58c]" : "text-[#8fcf9a]"}>
-                        {leaderMissingKaggle ? "Missing" : "Saved"}
+                      <span className={leaderKaggle.ok ? "text-[#8fcf9a]" : "text-[#f4a58c]"}>
+                        {leaderKaggle.label}
                       </span>
                     ),
                   },
