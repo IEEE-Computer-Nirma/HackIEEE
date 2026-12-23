@@ -15,7 +15,6 @@ import {
   Upload,
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -53,6 +52,9 @@ import { TEAM_AVATARS, isCustomAvatarDataUrl } from "@/app/lib/team-schema";
 import { compressTeamAvatarFile } from "@/app/lib/avatar-compress";
 import { usePortal } from "@/app/components/portal/PortalProvider";
 import TeamAvatarBadge from "@/app/components/portal/TeamAvatarBadge";
+import RoleBadge from "@/app/components/portal/RoleBadge";
+import KaggleHandle from "@/app/components/portal/KaggleHandle";
+import { DANGER_BUTTON_CLASS } from "@/app/components/portal/form-styles";
 import ParticipantProfileDialog from "@/app/components/portal/ParticipantProfileDialog";
 import type { ParticipantProfileSummary } from "@/app/components/portal/types";
 
@@ -66,7 +68,7 @@ function getInitials(name: string) {
 }
 
 export default function MyTeamPage() {
-  const { portalData, refreshAll } = usePortal();
+  const { portalData, refreshAll, patchPortalData } = usePortal();
 
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState("");
@@ -192,9 +194,24 @@ export default function MyTeamPage() {
       if (!res.ok || !json.success) {
         throw new Error(json.error || "Could not update team.");
       }
+      patchPortalData((data) =>
+        data.team
+          ? {
+              ...data,
+              team: {
+                ...data.team,
+                name: editName.trim(),
+                title: editTitle.trim() || null,
+                avatar: editAvatar,
+                description: editDescription.trim(),
+                is_recruiting: editRecruiting,
+              },
+            }
+          : data
+      );
       setEditOpen(false);
       toast.success("Team details updated.");
-      await refreshAll();
+      void refreshAll();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Update failed.");
     } finally {
@@ -204,6 +221,11 @@ export default function MyTeamPage() {
 
   const handleToggleRecruiting = async (checked: boolean) => {
     if (isLocked || isFull) return;
+    const setRecruitingLocally = (value: boolean) =>
+      patchPortalData((data) =>
+        data.team ? { ...data, team: { ...data.team, is_recruiting: value } } : data
+      );
+    setRecruitingLocally(checked);
     try {
       const res = await fetch(`/api/teams/${team.id}`, {
         method: "PATCH",
@@ -215,8 +237,9 @@ export default function MyTeamPage() {
         throw new Error(json.error || "Failed to update recruiting status.");
       }
       toast.success(checked ? "Team is now open to join requests." : "Team set to invite-only.");
-      await refreshAll();
+      void refreshAll();
     } catch (err: unknown) {
+      setRecruitingLocally(!checked);
       toast.error(err instanceof Error ? err.message : "Toggle failed.");
     }
   };
@@ -244,8 +267,23 @@ export default function MyTeamPage() {
             ? "Member removed from team."
             : "You left the team."
       );
+      const { type, targetRegId } = confirmAction;
+      patchPortalData((data) => {
+        if (!data.team) return data;
+        if (type === "kick") {
+          return {
+            ...data,
+            team: {
+              ...data.team,
+              member_count: Math.max(1, data.team.member_count - 1),
+              members: data.team.members.filter((m) => m.registration_row_id !== targetRegId),
+            },
+          };
+        }
+        return { ...data, team: null };
+      });
       setConfirmAction(null);
-      await refreshAll();
+      void refreshAll();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to update membership.");
     } finally {
@@ -350,7 +388,7 @@ export default function MyTeamPage() {
               {requiresKaggle && (trackSelectionOpen || isLocked) && (
                 <>
                   {" "}
-                  Manage Kaggle handles in{" "}
+                  Each member verifies their own Kaggle ID in{" "}
                   <Link href="/portal/tracks" className="text-[#f8cf96] hover:underline">
                     Tracks
                   </Link>
@@ -392,9 +430,7 @@ export default function MyTeamPage() {
                     </div>
                   </button>
 
-                  <Badge variant={m.role === "leader" ? "default" : "outline"} className="shrink-0">
-                    {m.role === "leader" ? "Leader" : "Member"}
-                  </Badge>
+                  <RoleBadge role={m.role} />
                 </div>
 
                 <p className="text-xs text-muted-foreground">
@@ -403,15 +439,8 @@ export default function MyTeamPage() {
 
                 <div className="flex items-center justify-between gap-2 text-xs">
                   {requiresKaggle ? (
-                    <span>
-                      Kaggle:{" "}
-                      {m.kaggle_username ? (
-                        <span className="font-mono text-emerald-400">@{m.kaggle_username}</span>
-                      ) : m.role === "leader" ? (
-                        <span className="text-amber-400 font-medium">Leader required</span>
-                      ) : (
-                        <span className="text-muted-foreground">Optional</span>
-                      )}
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      Kaggle: <KaggleHandle member={m} />
                     </span>
                   ) : (
                     <span />
@@ -429,8 +458,9 @@ export default function MyTeamPage() {
                           targetName: reg.full_name,
                         })
                       }
-                      className="h-7 px-2 text-destructive hover:text-destructive"
+                      className={`h-7 rounded-lg px-2.5 text-xs ${DANGER_BUTTON_CLASS}`}
                     >
+                      <UserMinus className="h-3.5 w-3.5" />
                       Remove
                     </Button>
                   )}
@@ -488,26 +518,11 @@ export default function MyTeamPage() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      {m.role === "leader" ? (
-                        <Badge className="gap-1">
-                          <Crown className="h-3 w-3" />
-                          Leader
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline">Member</Badge>
-                      )}
+                      <RoleBadge role={m.role} />
                     </TableCell>
                     {requiresKaggle && (trackSelectionOpen || isLocked) && (
                       <TableCell>
-                        {m.kaggle_username ? (
-                          <span className="font-mono text-xs text-emerald-400">
-                            @{m.kaggle_username}
-                          </span>
-                        ) : m.role === "leader" ? (
-                          <span className="text-xs font-medium text-amber-400">Leader required</span>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">Optional</span>
-                        )}
+                        <KaggleHandle member={m} />
                       </TableCell>
                     )}
                     {showActionCol && (
@@ -525,7 +540,8 @@ export default function MyTeamPage() {
                                 targetName: reg.full_name,
                               })
                             }
-                            className="text-destructive hover:text-destructive"
+                            aria-label={`Remove ${reg.full_name}`}
+                            className={`h-8 w-8 rounded-lg p-0 ${DANGER_BUTTON_CLASS}`}
                           >
                             <UserMinus className="h-4 w-4" />
                           </Button>
@@ -557,6 +573,7 @@ export default function MyTeamPage() {
           <Button
             size="sm"
             variant="outline"
+            className={`rounded-lg ${DANGER_BUTTON_CLASS}`}
             disabled={isLocked || mustTransferBeforeLeave}
             onClick={() =>
               setConfirmAction({
@@ -577,7 +594,8 @@ export default function MyTeamPage() {
           {isLeader && team.member_count > 1 && (
             <Button
               size="sm"
-              variant="destructive"
+              variant="outline"
+              className={`rounded-lg ${DANGER_BUTTON_CLASS}`}
               disabled={isLocked}
               onClick={() => setConfirmAction({ type: "disband" })}
             >
@@ -696,8 +714,18 @@ export default function MyTeamPage() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={executeConfirmedAction} disabled={busy}>
-              {busy ? "Processing..." : "Confirm"}
+            <AlertDialogAction
+              onClick={executeConfirmedAction}
+              disabled={busy}
+              className="border border-red-500/50 bg-red-500/90 text-white hover:bg-red-500"
+            >
+              {busy
+                ? "Processing..."
+                : confirmAction?.type === "disband"
+                  ? "Disband team"
+                  : confirmAction?.type === "kick"
+                    ? "Remove member"
+                    : "Leave team"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

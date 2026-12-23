@@ -10,8 +10,9 @@ export type SubmissionEligibility =
   | { kind: "swe-no-theme" }
   | { kind: "swe"; theme: DevTrackTheme };
 
-export const KAGGLE_COMPETITION_URL =
-  "https://www.kaggle.com/competitions/hack-ieee-ml-challenge/overview";
+export const KAGGLE_COMPETITION_SLUG = "hack-ieee-ml-challenge";
+
+export const KAGGLE_COMPETITION_URL = `https://www.kaggle.com/competitions/${KAGGLE_COMPETITION_SLUG}/overview`;
 
 const THEMES: readonly DevTrackTheme[] = ["healthcare", "sustainability", "fintech"];
 

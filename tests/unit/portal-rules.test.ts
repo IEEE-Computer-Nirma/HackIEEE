@@ -4,7 +4,6 @@ import {
   canLeaderLeaveTeam,
   canSubmitJoinRequest,
   evaluateTeamChecklist,
-  isPortalDeadlinePassed,
 } from "@/src/services/portal-rules";
 import {
   changePasswordSchema,
@@ -96,6 +95,19 @@ describe("Portal Business Rules", () => {
     expect(res.missingItems).toHaveLength(0);
   });
 
+  it("asks the leader to verify a saved Kaggle ID, but only when verification is available", () => {
+    const evaluate = (kaggleVerified: boolean | null) =>
+      evaluateTeamChecklist({
+        track: ML_TRACK,
+        members: [
+          { registrationRowId: 1, fullName: "Priyansh Patel", role: "leader", kaggleUsername: "priyansh_ai", kaggleVerified },
+        ],
+      });
+    expect(evaluate(false)).toMatchObject({ leaderKaggleUnverified: true, isComplete: false });
+    expect(evaluate(true)).toMatchObject({ leaderKaggleUnverified: false, isComplete: true });
+    expect(evaluate(null)).toMatchObject({ leaderKaggleUnverified: false, isComplete: true });
+  });
+
   it("marks team Complete without Kaggle usernames on non-Kaggle tracks", () => {
     const res = evaluateTeamChecklist({
       track: SWE_TRACK,
@@ -138,14 +150,6 @@ describe("Portal Business Rules", () => {
         isLocked: false,
       }).allowed
     ).toBe(false);
-  });
-
-  it("enforces the 2 Jan 2027 23:59 IST lock deadline", () => {
-    const lockAt = "2027-01-02T23:59:00+05:30";
-    const before = new Date("2027-01-02T23:58:59+05:30").getTime();
-    const atDeadline = new Date("2027-01-02T23:59:00+05:30").getTime();
-    expect(isPortalDeadlinePassed(lockAt, before)).toBe(false);
-    expect(isPortalDeadlinePassed(lockAt, atDeadline)).toBe(true);
   });
 
   it("validates join request length (5..300), Kaggle usernames, and safe team avatars", () => {

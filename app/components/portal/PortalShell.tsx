@@ -1,7 +1,9 @@
 "use client";
 
+import { SHOW_ML_LEADERBOARD } from "@/app/lib/leaderboard-view";
 import { resolveSubmissionEligibility } from "@/app/lib/submission-eligibility";
 import React, { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -10,6 +12,7 @@ import {
   PlusCircle,
   Search,
   Compass,
+  Trophy,
   FolderGit2,
   Crown,
   IdCard,
@@ -18,7 +21,6 @@ import {
   KeyRound,
   ChevronsUpDown,
   AlertTriangle,
-  ShieldCheck,
   Menu,
   ArrowUpRight,
   FileText,
@@ -58,6 +60,7 @@ import { cn } from "@/lib/utils";
 import { usePortal } from "./PortalProvider";
 import DeadlineCountdown from "./DeadlineCountdown";
 import TutorialModal from "./TutorialModal";
+import TrackReminder, { getTrackReminderKind } from "./TrackReminder";
 import InviteNotifications from "./InviteNotifications";
 
 const ROUTE_TITLES: Record<string, string> = {
@@ -65,6 +68,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/portal/team": "My Team",
   "/portal/tracks": "Tracks",
   "/portal/submissions": "Submissions",
+  "/portal/leaderboard": SHOW_ML_LEADERBOARD ? "Leaderboard" : "Closed page",
   "/portal/join": "Join a Team",
   "/portal/create": "Create Team",
   "/portal/leader": "Leader Console",
@@ -190,34 +194,38 @@ export default function PortalShell({ children }: { children: React.ReactNode })
   const teamCreationOpen = flags?.teamCreationOpen ?? true;
   const teamJoiningOpen = flags?.teamJoiningOpen ?? true;
   const trackSelectionOpen = flags?.trackSelectionOpen ?? true;
-  const showTracksNav = trackSelectionOpen || isLocked;
-  const showSubmissionsNav = Boolean(
-    submissionWindow?.open || submissionWindow?.locked || team?.submission
-  );
+  const showTracksNav = trackSelectionOpen || isLocked || Boolean(team?.track || team?.track_preference);
   const pageTitle = ROUTE_TITLES[pathname] || "Portal";
   const isTrackActionNeeded = Boolean(
     team &&
       trackSelectionOpen &&
       !isLocked &&
-      (!team.checklist?.hasTrack || team.checklist?.leaderMissingKaggle)
+      (!team.checklist?.hasTrack ||
+        team.checklist?.leaderMissingKaggle ||
+        team.checklist?.leaderKaggleUnverified)
   );
   const trackBadge = isLocked ? "Locked" : isTrackActionNeeded ? "!" : undefined;
-  const isMlTeam =
-    resolveSubmissionEligibility({
-      trackSlug: team?.track?.slug,
-      requiresKaggle: team?.track?.requires_kaggle,
-      trackPreference: team?.track_preference,
-      devTheme: team?.dev_theme,
-    }).kind === "ml";
+  const eligibility = resolveSubmissionEligibility({
+    trackSlug: team?.track?.slug,
+    requiresKaggle: team?.track?.requires_kaggle,
+    trackPreference: team?.track_preference,
+    devTheme: team?.dev_theme,
+  });
+  const isMlTeam = eligibility.kind === "ml";
+  const showLeaderboard = SHOW_ML_LEADERBOARD && isMlTeam;
+  const trackReminderKind =
+    team && trackSelectionOpen && !isLocked
+      ? getTrackReminderKind(eligibility, team.checklist)
+      : null;
   const submissionBadge = isMlTeam
     ? "Kaggle"
     : submissionWindow?.locked
-    ? "Locked"
-    : team?.submission
-      ? "Saved"
-      : submissionWindow?.open
-        ? "Open"
-        : undefined;
+      ? "Locked"
+      : team?.submission
+        ? "Saved"
+        : submissionWindow?.open
+          ? "Open"
+          : "Soon";
   const leaderPendingCount = team?.incomingJoinRequests?.length ?? 0;
 
   const navGroups: Array<{
@@ -275,7 +283,15 @@ export default function PortalShell({ children }: { children: React.ReactNode })
           label: "Submissions",
           icon: FolderGit2,
           badge: submissionBadge,
-          show: showSubmissionsNav,
+          // The leaderboard takes this slot for ML teams when it is shown. Otherwise it is
+          // always visible: while closed, the page lists what teams will need to submit.
+          show: !showLeaderboard,
+        },
+        {
+          href: "/portal/leaderboard",
+          label: "Leaderboard",
+          icon: Trophy,
+          show: showLeaderboard,
         },
         {
           href: "/portal/leader",
@@ -458,9 +474,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
       <aside className="hidden lg:flex w-64 shrink-0 sticky top-0 h-[100dvh] flex-col border-r border-[#f8cf96]/14 bg-[#0e0a07]">
         <div className="h-14 shrink-0 border-b border-[#f8cf96]/14 px-4 flex items-center gap-3">
           <Link href="/portal" className="flex items-center gap-2.5 min-w-0">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#f8cf96]/35 bg-[#1d130a] text-[#f8cf96]">
-              <ShieldCheck className="size-4" />
-            </div>
+            <Image src="/branding/planet-mark.webp" alt="" width={32} height={32} className="size-8 shrink-0" />
             <div className="min-w-0 leading-tight">
               <span className="block truncate text-sm font-semibold tracking-tight text-[#f3e6cf]">
                 HackIEEE 2027
@@ -497,9 +511,7 @@ export default function PortalShell({ children }: { children: React.ReactNode })
                 className="portal-dune w-72 p-0 border-r border-[#f8cf96]/16 bg-[#0e0a07] text-[#f3e6cf] flex flex-col"
               >
                 <SheetHeader className="h-14 px-4 border-b border-[#f8cf96]/14 flex flex-row items-center justify-start gap-2.5 space-y-0">
-                  <div className="flex size-8 items-center justify-center rounded-lg border border-[#f8cf96]/35 bg-[#1d130a] text-[#f8cf96]">
-                    <ShieldCheck className="size-4" />
-                  </div>
+                  <Image src="/branding/planet-mark.webp" alt="" width={32} height={32} className="size-8 shrink-0" />
                   <div className="text-left">
                     <SheetTitle className="text-sm font-semibold text-[#f3e6cf]">
                       HackIEEE 2027
@@ -590,6 +602,11 @@ export default function PortalShell({ children }: { children: React.ReactNode })
       </div>
 
       <TutorialModal open={tutorialOpen} onDismiss={dismissTutorial} />
+      <TrackReminder
+        kind={trackReminderKind}
+        isLeader={isLeader}
+        suppressed={tutorialOpen || pathname === "/portal/tracks" || pathname === "/portal/create"}
+      />
     </div>
   );
 }

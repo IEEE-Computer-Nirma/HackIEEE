@@ -21,13 +21,13 @@ Defined in `supabase/schema.sql` (strictly immutable columns/types):
 - Stores normalized fields (`registration_id`, `email`, `full_name`, `phone`, `college_email`, `university`, `degree`, `branch`, `year_of_study`, `is_ieee_member`, `is_ieee_cs_member`, `linkedin_url`, `github_url`, full `data` JSONB) with indexes on email, registration ID, university, and IEEE status.
 - Server writes use `SUPABASE_SERVICE_ROLE_KEY` via `getSupabaseAdminClient()`.
 
-## 4. Feature Flags, Launch Phases & 24-Hour Cutoff
+## 4. Feature Flags & Launch Phases
 Implemented in `app/flags.ts` and `app/lib/timeline-config.ts`:
-- `AUTH_NAV_MODE` supports `"both" | "registration_only" | "login_only" | "none"`.
-- `Tracks.tsx` tracks 3 automatic phases via `getTimelinePhase()`:
-  1. **Pre-Launch (`sealed`)**: Keeps the Problem Statement Vault sealed ahead of `NEXT_PUBLIC_PROBLEM_STATEMENT_DATE`; registrations open.
-  2. **24h Grace Window (`unlocked_24h`)**: Unseals the Problem Statement Vault for the 24-hour post-launch registration window.
-  3. **Post-24h (`ended`)**: Automatically sets `isRegistrationOpen()` → `false`, returning custom `404` on `/register`, `/registration`, and `/api/register`.
+- `AUTH_NAV_MODE` supports `"both" | "registration_only" | "login_only" | "none"`. Registration opens and closes with this flag only. The old automatic cutoff 24 hours after launch was removed.
+- `getTimelinePhase()` has 2 phases, used by the Problem Statement Vault in `Tracks.tsx`:
+  1. **`sealed`**: before `NEXT_PUBLIC_PROBLEM_STATEMENT_DATE`. The vault stays closed.
+  2. **`unlocked`**: from that date on. The vault is open and the challenge tracks are visible.
+- See the [Feature Flags & Lifecycle Playbook](Feature-Flags-and-Lifecycle-Playbook) for every flag.
 
 ## 5. Automated Transactional Email Receipts
 Implemented in `services/email.ts` and `services/templates/registration-confirmation.ts`:

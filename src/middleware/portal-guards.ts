@@ -6,8 +6,6 @@ import {
   isTeamLockActive,
   isTrackSelectionOpen,
 } from "@/app/flags";
-import { getCachedPortalConfig } from "@/app/lib/db-cache";
-import { isPortalDeadlinePassed } from "@/src/services/portal-rules";
 
 export function resolveEffectiveTeamLockDate(dbLockAt: string): string {
   const envLock = process.env.NEXT_PUBLIC_TEAM_LOCK_DATE?.trim();
@@ -20,18 +18,16 @@ export function resolveEffectiveTeamLockDate(dbLockAt: string): string {
   return dbLockAt;
 }
 
+/**
+ * Team and track changes lock only when the PORTAL_STAGE flag says so
+ * (submissions or locked). The published lock date is display-only.
+ */
 export async function checkPortalDeadlineGuard() {
-  const [flagLocked, config] = await Promise.all([
-    isTeamLockActive(),
-    getCachedPortalConfig(),
-  ]);
-
-  const effectiveLockAt = resolveEffectiveTeamLockDate(config.lock_at);
-  if (flagLocked || isPortalDeadlinePassed(effectiveLockAt)) {
+  if (await isTeamLockActive()) {
     return NextResponse.json(
       {
         success: false,
-        error: "Team and track changes are locked because the lock flag or deadline is active.",
+        error: "Team and track changes are locked by organizers.",
       },
       { status: 403 }
     );

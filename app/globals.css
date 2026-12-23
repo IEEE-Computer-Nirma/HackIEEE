@@ -1512,7 +1512,8 @@ html:not([data-theme="day"]) select:-webkit-autofill:focus {
   --destructive: 12 72% 44%;
   --destructive-foreground: 38 60% 94%;
   --border: 34 32% 18%;
-  --input: 34 30% 16%;
+  /* #7a6446: input borders reach 3.5:1 against the page so fields read as fields */
+  --input: 35 27% 38%;
   --ring: 28 76% 54%;
 
   --sidebar: #0e0a07;
@@ -1524,6 +1525,17 @@ html:not([data-theme="day"]) select:-webkit-autofill:focus {
   --sidebar-border: rgba(248, 207, 150, 0.14);
   --sidebar-ring: #e2822f;
   color-scheme: dark;
+}
+
+/* Destructive red as text is 3.8:1 on the portal background; use the lighter
+   #f4a58c (8.6:1) for error and locked text, with a faint red tint on alerts. */
+.portal-dune .text-destructive,
+.portal-dune [role="alert"].text-destructive > svg {
+  color: #f4a58c;
+}
+
+.portal-dune [role="alert"].text-destructive {
+  background-color: rgb(193 64 31 / 0.12);
 }
 
 .portal-dune *,

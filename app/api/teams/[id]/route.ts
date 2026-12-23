@@ -5,8 +5,9 @@ import {
   getCachedActiveTracks,
   invalidateTeamsDirectoryCache,
 } from "@/app/lib/db-cache";
+import { kaggleAccountError } from "@/app/lib/kaggle";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
-import { updateTeamSchema } from "@/app/lib/team-schema";
+import { SWE_THEME_REQUIRED_ERROR, updateTeamSchema } from "@/app/lib/team-schema";
 import {
   checkTeamLockGuard,
   checkTrackSelectionGuard,
@@ -79,6 +80,14 @@ export async function PATCH(
     matchedTrack?.requires_kaggle || parsed.data.track === "ML"
   );
 
+  const choosingSweTrack =
+    !clearTrack &&
+    !requiresKaggleForNextTrack &&
+    (Boolean(matchedTrack) || parsed.data.track === "SWE");
+  if (isChangingTrack && choosingSweTrack && !parsed.data.devTheme) {
+    return NextResponse.json({ success: false, error: SWE_THEME_REQUIRED_ERROR }, { status: 400 });
+  }
+
   if (isChangingTrack && !clearTrack && requiresKaggleForNextTrack && !submittedLeaderKaggle) {
     const supabase = getSupabaseAdminClient();
     const { data: leaderMember } = supabase
@@ -103,6 +112,13 @@ export async function PATCH(
         },
         { status: 400 }
       );
+    }
+  }
+
+  if (submittedLeaderKaggle) {
+    const accountError = await kaggleAccountError(submittedLeaderKaggle);
+    if (accountError) {
+      return NextResponse.json({ success: false, error: accountError }, { status: 400 });
     }
   }
 
@@ -228,56 +244,35 @@ export async function PATCH(
     }
   }
 
-  // Persist compulsory leader Kaggle ID & any optional teammate Kaggle IDs supplied in the track dialog
-  const kaggleUpdates: Array<{ regId: number; kaggle: string }> = [];
+  // Teammates enter and verify their own IDs; the leader can only set theirs.
   if (submittedLeaderKaggle) {
-    kaggleUpdates.push({ regId: auth.registration.id, kaggle: submittedLeaderKaggle });
-  }
-  if (parsed.data.memberKaggleIds) {
-    for (const entry of parsed.data.memberKaggleIds) {
-      if (entry.registrationRowId === auth.registration.id && submittedLeaderKaggle) continue;
-      kaggleUpdates.push({
-        regId: entry.registrationRowId,
-        kaggle: entry.kaggleUsername.trim(),
-      });
-    }
-  }
-
-  if (kaggleUpdates.length > 0) {
     const supabase = getSupabaseAdminClient();
-    for (const item of kaggleUpdates) {
-      const { data: kRes, error: kErr } = await callPortalRpc("set_member_kaggle_username", {
-        p_team_id: id,
-        p_actor_reg_id: auth.registration.id,
-        p_kaggle_username: item.kaggle || null,
-        p_target_reg_id: item.regId,
-      });
+    const { data: kaggleRes, error: kaggleErr } = await callPortalRpc("set_member_kaggle_username", {
+      p_team_id: id,
+      p_actor_reg_id: auth.registration.id,
+      p_kaggle_username: submittedLeaderKaggle,
+    });
 
-      if (kErr && supabase) {
-        const { error: fallbackKaggleError } = await supabase
-          .from("team_members")
-          .update({ kaggle_username: item.kaggle || null })
-          .eq("team_id", id)
-          .eq("registration_row_id", item.regId);
-        if (fallbackKaggleError) {
-          console.error("[Team API] Legacy Kaggle update failed:", fallbackKaggleError);
-          return NextResponse.json(
-            { success: false, error: "Could not save Kaggle IDs. Please retry the track update." },
-            { status: 500 }
-          );
-        }
-      } else if (kErr) {
-        console.error("[Team API] Kaggle update failed:", kErr);
+    if (kaggleErr) {
+      const { error: fallbackError } = supabase
+        ? await supabase
+            .from("team_members")
+            .update({ kaggle_username: submittedLeaderKaggle })
+            .eq("team_id", id)
+            .eq("registration_row_id", auth.registration.id)
+        : { error: kaggleErr };
+      if (fallbackError) {
+        console.error("[Team API] Kaggle update failed:", fallbackError);
         return NextResponse.json(
-          { success: false, error: "Could not save Kaggle IDs. Please retry the track update." },
+          { success: false, error: "Could not save your Kaggle ID. Please retry the track update." },
           { status: 500 }
         );
-      } else if (kRes && !kRes.success) {
-        return NextResponse.json(
-          { success: false, error: kRes.error || "Could not save Kaggle ID." },
-          { status: 400 }
-        );
       }
+    } else if (kaggleRes && !kaggleRes.success) {
+      return NextResponse.json(
+        { success: false, error: kaggleRes.error || "Could not save your Kaggle ID." },
+        { status: 400 }
+      );
     }
   }
 

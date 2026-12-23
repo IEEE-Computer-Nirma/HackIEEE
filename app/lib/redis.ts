@@ -46,7 +46,8 @@ export async function checkRateLimit(params: {
     | "team-create"
     | "check-email"
     | "submission-ping"
-    | "submission-save";
+    | "submission-save"
+    | "kaggle-verify";
   identifier: string;
   limit: number;
   windowSeconds: number;

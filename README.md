@@ -113,14 +113,14 @@ Feature flags control site functionality dynamically without requiring code chan
 |---|---|---|
 | `AUTH_NAV_MODE` | `"both"` | Master navigation & auth mode flag: `"both"`, `"registration_only"`, `"login_only"`, or `"none"`. |
 | `IS_REGISTRATION_ACTIVE` | `true` | Backward-compatible toggle (`true` ➔ `"both"`, `false` ➔ `"none"`). |
-| `PORTAL_STAGE` | `"team_formation"` | Single Vercel string flag for the portal lifecycle: `"team_formation"` (create/join teams and pick tracks; submissions hidden), `"submissions"` (submissions open; teams and tracks locked), `"locked"` (everything read-only), or `"none"` (all portal actions closed). |
+| `PORTAL_STAGE` | `"team_formation"` | Single Vercel string flag for the portal lifecycle: `"team_formation"` (create/join teams and pick tracks; Submissions shows what to prepare but does not accept entries), `"submissions"` (submissions open; teams and tracks locked), `"locked"` (everything read-only), or `"none"` (all portal actions closed). Locking follows this flag only; the 2 Jan date is shown as the planned schedule and locks nothing by itself. |
 | `SUBMISSION_SCHEDULE_ENABLED` | `false` | When `true`, enforces `SUBMISSION_WINDOW_START`–`SUBMISSION_WINDOW_END` (2–3 Jan 2027 IST). |
 
 > [!IMPORTANT]
 > `PORTAL_STAGE` replaces the legacy `TEAM_CREATION_OPEN`, `TEAM_JOINING_OPEN`, `TEAM_LOCK_ACTIVE`, `TRACK_SELECTION_OPEN`, `SUBMISSION_WINDOW_OPEN` and `SUBMISSION_LOCK_ACTIVE` variables. They are only read when `PORTAL_STAGE` is unset, and then `SUBMISSION_WINDOW_OPEN=true` forces the `"submissions"` stage. Set `PORTAL_STAGE` explicitly (on Vercel as well as in `.env.local`) and delete the legacy variables. Without a Vercel Flags SDK key (`FLAGS`), as on localhost, every flag falls back to its environment variable.
 
 > [!TIP]
-> For exact resolution logic, 4-state behavior (`Hidden` · `To Be Unlocked` · `Unlocked` · `Locked`), phase recipes, and anti-patterns, see **[docs/wiki/Feature-Flags-and-Lifecycle-Playbook.md](docs/wiki/Feature-Flags-and-Lifecycle-Playbook.md)**.
+> For what each stage opens and locks, the steps for running the event, and common mistakes, see **[docs/wiki/Feature-Flags-and-Lifecycle-Playbook.md](docs/wiki/Feature-Flags-and-Lifecycle-Playbook.md)**.
 
 #### Navigation & Auth Flag Modes (`AUTH_NAV_MODE`)
 
@@ -182,10 +182,24 @@ hackieee/
 > All Supabase schemas, SQL migrations, RLS policies, and query scripts **must strictly remain in the `supabase/` directory**, never in `docs/`.
 > - [`supabase/schema.sql`](supabase/schema.sql): Base table definitions (`registrations`), indexes, and RLS policies.
 > - [`supabase/admin-schema.sql`](supabase/admin-schema.sql): Admin access control table (`admin_users`) and Supabase Realtime publication setup.
+> - [`supabase/kaggle-schema.sql`](supabase/kaggle-schema.sql): `kaggle_links`, the Kaggle IDs participants have proven are theirs. Run it once before the ML leaderboard goes live.
 > - [`supabase/queries.sql`](supabase/queries.sql): Ready-to-run participant inspection, count, and analytics queries for the Supabase SQL Editor.
 >
 > The organizer dashboard validates access against active `admin_users` records. Its Realtime subscriptions also rely on matching active-admin `SELECT` policies and publication entries for registrations, teams, members, invitations, and project submissions.
 > Portal `SECURITY DEFINER` RPCs are restricted to the server `service_role`; participant routes must authenticate and authorize users before invoking them. Participant team invitations are delivered only in the portal and do not use Resend.
+
+---
+
+## 🏆 ML Leaderboard & Verified Kaggle IDs
+
+> **Hidden for now.** `SHOW_ML_LEADERBOARD` in `app/lib/leaderboard-view.ts` is `false`, so participants do not see the leaderboard anywhere. The code stays; set it to `true` to bring it back. Kaggle ID verification is still on.
+
+ML teams submit on Kaggle, so `/portal/leaderboard` replaces the Submissions page for them. The tab appears for every member once the team is on the ML track; other teams do not see it.
+
+- **Verification:** each participant enters their own Kaggle ID on Tracks, puts a one-time code in their Kaggle bio, and the server reads the public profile to confirm it. One Kaggle account can belong to one participant only.
+- **Who is ranked:** a Kaggle team counts when every account in it is a verified member of the same HackIEEE team, and that team is on the ML track right now. Everyone else on Kaggle is left out and ranks are renumbered from 1.
+- **Filters:** continent, country, Indian state, city, team size and a team or university search. Different spellings of a city count as one.
+- **Sync:** the server downloads the standings at most once a minute with `KAGGLE_API_TOKEN` (server-only; also set it on Vercel) and keeps the last good copy when Kaggle is down.
 
 ---
 

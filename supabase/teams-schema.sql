@@ -200,7 +200,26 @@ CREATE TABLE IF NOT EXISTS public.project_submissions (
 CREATE INDEX IF NOT EXISTS idx_project_submissions_track_id
   ON public.project_submissions (track_id);
 
--- 5. Helper: Check DB-stored deadline
+-- 4c. Project Submission History (one row per save: who saved, when, which fields changed)
+CREATE TABLE IF NOT EXISTS public.project_submission_revisions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  team_id UUID NOT NULL REFERENCES public.teams(id) ON DELETE CASCADE,
+  submission_id UUID REFERENCES public.project_submissions(id) ON DELETE SET NULL,
+  saved_by_reg_id BIGINT REFERENCES public.registrations(id) ON DELETE SET NULL,
+  saved_by_name TEXT,
+  changed_fields TEXT[] NOT NULL DEFAULT '{}',
+  is_initial BOOLEAN NOT NULL DEFAULT false,
+  snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
+  saved_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+CREATE INDEX IF NOT EXISTS idx_project_submission_revisions_team_saved
+  ON public.project_submission_revisions (team_id, saved_at DESC);
+
+-- 5. Helper: time-based deadline (disabled)
+-- Locking is controlled only by the PORTAL_STAGE flag, checked server-side before
+-- every RPC call. portal_config.lock_at is kept as the published schedule date
+-- shown in the portal header, but it no longer locks anything by itself.
 CREATE OR REPLACE FUNCTION public.is_portal_deadline_passed()
 RETURNS BOOLEAN
 LANGUAGE sql
@@ -208,10 +227,7 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT COALESCE(
-    (SELECT now() >= lock_at FROM public.portal_config WHERE id = 1),
-    false
-  );
+  SELECT false;
 $$;
 
 -- 5b. Trigger: Keep teams.member_count & updated_at synchronized automatically
@@ -1128,6 +1144,7 @@ ALTER TABLE public.teams ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.team_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.team_invites ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.project_submissions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.project_submission_revisions ENABLE ROW LEVEL SECURITY;
 
 -- Service Role full access
 DROP POLICY IF EXISTS "Service role full access on portal_config" ON public.portal_config;
@@ -1157,6 +1174,10 @@ CREATE POLICY "Service role full access on team_invites"
 DROP POLICY IF EXISTS "Service role full access on project_submissions" ON public.project_submissions;
 CREATE POLICY "Service role full access on project_submissions"
   ON public.project_submissions FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Service role full access on project_submission_revisions" ON public.project_submission_revisions;
+CREATE POLICY "Service role full access on project_submission_revisions"
+  ON public.project_submission_revisions FOR ALL TO service_role USING (true) WITH CHECK (true);
 
 -- Authenticated user read policies (zero anon policies)
 DROP POLICY IF EXISTS "Authenticated users read portal_config" ON public.portal_config;
@@ -1244,6 +1265,28 @@ CREATE POLICY "Users read own team project submissions"
 DROP POLICY IF EXISTS "Active organizers read project submissions" ON public.project_submissions;
 CREATE POLICY "Active organizers read project submissions"
   ON public.project_submissions FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.admin_users au
+      WHERE lower(au.email) = lower(auth.jwt() ->> 'email')
+        AND au.is_active = true
+    )
+  );
+
+DROP POLICY IF EXISTS "Users read own team submission history" ON public.project_submission_revisions;
+CREATE POLICY "Users read own team submission history"
+  ON public.project_submission_revisions FOR SELECT TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.participant_accounts pa
+      JOIN public.team_members my_tm ON my_tm.registration_row_id = pa.registration_row_id
+      WHERE pa.auth_user_id = auth.uid() AND my_tm.team_id = project_submission_revisions.team_id
+    )
+  );
+
+DROP POLICY IF EXISTS "Active organizers read submission history" ON public.project_submission_revisions;
+CREATE POLICY "Active organizers read submission history"
+  ON public.project_submission_revisions FOR SELECT TO authenticated
   USING (
     EXISTS (
       SELECT 1 FROM public.admin_users au

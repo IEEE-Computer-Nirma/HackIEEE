@@ -9,9 +9,35 @@ import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
 import { getSubmissionSaveVersion } from "@/app/lib/submission-version";
 import { getTeamSubmissionAccess } from "@/app/lib/submission-access";
 import { submissionBlockedReason } from "@/app/lib/submission-eligibility";
+import {
+  computeChangedSubmissionFields,
+  type SubmissionRevisionSummary,
+} from "@/app/lib/submission-history";
 import { projectSubmissionSchema } from "@/app/lib/team-schema";
 
 export const dynamic = "force-dynamic";
+
+const HISTORY_LIMIT = 25;
+
+async function loadSubmissionHistory(
+  supabase: NonNullable<ReturnType<typeof getSupabaseAdminClient>>,
+  teamId: string
+): Promise<SubmissionRevisionSummary[]> {
+  const { data, error } = await supabase
+    .from("project_submission_revisions")
+    .select("id, saved_by_name, changed_fields, is_initial, saved_at")
+    .eq("team_id", teamId)
+    .order("saved_at", { ascending: false })
+    .limit(HISTORY_LIMIT);
+  if (error) {
+    // History is additive: a missing table (schema not re-run yet) must not break submissions.
+    if (error.code !== "42P01") {
+      console.error("[Submissions API] Failed to load submission history:", error);
+    }
+    return [];
+  }
+  return (data ?? []) as SubmissionRevisionSummary[];
+}
 
 export async function GET(req: NextRequest) {
   if (!(await isLoginOpen())) {
@@ -65,9 +91,12 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  const history = data ? await loadSubmissionHistory(supabase, membership.team_id) : [];
+
   return NextResponse.json({
     success: true,
     submission: data ?? null,
+    history,
     submissionWindow,
   });
 }
@@ -198,7 +227,9 @@ export async function PUT(req: NextRequest) {
 
   const { data: existing, error: existingErr } = await supabase
     .from("project_submissions")
-    .select("id, updated_at")
+    .select(
+      "id, updated_at, project_title, tagline, tech_stack, description, github_url, youtube_url, live_demo_url"
+    )
     .eq("team_id", membership.team_id)
     .maybeSingle();
 
@@ -278,6 +309,30 @@ export async function PUT(req: NextRequest) {
       },
       { status: 500 }
     );
+  }
+
+  const changedFields = computeChangedSubmissionFields(existing ?? null, payload);
+  const { error: historyErr } = await supabase.from("project_submission_revisions").insert({
+    team_id: membership.team_id,
+    submission_id: saved.id,
+    saved_by_reg_id: auth.registration.id,
+    saved_by_name: auth.registration.full_name,
+    changed_fields: changedFields,
+    is_initial: !existing,
+    snapshot: {
+      project_title: payload.project_title,
+      tagline: payload.tagline,
+      tech_stack: payload.tech_stack,
+      description: payload.description,
+      github_url: payload.github_url,
+      youtube_url: payload.youtube_url,
+      live_demo_url: payload.live_demo_url,
+    },
+    saved_at: payload.updated_at,
+  });
+  if (historyErr && historyErr.code !== "42P01") {
+    // The submission itself is saved; a history write failure is logged, not surfaced.
+    console.error("[Submissions API] Failed to record submission history:", historyErr);
   }
 
   await invalidateTeamBundleCache(membership.team_id);

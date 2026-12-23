@@ -9,11 +9,13 @@ import {
   invalidateParticipantMembershipCache,
   invalidateTeamsDirectoryCache,
 } from "@/app/lib/db-cache";
+import { kaggleAccountError } from "@/app/lib/kaggle";
 import { checkRateLimit } from "@/app/lib/redis";
 import {
   createTeamSchema,
   formatTeamTrackPreference,
   parseTeamTrackPreference,
+  SWE_THEME_REQUIRED_ERROR,
 } from "@/app/lib/team-schema";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
 import {
@@ -164,6 +166,7 @@ export async function POST(req: NextRequest) {
     let resolvedTrackId: string | null = null;
     let resolvedTrackPref = "";
     let matchedTrackRequiresKaggle = false;
+    let resolvedDevTheme: string | null = null;
 
     if (parsed.data.trackId) {
       const matched = tracks.find((t) => t.id === parsed.data.trackId);
@@ -178,6 +181,17 @@ export async function POST(req: NextRequest) {
       }
       resolvedTrackPref = matched.slug.toUpperCase();
       matchedTrackRequiresKaggle = matched.requires_kaggle;
+      if (!matched.requires_kaggle) {
+        // SWE teams must pick exactly one theme; never store a bare "SWE".
+        if (!parsed.data.devTheme) {
+          return NextResponse.json(
+            { success: false, error: SWE_THEME_REQUIRED_ERROR },
+            { status: 400 }
+          );
+        }
+        resolvedDevTheme = parsed.data.devTheme;
+        resolvedTrackPref = `${resolvedTrackPref}/${resolvedDevTheme}`;
+      }
     } else if (parsed.data.track) {
       const matched = tracks.find(
         (t) => t.slug.toLowerCase() === parsed.data.track?.toLowerCase()
@@ -209,6 +223,13 @@ export async function POST(req: NextRequest) {
     if (resolvedTrackPref || resolvedTrackId) {
       const trackResp = await checkTrackSelectionGuard();
       if (trackResp) return trackResp;
+    }
+
+    if (matchedTrackRequiresKaggle) {
+      const accountError = await kaggleAccountError(cleanLeaderKaggle);
+      if (accountError) {
+        return NextResponse.json({ success: false, error: accountError }, { status: 400 });
+      }
     }
 
     const teamCode = await generateUniqueTeamCode();
@@ -299,7 +320,17 @@ export async function POST(req: NextRequest) {
 
     const teamId = rpcResult.team_id as string;
 
-    if (cleanLeaderKaggle) {
+    if (resolvedDevTheme) {
+      const { error: themeErr } = await supabase
+        .from("teams")
+        .update({ dev_theme: resolvedDevTheme })
+        .eq("id", teamId);
+      if (themeErr && themeErr.code !== "42703" && !themeErr.message.includes("dev_theme")) {
+        console.error("[Create Team] Failed to persist dev_theme:", themeErr);
+      }
+    }
+
+    if (matchedTrackRequiresKaggle) {
       await supabase
         .from("team_members")
         .update({ kaggle_username: cleanLeaderKaggle })

@@ -9,6 +9,8 @@ export interface MemberCompletionInput {
   fullName: string;
   role: "leader" | "member";
   kaggleUsername?: string | null;
+  /** Null when verification is not available, in which case it is not asked for. */
+  kaggleVerified?: boolean | null;
 }
 
 export interface TeamChecklistResult {
@@ -17,6 +19,7 @@ export interface TeamChecklistResult {
   hasTrack: boolean;
   requiresKaggle: boolean;
   leaderMissingKaggle: boolean;
+  leaderKaggleUnverified: boolean;
   missingKaggleMembers: Array<{
     registrationRowId: number;
     fullName: string;
@@ -28,12 +31,6 @@ export interface TeamChecklistResult {
     role: "leader" | "member";
   }>;
   missingItems: string[];
-}
-
-export function isPortalDeadlinePassed(lockAtIso: string, nowMs = Date.now()): boolean {
-  const parsed = new Date(lockAtIso).getTime();
-  if (Number.isNaN(parsed)) return false;
-  return nowMs >= parsed;
 }
 
 export function evaluateTeamChecklist(params: {
@@ -71,6 +68,9 @@ export function evaluateTeamChecklist(params: {
       (!leaderMember.kaggleUsername || leaderMember.kaggleUsername.trim() === "")
   );
 
+  const leaderKaggleUnverified =
+    requiresKaggle && !leaderMissingKaggle && leaderMember?.kaggleVerified === false;
+
   const optionalMissingTeammates = requiresKaggle
     ? missingKaggleMembers.filter((m) => m.role !== "leader")
     : [];
@@ -81,6 +81,10 @@ export function evaluateTeamChecklist(params: {
     );
   }
 
+  if (leaderKaggleUnverified && leaderMember) {
+    missingItems.push(`Team Leader (${leaderMember.fullName}) must verify their Kaggle ID.`);
+  }
+
   const isComplete = missingItems.length === 0;
   return {
     isComplete,
@@ -88,6 +92,7 @@ export function evaluateTeamChecklist(params: {
     hasTrack,
     requiresKaggle,
     leaderMissingKaggle,
+    leaderKaggleUnverified,
     missingKaggleMembers,
     optionalMissingTeammates,
     missingItems,

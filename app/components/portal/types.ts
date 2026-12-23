@@ -36,6 +36,8 @@ export interface TeamMemberRow {
   joined_at: string;
   registration_row_id: number;
   kaggle_username?: string | null;
+  /** Null when verification status could not be read. */
+  kaggle_verified?: boolean | null;
   registrations: ParticipantProfileSummary | null;
 }
 
@@ -101,6 +103,7 @@ export interface TeamChecklist {
   hasTrack: boolean;
   requiresKaggle: boolean;
   leaderMissingKaggle: boolean;
+  leaderKaggleUnverified: boolean;
   missingKaggleMembers: Array<{
     registrationRowId: number;
     fullName: string;

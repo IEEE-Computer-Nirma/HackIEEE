@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const mockState = vi.hoisted(() => ({
-  existing: null as { id: string; updated_at: string } | null,
+  existing: null as ({ id: string; updated_at: string } & Record<string, unknown>) | null,
+  revisions: [] as Array<Record<string, unknown>>,
   saved: null as Record<string, unknown> | null,
   updateMisses: false,
   inserts: 0,
@@ -80,6 +81,14 @@ vi.mock("@/app/lib/submission-ping", () => ({
 vi.mock("@/app/lib/supabase/server", () => ({
   getSupabaseAdminClient: vi.fn(() => ({
     from: (table: string) => {
+      if (table === "project_submission_revisions") {
+        return {
+          async insert(row: Record<string, unknown>) {
+            mockState.revisions.push(row);
+            return { error: null };
+          },
+        };
+      }
       if (table !== "project_submissions") throw new Error(`Unexpected table: ${table}`);
       const query = {
         mode: "select",
@@ -146,6 +155,7 @@ function makeRequest(expectedUpdatedAt: string | null) {
 describe("project submission save route", () => {
   beforeEach(() => {
     mockState.existing = null;
+    mockState.revisions = [];
     mockState.saved = null;
     mockState.updateMisses = false;
     mockState.inserts = 0;
@@ -184,10 +194,27 @@ describe("project submission save route", () => {
     expect(json.success).toBe(true);
     expect(mockState.inserts).toBe(1);
     expect(mockState.updates).toBe(0);
+    expect(mockState.revisions).toHaveLength(1);
+    expect(mockState.revisions[0]).toMatchObject({
+      team_id: "team-1",
+      saved_by_reg_id: 1,
+      saved_by_name: "Team Leader",
+      is_initial: true,
+    });
   });
 
   it("updates the existing submission with its expected version", async () => {
-    mockState.existing = { id: "submission-1", updated_at: currentVersion };
+    mockState.existing = {
+      id: "submission-1",
+      updated_at: currentVersion,
+      project_title: submissionFields.projectTitle,
+      tagline: submissionFields.tagline,
+      tech_stack: "Next.js",
+      description: submissionFields.description,
+      github_url: submissionFields.githubUrl,
+      youtube_url: submissionFields.youtubeUrl,
+      live_demo_url: null,
+    };
 
     const response = await saveSubmission(makeRequest(currentVersion));
     const json = await response.json();
@@ -197,6 +224,8 @@ describe("project submission save route", () => {
     expect(mockState.updates).toBe(1);
     expect(mockState.inserts).toBe(0);
     expect(mockState.updateFilters).toEqual({ id: "submission-1", updated_at: currentVersion });
+    expect(mockState.revisions).toHaveLength(1);
+    expect(mockState.revisions[0]).toMatchObject({ is_initial: false, changed_fields: ["tech_stack"] });
   });
 
   it("rejects an outdated submission version without writing", async () => {
@@ -209,6 +238,7 @@ describe("project submission save route", () => {
     expect(json.error).toContain("changed in another session");
     expect(mockState.updates).toBe(0);
     expect(mockState.inserts).toBe(0);
+    expect(mockState.revisions).toHaveLength(0);
   });
 
   it("reports a compare-and-swap miss instead of silently losing the edit", async () => {
