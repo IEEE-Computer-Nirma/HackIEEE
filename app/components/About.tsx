@@ -134,7 +134,7 @@ export default async function About() {
             Organised by
             <span className="h-px w-10 bg-line-strong md:w-20" />
           </h3>
-          <div className="org-logos mt-8 flex flex-col items-center justify-center gap-10 md:flex-row md:items-end md:gap-14 lg:gap-20">
+          <div className="org-logos mt-8 grid grid-cols-1 items-center justify-items-center gap-10 md:grid-cols-3 md:items-end md:gap-8 lg:gap-12">
             <div className="org-item org-item--syp flex flex-col items-center gap-4 text-center">
               <div className="org-syp-wrap">
                 <Image
@@ -153,7 +153,7 @@ export default async function About() {
               href="https://ieee-computer-nirma.github.io/"
               target="_blank"
               rel="noopener noreferrer"
-              className="org-item flex flex-col items-center gap-5 text-center"
+              className="org-item flex flex-col items-center gap-4 text-center"
             >
               {/* Full lockup; the day theme swaps in the dark-text version. */}
               <Image

@@ -636,12 +636,13 @@ svg.lucide * {
   align-items: center;
   justify-content: center;
   max-width: 100%;
-  padding: calc(var(--syp-logo-h) / 3);
+  padding: 0;
   border-radius: 0.75rem;
 }
 
 :root[data-theme="day"] .org-syp-wrap {
   background-color: #120d09;
+  padding: 0.65rem 1.1rem;
 }
 
 .org-syp-logo {
