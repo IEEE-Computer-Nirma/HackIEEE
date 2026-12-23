@@ -7,7 +7,7 @@ import { getAuthNavMode } from "../flags";
 
 /* The TechX 2564 logo exactly as supplied (1362 x 589),
    CSS sets the height (.hero-collab__logo--techx). */
-const TECHX_LOGO = { src: "/collab/techx-2564.png", width: 1362, height: 589 };
+const TECHX_LOGO = { src: "/collab/techx-2564.webp", width: 908, height: 393 };
 const LCP_LOGO = { src: "/collab/ieee-cs-syp-lcp.png", width: 2048, height: 683 };
 
 function Backdrop() {

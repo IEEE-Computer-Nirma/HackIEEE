@@ -372,6 +372,10 @@ void main() {
 }
 `;
 
+/* The planet drifts slowly, so between pointer moves every other frame is
+   plenty, and the frosted cards over it only blur again when it changes. */
+const CALM_FRAME_MS = 30;
+
 interface AuroraItem {
   arc: number;
   born: number;
@@ -498,7 +502,7 @@ const HorizonBloom = forwardRef<HorizonBloomHandle, HorizonBloomProps>(function 
     const win = doc.defaultView ?? window;
     const canvas = doc.createElement("canvas");
     canvas.setAttribute("aria-hidden", "true");
-    canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
+    canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity 400ms ease-out";
 
     try {
       renderer = new THREE.WebGLRenderer({
@@ -636,6 +640,7 @@ const HorizonBloom = forwardRef<HorizonBloomHandle, HorizonBloomProps>(function 
     let animFrameId = 0;
     let lastFrameTimestamp = 0;
     let isIntersecting = false;
+    let isReady = false;
     let isDestroyed = false;
     let isContextLost = false;
     const auroras: AuroraItem[] = [];
@@ -776,7 +781,7 @@ const HorizonBloom = forwardRef<HorizonBloomHandle, HorizonBloomProps>(function 
     };
 
     const render = () => {
-      if (!hasSize) return;
+      if (!hasSize || !isReady) return;
       const p = propsRef.current;
 
       if (performance.now() - lastColorSync > 1000) {
@@ -886,7 +891,7 @@ const HorizonBloom = forwardRef<HorizonBloomHandle, HorizonBloomProps>(function 
     };
 
     const requestTick = () => {
-      if (isDestroyed || isContextLost || !isIntersecting || animFrameId) return;
+      if (isDestroyed || isContextLost || !isReady || !isIntersecting || animFrameId) return;
       animFrameId = requestAnimationFrame(animate);
     };
 
@@ -895,6 +900,11 @@ const HorizonBloom = forwardRef<HorizonBloomHandle, HorizonBloomProps>(function 
       if (isDestroyed || isContextLost) return;
 
       const p = propsRef.current;
+      const isTurning = Math.abs(rollTarget - rollCurrent) > 5e-4 || Math.abs(apexTarget - apexCurrent) > 5e-4;
+      if (!isTurning && lastFrameTimestamp && timestamp - lastFrameTimestamp < CALM_FRAME_MS) {
+        animFrameId = requestAnimationFrame(animate);
+        return;
+      }
       const delta =
         lastFrameTimestamp && timestamp - lastFrameTimestamp < 100
           ? Math.min(Math.max((timestamp - lastFrameTimestamp) / 1000, 0), 0.05)
@@ -909,7 +919,7 @@ const HorizonBloom = forwardRef<HorizonBloomHandle, HorizonBloomProps>(function 
 
       if (p.intro && !p.reduced) {
         if (introStartTime < 0) introStartTime = timestamp;
-        const t = clamp((timestamp - introStartTime) / 6500, 0, 1);
+        const t = clamp((timestamp - introStartTime) / 2400, 0, 1);
         introProgress = t * t * (3 - 2 * t);
       } else {
         introProgress = 1;
@@ -939,6 +949,27 @@ const HorizonBloom = forwardRef<HorizonBloomHandle, HorizonBloomProps>(function 
       } else {
         lastFrameTimestamp = 0;
       }
+    };
+
+    /* Building the shaders on the first draw froze the page for a third of a
+       second, just as the section scrolled in. The driver now builds them in
+       the background, before the section is in sight. */
+    const prepare = async () => {
+      const passes: [THREE.ShaderMaterial, THREE.WebGLRenderTarget | null][] = [
+        [sceneMaterial, sceneTarget],
+        [downsampleMaterial, bloomPyramid[0]],
+        [upsampleMaterial, bloomPyramid[0]],
+        [compositeMaterial, null],
+      ];
+      for (const [material, target] of passes) {
+        mesh.material = material;
+        renderer.setRenderTarget(target);
+        await renderer.compileAsync(scene, camera);
+        if (isDestroyed) return;
+      }
+      isReady = true;
+      canvas.style.opacity = "1";
+      requestTick();
     };
 
     const handlePointerMove = (e: PointerEvent) => {
@@ -1031,6 +1062,16 @@ const HorizonBloom = forwardRef<HorizonBloomHandle, HorizonBloomProps>(function 
       { rootMargin: "120px" }
     );
 
+    const approachObserver = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        approachObserver.disconnect();
+        void prepare();
+      },
+      // Far enough away to be done before the prize sand, one section up, is poured.
+      { rootMargin: "400% 0px" }
+    );
+
     container.addEventListener("pointermove", handlePointerMove);
     container.addEventListener("pointerleave", handlePointerLeave);
     container.addEventListener("pointerdown", handlePointerDown);
@@ -1042,6 +1083,7 @@ const HorizonBloom = forwardRef<HorizonBloomHandle, HorizonBloomProps>(function 
 
     resizeObserver.observe(container);
     intersectionObserver.observe(container);
+    approachObserver.observe(container);
 
     updateSize();
     updateColors();
@@ -1076,6 +1118,7 @@ const HorizonBloom = forwardRef<HorizonBloomHandle, HorizonBloomProps>(function 
         cancelAnimationFrame(animFrameId);
         resizeObserver.disconnect();
         intersectionObserver.disconnect();
+        approachObserver.disconnect();
 
         container.removeEventListener("pointermove", handlePointerMove);
         container.removeEventListener("pointerleave", handlePointerLeave);

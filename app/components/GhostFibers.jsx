@@ -22,6 +22,11 @@ const PLACEMENTS = [
 const RIBBON_GAIN = [1, 0.5, 0.55];
 const DEG = Math.PI / 180;
 const FOCAL = 1 / (2 * Math.tan(FOV / 2));
+/* Drawn beyond the edge of the screen, so the glow and a fast scroll never show the cut. */
+const OVERDRAW = 240;
+/* The fibres drift slowly: until the pointer moves, every other frame is plenty. */
+const CALM_FRAME_MS = 30;
+const POINTER_REST_MS = 700;
 
 const HEADER = `#version 300 es
 precision highp float;
@@ -460,33 +465,40 @@ const COMPOSITE_UNIFORMS = [
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-const compile = (gl, type, source) => {
-  const shader = gl.createShader(type);
-  if (!shader) return null;
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return shader;
-  gl.deleteShader(shader);
-  return null;
+const link = (gl, vertexSource, fragmentSource) => {
+  const program = gl.createProgram();
+  for (const [type, source] of [
+    [gl.VERTEX_SHADER, vertexSource],
+    [gl.FRAGMENT_SHADER, fragmentSource]
+  ]) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+    gl.deleteShader(shader);
+  }
+  gl.linkProgram(program);
+  return program;
 };
 
-const link = (gl, vertexSource, fragmentSource, names) => {
-  const vertex = compile(gl, gl.VERTEX_SHADER, vertexSource);
-  const fragment = compile(gl, gl.FRAGMENT_SHADER, fragmentSource);
-  const program = gl.createProgram();
-  if (!vertex || !fragment || !program) return null;
-  gl.attachShader(program, vertex);
-  gl.attachShader(program, fragment);
-  gl.linkProgram(program);
-  gl.deleteShader(vertex);
-  gl.deleteShader(fragment);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    gl.deleteProgram(program);
+/* Asking a program for its status makes the page wait for the driver, so all
+   of them are handed over first and only asked once the driver says it is done. */
+const linkAll = async (gl, sources) => {
+  const parallel = gl.getExtension('KHR_parallel_shader_compile');
+  const programs = sources.map(([vertex, fragment]) => link(gl, vertex, fragment));
+  if (parallel) {
+    while (programs.some(program => gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR) === false)) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+  }
+  if (programs.some(program => !gl.getProgramParameter(program, gl.LINK_STATUS))) {
+    programs.forEach(program => gl.deleteProgram(program));
     return null;
   }
-  const uniforms = {};
-  for (const name of names) uniforms[name] = gl.getUniformLocation(program, name);
-  return { program, uniforms };
+  return programs.map((program, index) => ({
+    program,
+    uniforms: Object.fromEntries(sources[index][2].map(name => [name, gl.getUniformLocation(program, name)]))
+  }));
 };
 
 const frustum = (fov, aspect, near, far) => {
@@ -632,13 +644,8 @@ const GhostFibers = ({
     if (!container || !canvas || !gl) return undefined;
 
     const floatTargets = !!gl.getExtension('EXT_color_buffer_float');
-    const dots = link(gl, DOT_VERTEX, DOT_FRAGMENT, DOT_UNIFORMS);
-    const dust = link(gl, DUST_VERTEX, DOT_FRAGMENT, DUST_UNIFORMS);
-    const bright = link(gl, FULLSCREEN, BRIGHT_FRAGMENT, PASS_UNIFORMS);
-    const down = link(gl, FULLSCREEN, DOWN_FRAGMENT, PASS_UNIFORMS);
-    const up = link(gl, FULLSCREEN, UP_FRAGMENT, PASS_UNIFORMS);
-    const composite = link(gl, FULLSCREEN, COMPOSITE_FRAGMENT, COMPOSITE_UNIFORMS);
-    if (!dots || !dust || !bright || !down || !up || !composite) return undefined;
+    let programs = null;
+    let dots, dust, bright, down, up, composite;
 
     const format = floatTargets ? gl.RGBA16F : gl.RGBA8;
     const makeTarget = () => ({ texture: null, framebuffer: gl.createFramebuffer(), width: 0, height: 0 });
@@ -691,6 +698,7 @@ const GhostFibers = ({
     let last = 0;
     let visible = true;
     let alive = true;
+    let pointerMoved = -POINTER_REST_MS;
 
     const toRgb = (value, fallback) => {
       if (!probeContext || !value) return fallback;
@@ -778,9 +786,25 @@ const GhostFibers = ({
       render();
     };
 
+    /* The canvas is as tall as the section, several screens of it. Only the
+       rows on screen are drawn; `band` holds them as fractions from the bottom. */
+    let band = [0, 1];
+    const findBand = still => {
+      if (still) return [0, 1];
+      const { top, height } = container.getBoundingClientRect();
+      const from = clamp((-top - OVERDRAW) / height, 0, 1);
+      const to = clamp((window.innerHeight - top + OVERDRAW) / height, 0, 1);
+      return [1 - to, 1 - from];
+    };
+    const setView = (width, height) => {
+      const from = Math.floor(band[0] * height);
+      gl.viewport(0, 0, width, height);
+      gl.scissor(0, from, width, Math.ceil(band[1] * height) - from);
+    };
+
     const drawPass = (program, target, source, texel) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
-      gl.viewport(0, 0, target.width, target.height);
+      setView(target.width, target.height);
       gl.useProgram(program.program);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, source.texture);
@@ -790,8 +814,10 @@ const GhostFibers = ({
     };
 
     const render = () => {
+      if (!programs) return;
       const s = settingsRef.current;
       resolveColors(s);
+      band = findBand(s.paused || reduce);
       const camera = cameraFor(s);
       state.camera = camera;
       const ratio = canvas.height / Math.max(state.height, 1);
@@ -801,7 +827,8 @@ const GhostFibers = ({
       allocate(scene, canvas.width, canvas.height);
       gl.bindVertexArray(vao);
       gl.bindFramebuffer(gl.FRAMEBUFFER, scene.framebuffer);
-      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.enable(gl.SCISSOR_TEST);
+      setView(canvas.width, canvas.height);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.enable(gl.BLEND);
@@ -909,7 +936,7 @@ const GhostFibers = ({
       }
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, canvas.width, canvas.height);
+      setView(canvas.width, canvas.height);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.useProgram(composite.program);
@@ -939,6 +966,10 @@ const GhostFibers = ({
     const frame = now => {
       raf = 0;
       if (!alive || !visible || document.hidden) return;
+      if (last && now - last < CALM_FRAME_MS && now - pointerMoved > POINTER_REST_MS) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       const s = settingsRef.current;
       const elapsed = last ? (now - last) / 1000 : 1 / 60;
       const dt = Math.min(0.05, elapsed);
@@ -995,13 +1026,14 @@ const GhostFibers = ({
     };
 
     const wake = () => {
-      if (!raf && alive && visible && !document.hidden) raf = requestAnimationFrame(frame);
+      if (!raf && programs && alive && visible && !document.hidden) raf = requestAnimationFrame(frame);
     };
 
     const onPointerMove = event => {
       const rect = container.getBoundingClientRect();
       const x = event.clientX - rect.left;
       const y = event.clientY - rect.top;
+      pointerMoved = performance.now();
       state.pointer.x = x;
       state.pointer.y = y;
       state.pointer.inside = x >= 0 && y >= 0 && x <= rect.width && y <= rect.height;
@@ -1049,8 +1081,21 @@ const GhostFibers = ({
     window.addEventListener('pointerdown', onPointerDown);
     document.documentElement.addEventListener('pointerleave', onPointerLeave);
     document.addEventListener('visibilitychange', onVisibility);
-    resize();
-    wake();
+    linkAll(gl, [
+      [DOT_VERTEX, DOT_FRAGMENT, DOT_UNIFORMS],
+      [DUST_VERTEX, DOT_FRAGMENT, DUST_UNIFORMS],
+      [FULLSCREEN, BRIGHT_FRAGMENT, PASS_UNIFORMS],
+      [FULLSCREEN, DOWN_FRAGMENT, PASS_UNIFORMS],
+      [FULLSCREEN, UP_FRAGMENT, PASS_UNIFORMS],
+      [FULLSCREEN, COMPOSITE_FRAGMENT, COMPOSITE_UNIFORMS]
+    ]).then(linked => {
+      if (!alive) linked?.forEach(entry => gl.deleteProgram(entry.program));
+      if (!alive || !linked) return;
+      programs = linked;
+      [dots, dust, bright, down, up, composite] = linked;
+      resize();
+      wake();
+    });
 
     wakeRef.current = () => {
       if (!raf) render();
@@ -1072,7 +1117,7 @@ const GhostFibers = ({
         if (target.texture) gl.deleteTexture(target.texture);
         gl.deleteFramebuffer(target.framebuffer);
       });
-      [dots, dust, bright, down, up, composite].forEach(entry => gl.deleteProgram(entry.program));
+      programs?.forEach(entry => gl.deleteProgram(entry.program));
     };
   }, []);
 

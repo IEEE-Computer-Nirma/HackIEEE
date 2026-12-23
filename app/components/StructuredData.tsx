@@ -1,3 +1,7 @@
+import { PLACES, PRIZE_TRACKS, TOTAL_POOL, TRACK_POOL } from "../data/prizes";
+
+const [WINNER, RUNNER_UP] = PLACES;
+
 export default function StructuredData() {
   const structuredData = {
     "@context": "https://schema.org",
@@ -180,6 +184,15 @@ export default function StructuredData() {
               "@type": "Answer",
               "text":
                 "Yes, registration for HackIEEE 2027 is completely free of charge. All registered participants receive live virtual mentorship, technical workshops, digital participation certificates, and project evaluation support throughout the 48-hour online hackathon sprint.",
+            },
+          },
+          {
+            "@type": "Question",
+            "name": "What are the prizes at HackIEEE 2027?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text":
+                `The prize pool is $${TOTAL_POOL} across ${PRIZE_TRACKS.length} tracks, ML and Dev. Each track has $${TRACK_POOL}: $${WINNER.amount} for the winner and $${RUNNER_UP.amount} for the runner-up. Participants, winners and runners-up also get Kiro credits, subject to availability and per-team limits.`,
             },
           },
           {

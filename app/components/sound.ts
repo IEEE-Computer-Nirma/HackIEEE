@@ -51,7 +51,8 @@ function createMusic({ Howl }: typeof import("howler")) {
     // Web Audio (not html5): the loop is sample-accurate, with no gap at the seam.
     loop: true,
     volume: 0,
-    // Created during the intro, so the track is decoded by the time it lifts.
+    // Created by the click that starts the intro, so the track is decoded by
+    // the time it lifts.
     preload: true,
   });
   howl.on("play", () => {
@@ -115,9 +116,24 @@ function sync() {
   }
 }
 
+/* The track is 1.5 MB and can't play before the first click, tap or key, so
+   it isn't downloaded before then either. */
+const awaitingGesture = () => navigator.userActivation?.hasBeenActive === false;
+
+function onGesture() {
+  if (awaitingGesture()) return;
+  window.removeEventListener("pointerup", onGesture);
+  window.removeEventListener("keydown", onGesture);
+  apply();
+}
+
 function apply() {
   if (on && !music) {
     if (!howler) return void loadHowler().then(apply);
+    if (awaitingGesture()) {
+      if (introDone) setBlocked(true);
+      return;
+    }
     music = createMusic(howler);
   }
   sync();
@@ -187,8 +203,12 @@ export function initSound() {
   const hasIdle = "requestIdleCallback" in window;
   const handle = hasIdle ? requestIdleCallback(warmUp) : window.setTimeout(warmUp, 1200);
   document.addEventListener("visibilitychange", sync);
+  window.addEventListener("pointerup", onGesture);
+  window.addEventListener("keydown", onGesture);
 
   return () => {
+    window.removeEventListener("pointerup", onGesture);
+    window.removeEventListener("keydown", onGesture);
     if (hasIdle) cancelIdleCallback(handle);
     else window.clearTimeout(handle);
     document.removeEventListener("visibilitychange", sync);

@@ -1,6 +1,7 @@
 import Hero from "./components/Hero";
 import About from "./components/About";
 import Tracks from "./components/Tracks";
+import Prizes from "./components/Prizes";
 import Timeline from "./components/Timeline";
 import Speakers from "./components/Speakers";
 import Footer from "./components/Footer";
@@ -14,6 +15,7 @@ export default function Home() {
       <div className="relative z-10 w-full bg-bg">
         <About />
         <Tracks />
+        <Prizes />
         <Timeline />
         <Speakers />
         <Footer />

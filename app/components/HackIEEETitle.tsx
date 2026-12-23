@@ -182,8 +182,25 @@ function tracePath<T extends THREE.Path>(path: T, d: string, map: (x: number, y:
   return path;
 }
 
+/** Resolves once the driver has built every shader handed to it, without blocking the page. */
+async function shadersReady(renderer: THREE.WebGLRenderer) {
+  while (renderer.info.programs?.some((p) => !(p as unknown as { isReady(): boolean }).isReady())) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+/* PMREMGenerator's reflection filter takes over half a second to build, and it
+   has no public way to build it ahead of use. These are its own steps, taken
+   early; if three.js ever renames them, the filter is built on first use. */
+type PMREMSteps = {
+  _setSize?(cubeSize: number): void;
+  _allocateTargets?(): THREE.WebGLRenderTarget;
+  _lodMeshes?: THREE.Mesh[];
+  _ggxMaterial?: THREE.Material | null;
+};
+
 /** Studio env: bright ceiling, two tall softboxes, dark floor. Reflections only; never drawn as background. */
-function makeEnvironment(renderer: THREE.WebGLRenderer) {
+async function makeEnvironment(renderer: THREE.WebGLRenderer, isDisposed: () => boolean) {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 128;
@@ -204,7 +221,19 @@ function makeEnvironment(renderer: THREE.WebGLRenderer) {
   tex.mapping = THREE.EquirectangularReflectionMapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const env = pmrem.fromEquirectangular(tex).texture;
+  const steps = pmrem as unknown as PMREMSteps;
+  steps._setSize?.(c.width / 4);
+  const target = steps._allocateTargets?.() ?? null;
+  const mesh = steps._lodMeshes?.[1];
+  if (mesh && steps._ggxMaterial) {
+    mesh.material = steps._ggxMaterial;
+    renderer.setRenderTarget(target); // a shader depends on where it draws
+    renderer.compile(mesh, new THREE.OrthographicCamera());
+    renderer.setRenderTarget(null);
+  }
+  await shadersReady(renderer);
+  target?.dispose();
+  const env = isDisposed() ? null : pmrem.fromEquirectangular(tex).texture;
   pmrem.dispose();
   tex.dispose();
   return env;
@@ -350,7 +379,6 @@ const HackIEEETitle = forwardRef<HackIEEETitleHandle, HackIEEETitleProps>(functi
     );
     camera.position.set(CAM_X, CAM_Y, CAM_Z);
 
-    scene.environment = makeEnvironment(renderer);
     scene.environmentIntensity = 0.85;
     scene.add(new THREE.HemisphereLight('#ffffff', '#cfccc5', 0.5));
     const key = new THREE.DirectionalLight('#fffaf2', 2.6);
@@ -449,7 +477,6 @@ const HackIEEETitle = forwardRef<HackIEEETitleHandle, HackIEEETitleProps>(functi
         raf = requestAnimationFrame(frame);
       }
     };
-    replayRef.current = play;
 
     const resize = () => {
       const w = stage.clientWidth;
@@ -466,31 +493,44 @@ const HackIEEETitle = forwardRef<HackIEEETitleHandle, HackIEEETitleProps>(functi
       if (!running) renderer.render(scene, camera);
     };
     const ro = new ResizeObserver(resize);
-    ro.observe(stage);
-    resize();
-
-    // Before it plays: letters sit edge-on (thin side profiles).
-    canvas.style.visibility = 'visible';
-    flat.style.opacity = '0';
     let io: IntersectionObserver | null = null;
-    if (trigger === 'inView' && 'IntersectionObserver' in window) {
-      io = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((e) => e.isIntersecting)) {
-            io?.disconnect();
-            io = null;
-            play();
-          }
-        },
-        { threshold: 0.35 }
-      );
-      io.observe(stage);
-    } else {
-      play();
-    }
+
+    const begin = async () => {
+      scene.environment = await makeEnvironment(renderer, () => disposed);
+      if (disposed) return;
+      await renderer.compileAsync(scene, camera);
+      if (disposed) return;
+
+      replayRef.current = play;
+      ro.observe(stage);
+      resize();
+
+      // Before it plays: letters sit edge-on (thin side profiles).
+      canvas.style.visibility = 'visible';
+      flat.style.opacity = '0';
+      if (trigger === 'inView' && 'IntersectionObserver' in window) {
+        io = new IntersectionObserver(
+          (entries) => {
+            if (entries.some((e) => e.isIntersecting)) {
+              io?.disconnect();
+              io = null;
+              play();
+            }
+          },
+          { threshold: 0.35 }
+        );
+        io.observe(stage);
+      } else {
+        play();
+      }
+    };
+    begin().catch(() => {
+      if (!disposed) showFlat(true);
+    });
 
     return () => {
       disposed = true;
+      replayRef.current = () => {};
       io?.disconnect();
       cancelAnimationFrame(raf);
       ro.disconnect();

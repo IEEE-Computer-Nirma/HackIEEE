@@ -18,6 +18,7 @@ interface NavbarProps {
 const links = [
   { label: "About", href: "/#about", section: "about" },
   { label: "Tracks", href: "/#tracks", section: "tracks" },
+  { label: "Prizes", href: "/#prizes", section: "prizes" },
   { label: "Timeline", href: "/#timeline", section: "timeline" },
   { label: "Speakers", href: "/#speakers", section: "speakers" },
 ];
@@ -67,7 +68,7 @@ export default function Navbar({
   /* Active pill follows the section in view. */
   useEffect(() => {
     if (!isHome) return;
-    const ids = ["top", "about", "tracks", "timeline", "speakers", "contact"];
+    const ids = ["top", "about", "tracks", "prizes", "timeline", "speakers", "contact"];
     const io = new IntersectionObserver(
       (entries) =>
         entries.forEach((e) => {
@@ -133,7 +134,7 @@ export default function Navbar({
 
       {/* Mobile Menu Overlay */}
       <div 
-        className={`fixed inset-0 z-[60] bg-bg/95 backdrop-blur-xl flex flex-col items-center justify-center transition-all duration-500 md:hidden ${isMobileMenuOpen ? 'opacity-100 visible pointer-events-auto' : 'opacity-0 invisible pointer-events-none'}`}
+        className={`fixed inset-0 z-[60] bg-bg/95 backdrop-blur-xl flex flex-col items-center justify-center transition-all duration-500 lg:hidden ${isMobileMenuOpen ? 'opacity-100 visible pointer-events-auto' : 'opacity-0 invisible pointer-events-none'}`}
       >
         <div className="flex flex-col items-center gap-7 text-2xl font-medium mt-12 w-full px-6">
           {links.map((l) => (
@@ -228,7 +229,7 @@ export default function Navbar({
           <span className="topbar-kiro-badge__divider" aria-hidden="true" />
           <span className="topbar-kiro-badge__logo-wrap">
             <Image
-              src="/collab/kiro-logo.png"
+              src="/collab/kiro-logo.webp"
               alt="KIRO"
               width={2000}
               height={511}
@@ -239,14 +240,14 @@ export default function Navbar({
           </span>
         </a>
 
-        <nav className="pill-nav hidden md:flex" aria-label="Main">
+        <nav className="pill-nav hidden lg:flex" aria-label="Main">
           {pills}
         </nav>
 
-        <div className="topbar-actions col-start-3 flex items-center justify-end gap-2 md:gap-3">
+        <div className="topbar-actions col-start-3 flex items-center justify-end gap-2 lg:gap-3">
           {/* Mode 1: Both (Login on the left, Register on the right corner) */}
           {mode === "both" && (
-            <div className="hidden md:flex items-center gap-2 md:gap-2.5">
+            <div className="hidden lg:flex items-center gap-2 lg:gap-2.5">
               <Link href="/login" className="contact-btn !h-[52px]">
                 <LogIn size={16} strokeWidth={1.75} />
                 <span>Login</span>
@@ -265,7 +266,7 @@ export default function Navbar({
 
           {/* Mode 2: Registration Only (Register on the right corner) */}
           {mode === "registration_only" && (
-            <div className="hidden md:flex items-center gap-2">
+            <div className="hidden lg:flex items-center gap-2">
               <Link 
                 href="/register" 
                 prefetch={true}
@@ -280,7 +281,7 @@ export default function Navbar({
 
           {/* Mode 3: Login Only (Login on the right corner) */}
           {mode === "login_only" && (
-            <div className="hidden md:flex items-center">
+            <div className="hidden lg:flex items-center">
               <Link 
                 href="/login" 
                 className="btn btn-sand !h-[52px] !min-h-[52px] !py-0 !px-6 !text-sm font-semibold rounded-full shadow-sm hover:brightness-105 flex items-center justify-center !text-[#1d130a]"
@@ -294,7 +295,7 @@ export default function Navbar({
 
           {/* Mode 4: None (Contact Us on the right corner) */}
           {mode === "none" && isHome && (
-            <a href="#contact" onClick={handleContactClick} className="contact-btn hidden md:flex !h-[52px] items-center justify-center">
+            <a href="#contact" onClick={handleContactClick} className="contact-btn hidden lg:flex !h-[52px] items-center justify-center">
               <Mail size={17} strokeWidth={1.75} />
               <span>Contact Us</span>
             </a>
@@ -302,7 +303,7 @@ export default function Navbar({
 
           {/* Mobile Hamburger Button */}
           <button
-            className="md:hidden flex flex-col justify-center items-center w-10 h-10 rounded-xl border border-line-strong bg-surface backdrop-blur-md relative z-[70]"
+            className="lg:hidden flex flex-col justify-center items-center w-10 h-10 rounded-xl border border-line-strong bg-surface backdrop-blur-md relative z-[70]"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             aria-label="Toggle menu"
           >

@@ -57,7 +57,7 @@ The site features cinematic hero sections, a 3D title reveal, GSAP-powered anima
 | Framework     | [Next.js 16](https://nextjs.org) (App Router, Turbopack)|
 | Language      | TypeScript 5                                            |
 | Styling       | Tailwind CSS 4                                          |
-| Animations    | GSAP 3 + `@gsap/react`                                 |
+| Animations    | GSAP 3                                                 |
 | 3D / WebGL    | three.js                                                |
 | Audio         | Howler.js                                               |
 | Icons         | Lucide React                                            |

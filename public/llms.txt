@@ -26,6 +26,12 @@
 3. **Phase 2 — The 48-Hour Online Hackathon & Grand Finale (January 2–4, 2027):**
    Three days of nonstop virtual building, real-time code reviews, mentor check-ins, jury evaluations, and the awards announcement.
 
+## Prizes
+
+- **Total prize pool:** $700 across two tracks (ML and Dev)
+- **Per track:** $350, with $200 for the winner and $150 for the runner-up
+- **Kiro credits:** For participants, winners and runners-up, subject to availability and per-team limits
+
 ## Core Pillars & Values
 
 - **Build & Ship:** Transform real-world problem statements into working prototypes and production-grade architectures within 48 hours.

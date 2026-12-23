@@ -11,7 +11,6 @@
   },
   "dependencies": {
     "@flags-sdk/vercel": "^1.6.0",
-    "@gsap/react": "^2.1.2",
     "@hookform/resolvers": "^7.0.15",
     "@hugeicons/core-free-icons": "^4.5.0",
     "@hugeicons/react": "^1.1.11",
