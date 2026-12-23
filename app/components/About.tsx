@@ -210,18 +210,18 @@ export default async function About() {
             >
               {/* Full lockup; the day theme swaps in the dark-text version. */}
               <Image
-                src="/organisers/ieee-sb-nirma-dark.png"
+                src="/organisers/ieee-sb-nirma-dark.svg"
                 alt="IEEE Student Branch at Nirma University"
-                width={576}
-                height={154}
+                width={583}
+                height={155}
                 unoptimized
                 className="org-logo org-logo--night"
               />
               <Image
-                src="/organisers/ieee-sb-nirma.png"
+                src="/organisers/ieee-sb-nirma.svg"
                 alt="IEEE Student Branch at Nirma University"
-                width={576}
-                height={154}
+                width={583}
+                height={155}
                 unoptimized
                 className="org-logo org-logo--day"
               />
