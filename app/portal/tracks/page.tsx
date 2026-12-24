@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { DEV_THEME_SUMMARIES, TRACK_BRIEFS } from "@/app/data/dev-themes";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
@@ -54,8 +55,7 @@ const DEV_TRACK_THEMES = [
     title: "Healthcare & Accessibility",
     badge: "Theme 01",
     icon: HeartPulse,
-    summary:
-      "Developing inclusive software and assistive technologies for differently abled citizens.",
+    summary: DEV_THEME_SUMMARIES.healthcare,
     accentBorder: "border-rose-500/45",
     accentBg: "bg-rose-950/25",
     accentBadge: "border-rose-500/40 bg-rose-500/15 text-rose-300",
@@ -66,8 +66,7 @@ const DEV_TRACK_THEMES = [
     title: "Sustainability & CleanTech",
     badge: "Theme 02",
     icon: Leaf,
-    summary:
-      "Building analytics tools to audit environmental impact and suggest data-driven decarbonization strategies for businesses.",
+    summary: DEV_THEME_SUMMARIES.sustainability,
     accentBorder: "border-emerald-500/45",
     accentBg: "bg-emerald-950/25",
     accentBadge: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
@@ -78,14 +77,27 @@ const DEV_TRACK_THEMES = [
     title: "FinTech & Market Intelligence",
     badge: "Theme 03",
     icon: TrendingUp,
-    summary:
-      "Leveraging AI to analyze market dynamics, track volatility drivers, and uncover anomaly insights in financial markets.",
+    summary: DEV_THEME_SUMMARIES.fintech,
     accentBorder: "border-sky-500/45",
     accentBg: "bg-sky-950/25",
     accentBadge: "border-sky-500/40 bg-sky-500/15 text-sky-300",
     accentIcon: "text-sky-400",
   },
 ] as const;
+
+function BriefLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#f8cf96] underline-offset-4 hover:underline"
+    >
+      <span>{children}</span>
+      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+    </Link>
+  );
+}
 
 export default function TracksPage() {
   const { portalData, refreshAll } = usePortal();
@@ -370,6 +382,10 @@ export default function TracksPage() {
                       : "Submitted and scored on Kaggle"
                     : "Deliverables: Public GitHub Repo + YouTube Demo in Submission Window"}
                 </p>
+
+                <BriefLink href={track.requires_kaggle ? TRACK_BRIEFS.ml : "/wiki"}>
+                  {track.requires_kaggle ? "Read the ML brief" : "Read the theme briefs"}
+                </BriefLink>
               </div>
 
               <div className="pt-3 border-t border-border/70 flex flex-wrap items-center justify-between gap-2">
@@ -446,47 +462,56 @@ export default function TracksPage() {
               const isSaved = savedDevTheme === theme.id;
               const isPreviewed = activePreviewThemeId === theme.id;
               return (
-                <button
+                <div
                   key={theme.id}
-                  type="button"
-                  onClick={() => setPreviewDevThemeId(theme.id)}
-                  aria-pressed={isPreviewed}
-                  className={`text-left rounded-xl border p-4 transition-all flex flex-col justify-between gap-3 ${
+                  className={`rounded-xl border transition-all flex flex-col ${
                     isSaved || isPreviewed
                       ? `${theme.accentBorder} ${theme.accentBg} shadow-md`
                       : "border-border/70 bg-card/40 hover:border-border"
                   }`}
                 >
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${theme.accentBadge}`}
-                      >
-                        {theme.badge}
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        {isSaved && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-400">
-                            <Check className="h-3 w-3" />
-                            Active
-                          </span>
-                        )}
-                        <Icon className={`h-4 w-4 shrink-0 ${theme.accentIcon}`} />
+                  <button
+                    type="button"
+                    onClick={() => setPreviewDevThemeId(theme.id)}
+                    aria-pressed={isPreviewed}
+                    className="flex flex-1 flex-col justify-between gap-3 rounded-t-xl p-4 text-left"
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${theme.accentBadge}`}
+                        >
+                          {theme.badge}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {isSaved && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-400">
+                              <Check className="h-3 w-3" />
+                              Active
+                            </span>
+                          )}
+                          <Icon className={`h-4 w-4 shrink-0 ${theme.accentIcon}`} />
+                        </div>
                       </div>
+                      <h3 className="text-sm font-semibold text-foreground">{theme.title}</h3>
+                      <p className="text-xs text-muted-foreground leading-relaxed">
+                        {theme.summary}
+                      </p>
                     </div>
-                    <h3 className="text-sm font-semibold text-foreground">{theme.title}</h3>
-                    <p className="text-xs text-muted-foreground leading-relaxed">
-                      {theme.summary}
-                    </p>
+                    <span className="text-[11px] font-mono text-muted-foreground">
+                      {isSaved
+                        ? "Your team's active theme"
+                        : isPreviewed
+                          ? "Previewing details (not saved yet)"
+                          : "Click to preview"}
+                    </span>
+                  </button>
+                  <div className="border-t border-border/70 px-4 py-3">
+                    <BriefLink href={TRACK_BRIEFS[theme.id]}>
+                      Read the brief<span className="sr-only"> for {theme.title}</span>
+                    </BriefLink>
                   </div>
-                  <span className="text-[11px] font-mono text-muted-foreground">
-                    {isSaved
-                      ? "Your team's active theme"
-                      : isPreviewed
-                        ? "Previewing details (not saved yet)"
-                        : "Click to preview"}
-                  </span>
-                </button>
+                </div>
               );
             })}
           </div>

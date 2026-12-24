@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEV_THEME_SUMMARIES } from "@/app/data/dev-themes";
 import { countryNameSchema, dialCodeSchema, phoneNumberSchema } from "./registration-schema";
 
 export type TeamTrackId = "ML" | "SWE";
@@ -178,18 +179,15 @@ export type DevTrackTheme = (typeof DEV_TRACK_THEMES)[number];
 export const DEV_TRACK_THEME_DETAILS: Record<DevTrackTheme, { title: string; summary: string }> = {
   healthcare: {
     title: "Healthcare & Accessibility",
-    summary:
-      "Developing inclusive software and assistive technologies for differently abled citizens.",
+    summary: DEV_THEME_SUMMARIES.healthcare,
   },
   sustainability: {
     title: "Sustainability & CleanTech",
-    summary:
-      "Building analytics tools to audit environmental impact and suggest data-driven decarbonization strategies for businesses.",
+    summary: DEV_THEME_SUMMARIES.sustainability,
   },
   fintech: {
     title: "FinTech & Market Intelligence",
-    summary:
-      "Leveraging AI to analyze market dynamics, track volatility drivers, and uncover anomaly insights in financial markets.",
+    summary: DEV_THEME_SUMMARIES.fintech,
   },
 };
 

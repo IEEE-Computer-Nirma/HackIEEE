@@ -1,32 +1,9 @@
-export interface TermsMetaItem {
-  label: string;
-  value: string;
-  href?: string;
-}
+import { TRACK_BRIEFS } from "./dev-themes";
+import type { WikiMetaItem, WikiSection } from "./wiki-types";
 
-export interface TermsBullet {
-  lead?: string;
-  text: string;
-}
+export const TERMS_TITLE = "HackIEEE 2027 — Official Rules, Governance & Prize Terms";
 
-export interface TermsClause {
-  id: string;
-  number: string;
-  title: string;
-  paragraphs?: string[];
-  bullets?: TermsBullet[];
-  callout?: boolean;
-}
-
-export interface TermsSection {
-  id: string;
-  number: string;
-  shortTitle: string;
-  title: string;
-  clauses: TermsClause[];
-}
-
-export const TERMS_META: TermsMetaItem[] = [
+export const TERMS_META: WikiMetaItem[] = [
   {
     label: "Event Website",
     value: "https://hack.ieeenirma.org/",
@@ -48,7 +25,7 @@ export const TERMS_META: TermsMetaItem[] = [
   },
 ];
 
-export const TERMS_SECTIONS: TermsSection[] = [
+export const TERMS_SECTIONS: WikiSection[] = [
   {
     id: "section-1",
     number: "01",
@@ -64,7 +41,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
         ],
       },
       {
-        id: "1.2",
+        id: "1-2",
         number: "1.2",
         title: "Co-Host & Program Partner",
         paragraphs: [
@@ -72,7 +49,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
         ],
       },
       {
-        id: "1.3",
+        id: "1-3",
         number: "1.3",
         title: "Grant Funding Source",
         paragraphs: [
@@ -80,7 +57,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
         ],
       },
       {
-        id: "1.4",
+        id: "1-4",
         number: "1.4",
         title: "Nirma University Institutional Independence Disclaimer",
         callout: true,
@@ -108,6 +85,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
         id: "2-2",
         number: "2.2",
         title: "Machine Learning (ML) Track (Hosted on Kaggle)",
+        refs: [{ label: "HackIEEE ML Challenge brief", href: TRACK_BRIEFS.ml }],
         bullets: [
           {
             text: "Teams must register on the official Kaggle competition portal using valid participant credentials.",

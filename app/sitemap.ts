@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { WIKI_TRACKS } from "./data/wiki";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl =
@@ -20,5 +21,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 0.7,
     },
+    ...["/wiki", ...WIKI_TRACKS.map(({ slug }) => `/wiki/${slug}`)].map((path) => ({
+      url: `${baseUrl}${path}`,
+      lastModified: new Date(),
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+    })),
   ];
 }

@@ -88,8 +88,8 @@ export default function Navbar({
     if (toastTimer.current) clearTimeout(toastTimer.current);
   }, []);
 
-  // Suppress landing page topbar on admin, terms, standalone registration & login pages
-  if (pathname?.startsWith("/admin") || pathname === "/terms" || isAuthPage) {
+  // Suppress landing page topbar on admin, terms, wiki, standalone registration & login pages
+  if (pathname?.startsWith("/admin") || pathname === "/terms" || pathname?.startsWith("/wiki") || isAuthPage) {
     return null;
   }
 

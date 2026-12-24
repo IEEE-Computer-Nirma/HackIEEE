@@ -26,6 +26,7 @@ const eventLinks = [
   { label: "About", href: "/#about" },
   { label: "Tracks", href: "/#tracks" },
   { label: "Timeline", href: "/#timeline" },
+  { label: "Track Wiki", href: "/wiki" },
   { label: "Terms & Conditions", href: "/terms" },
 ];
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Footer from "@/app/components/Footer";
-import TermsDocument from "./TermsDocument";
+import WikiDocument from "@/app/components/WikiDocument";
+import { TERMS_META, TERMS_SECTIONS, TERMS_TITLE } from "@/app/data/terms";
 
 export const metadata: Metadata = {
   title: "Terms & Conditions",
@@ -14,7 +15,12 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   return (
     <main className="relative flex min-h-screen flex-col bg-black text-zinc-100">
-      <TermsDocument />
+      <WikiDocument
+        title={TERMS_TITLE}
+        meta={TERMS_META}
+        sections={TERMS_SECTIONS}
+        back={{ href: "/", label: "Back to site" }}
+      />
       <Footer blackSurface />
     </main>
   );
