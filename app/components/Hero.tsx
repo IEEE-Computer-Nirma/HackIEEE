@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import HeroTitle from "./HeroTitle";
 import SmoothLink from "./SmoothLink";
+import RegistrationDeadlineNote from "./RegistrationDeadlineNote";
 import { getAuthNavMode } from "../flags";
 
 /* The TechX 2564 logo exactly as supplied (1362 x 589),
@@ -90,12 +91,12 @@ export default async function Hero() {
             <HeroTitle />
           </h1>
 
-          <p className="hero__tagline rise text-center mt-10 md:mt-14" style={{ "--d": "1100ms" } as React.CSSProperties}>
+          <p className="hero__tagline rise text-center mt-10 md:mt-14 [@media(min-width:768px)_and_(max-height:720px)]:mt-8" style={{ "--d": "1100ms" } as React.CSSProperties}>
             Build, stage and ship code that feels considered, from first draft to launch.
           </p>
 
           <div
-            className="rise mt-10 flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row md:mt-14 md:gap-5"
+            className="rise mt-10 flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row md:mt-14 md:gap-5 [@media(min-width:768px)_and_(max-height:720px)]:mt-8"
             style={{ "--d": "1350ms" } as React.CSSProperties}
           >
             {registrationActive ? (
@@ -137,6 +138,15 @@ export default async function Hero() {
               </>
             )}
           </div>
+
+          {registrationActive && (
+            <div className="rise mt-5 max-w-xl" style={{ "--d": "1500ms" } as React.CSSProperties}>
+              <RegistrationDeadlineNote
+                className="text-balance text-[0.82rem] leading-relaxed text-white md:text-sm"
+                strongClassName="text-white"
+              />
+            </div>
+          )}
         </div>
       </div>
 
