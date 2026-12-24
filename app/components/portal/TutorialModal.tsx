@@ -101,7 +101,7 @@ const STEPS: GuideStep[] = [
     title: "Join & Verify on Discord (Mandatory)",
     description:
       "Every participant must join the HackIEEE Discord server and link their account using the Discord Verification card on the Portal Overview.",
-    rows: [where("Discord Verification card on Overview"), note("Generate your one-time code, run /verify in #verify, and use /sync in #portal-support if you change your team or track.")],
+    rows: [where("Discord Verification card on Overview"), note("Generate your one-time code, run /verify in #verify, and use /sync in #general if you change your team or track.")],
   },
   {
     icon: Clock,

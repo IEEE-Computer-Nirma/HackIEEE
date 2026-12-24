@@ -126,7 +126,7 @@ export function renderPortalLaunchEmail({
                 <tr>
                   <td style="padding: 16px 18px; font-size: 13px; line-height: 1.65; color: rgba(243, 230, 207, 0.88);">
                     <strong style="color: #4ade80;">Step 4. Join &amp; Verify on Discord (Mandatory)</strong><br>
-                    Join the official Discord server (<a href="${safeDiscordUrl}" style="color: #f8cf96; text-decoration: underline;">${safeDiscordUrl}</a>), click <strong>Link Discord</strong> in your Portal Overview to generate a one-time code, and run <code style="font-family: ui-monospace, monospace; color: #f8cf96;">/verify</code> in the <code style="font-family: ui-monospace, monospace; color: #f3e6cf;">#verify</code> channel. Use <code style="font-family: ui-monospace, monospace; color: #f8cf96;">/sync</code> in <code style="font-family: ui-monospace, monospace; color: #f3e6cf;">#portal-support</code> whenever you update your team or track.
+                    Join the official Discord server (<a href="${safeDiscordUrl}" style="color: #f8cf96; text-decoration: underline;">${safeDiscordUrl}</a>), click <strong>Link Discord</strong> in your Portal Overview to generate a one-time code, and run <code style="font-family: ui-monospace, monospace; color: #f8cf96;">/verify</code> in the <code style="font-family: ui-monospace, monospace; color: #f3e6cf;">#verify</code> channel. Use <code style="font-family: ui-monospace, monospace; color: #f8cf96;">/sync</code> in <code style="font-family: ui-monospace, monospace; color: #f3e6cf;">#general</code> whenever you update your team or track.
                   </td>
                 </tr>
               </table>
@@ -206,7 +206,7 @@ export function renderPortalLaunchEmail({
     `Team leaders must select ML or SWE under the Tracks tab (ML requires the Team Leader's Kaggle username).`,
     ``,
     `Step 4. Join & Verify on Discord (Mandatory)`,
-    `Join ${discordUrl}, click "Link Discord" in your Portal Overview to generate a one-time code, and run /verify in #verify. Use /sync in #portal-support whenever you update your team or track.`,
+    `Join ${discordUrl}, click "Link Discord" in your Portal Overview to generate a one-time code, and run /verify in #verify. Use /sync in #general whenever you update your team or track.`,
     ``,
     `Support: Ask in #portal-support on Discord or email deep@computer.org.`,
     ``,

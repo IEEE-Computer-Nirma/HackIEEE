@@ -208,7 +208,7 @@ export default function TracksPage() {
       setPreviewDevThemeId(devThemeDraft);
       setDevModalTrack(null);
       toast.success(
-        `Saved: SWE / ${chosen?.title || devThemeDraft}. Run /sync in #portal-support to update Discord roles.`
+        `Saved: SWE / ${chosen?.title || devThemeDraft}. Run /sync in #general to update Discord roles.`
       );
       await refreshAll();
     } catch (err: unknown) {

@@ -25,9 +25,8 @@ export default function DiscordLinkCard({ discord }: { discord: DiscordLinkContr
   return (
     <div
       id="discord-verification"
-      className={`scroll-mt-24 rounded-2xl border bg-card p-5 sm:p-6 ${
-        isLinked ? "border-border" : "border-[#5865F2]/35"
-      }`}
+      className={`scroll-mt-24 rounded-2xl border bg-card p-5 sm:p-6 ${isLinked ? "border-border" : "border-[#5865F2]/35"
+        }`}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5 min-w-0">
@@ -69,7 +68,7 @@ export default function DiscordLinkCard({ discord }: { discord: DiscordLinkContr
                     @{state?.discordUsername}
                   </span>
                   . Run <code className="font-mono text-[#f8cf96]">/sync</code> in{" "}
-                  <span className="font-mono text-foreground">#portal-support</span> anytime
+                  <span className="font-mono text-foreground">#general</span> anytime
                   after changing teams or tracks.
                 </span>
               </p>
