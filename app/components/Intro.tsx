@@ -50,7 +50,11 @@ export default function Intro() {
     const root = rootRef.current;
     const video = videoRef.current;
     const button = enterRef.current;
-    if (!root || !video || !button) return;
+    if (!root || !video || !button) {
+      // Came here from another page: no intro to wait for.
+      releaseSound();
+      return;
+    }
 
     let cancelled = false;
     let liftTimer: number | undefined;
