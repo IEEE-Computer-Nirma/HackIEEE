@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { KIRO_DEADLINE } from "@/app/data/event";
 import { isLoginOpen } from "@/app/flags";
 import { requireVerifiedParticipant, type VerifiedRegistration } from "@/app/lib/portal-auth";
 import { checkRateLimit } from "@/app/lib/redis";
-import { loadKiroStatus } from "@/src/dao/kiro-dao";
+import { kiroHasClosed, loadKiroStatus } from "@/src/dao/kiro-dao";
 import { callPortalRpc } from "@/src/dao/portal-dao";
 
 export const dynamic = "force-dynamic";
@@ -34,10 +35,14 @@ export async function GET(req: NextRequest) {
   }
 }
 
-/** Claims one link. The database hands them out, so nobody can get two or share one. */
+/**
+ * Claims one link. The database hands them out one at a time, so nobody can get two or share one.
+ * Safe to repeat: a second click, or a retry after a lost answer, returns the same link.
+ */
 export async function POST(req: NextRequest) {
   const access = await authorize(req);
   if (!access.ok) return access.response;
+  if (kiroHasClosed()) return fail(`Claiming closed on ${KIRO_DEADLINE}.`, 409);
 
   const rate = await checkRateLimit({
     bucket: "kiro-claim",

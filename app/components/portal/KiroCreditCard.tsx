@@ -6,6 +6,7 @@ import { Check, Copy, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { KIRO_DEADLINE } from "@/app/data/event";
 import type { KiroStatus } from "@/src/dao/kiro-dao";
 
 function formatWhen(iso: string): string {
@@ -18,7 +19,7 @@ function formatWhen(iso: string): string {
   });
 }
 
-/** One Kiro credit link per participant, first come first served. Hidden until claiming opens. */
+/** One Kiro credit link per participant, first come first served. Hidden while claiming is closed. */
 export default function KiroCreditCard() {
   const [status, setStatus] = useState<KiroStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -107,30 +108,21 @@ export default function KiroCreditCard() {
                 </code>
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   {status.claimedAt && `Claimed on ${formatWhen(status.claimedAt)}. `}
-                  This link is only for you, so please do not share it.
+                  Redeem it by {KIRO_DEADLINE}. This link is only for you, so please do not share it.
                 </p>
               </>
             ) : status ? (
               <p className="max-w-[58ch] text-xs leading-relaxed text-muted-foreground">
-                {status.remaining === 0 ? (
-                  "All links have been claimed."
-                ) : (
-                  <>
-                    One link per participant, first come, first served.{" "}
-                    {status.open ? (
-                      <span className="font-medium text-[#f8cf96]">
-                        {status.remaining} {status.remaining === 1 ? "link" : "links"} left.
-                      </span>
-                    ) : (
-                      "Claiming is not open right now."
-                    )}
-                  </>
-                )}
+                {status.remaining === 0
+                  ? "All links have been claimed."
+                  : `One link per participant, first come, first served. ${
+                      status.open ? `Claim and redeem yours by ${KIRO_DEADLINE}.` : "Claiming is not open right now."
+                    }`}
               </p>
             ) : null}
 
             {error && (canClaim || !status) && (
-              <p role="alert" className="text-xs text-destructive">
+              <p role="alert" className="w-fit rounded-md px-2 py-1 text-xs text-destructive">
                 {error}
               </p>
             )}

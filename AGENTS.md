@@ -60,7 +60,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **Kiro credit links:**
   - Any registered participant can claim one link on the portal Overview, first come first served. There is no special rule for organisers; do not add one.
   - Opens on its own at `portal_config.kiro_opens_at` in Supabase (2 January 2027, 00:00 IST); `NULL` closes it. No Vercel flag. Until then the card is hidden and `claim_kiro_link` refuses claims.
-  - Links are handed out only by the `claim_kiro_link` RPC. A link counts as used once `claimed_at` is set, so never clear it.
+  - Closes on its own when 9 January 2027 ends in India, because the links stop working then. This is `KIRO_CLOSES_AT` in `app/data/event.ts`, checked by the claim route and not by the database. People who claimed keep seeing their link.
+  - Links are handed out only by the `claim_kiro_link` RPC. A link counts as used once `claimed_at` is set, so never clear it. The function locks the person, then takes a free link with `FOR UPDATE SKIP LOCKED`: do not split it into separate queries, or two people can get the same link.
   - Real links live only in Supabase. Never commit, log or send them to the browser, except to the person who claimed one. `/admin` shows only the last characters.
 
 - **Environment-Variable Flag Resolution (`app/flags.ts`):**

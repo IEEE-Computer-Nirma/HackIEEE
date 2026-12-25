@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/app/lib/admin-auth";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
 import { isMissingTable } from "@/src/dao/kaggle-dao";
-import { kiroHasOpened } from "@/src/dao/kiro-dao";
+import { kiroHasClosed, kiroIsOpen } from "@/src/dao/kiro-dao";
 
 export const dynamic = "force-dynamic";
 
@@ -42,8 +42,8 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(
     {
       success: true,
-      open: kiroHasOpened(config.data?.kiro_opens_at),
-      opensAt: config.data?.kiro_opens_at ?? null,
+      open: kiroIsOpen(config.data?.kiro_opens_at),
+      opensAt: kiroHasClosed() ? null : (config.data?.kiro_opens_at ?? null),
       links: (links.data ?? []).map((row): KiroLinkSummary => {
         const person = row.person as unknown as
           | { id: number; full_name: string; registration_id: string }
