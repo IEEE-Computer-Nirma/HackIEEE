@@ -364,64 +364,47 @@ svg.lucide * {
   background: rgba(58, 32, 16, 0.65);
 }
 
-/* Keys set into the stone at /register while registration is closed: one stands
-   proud of it, the other is cut into it and fills with sand. */
-.btn-key,
-.btn-key:is(:link, :visited, :hover, :focus, :active) {
-  color: #1d0f06 !important;
+/* Buttons of the stone slab at /register while registration is closed. WormSand draws
+   the stone itself, so on the slab these hold only the label. The plain look below is
+   for browsers that cannot draw it. */
+.key,
+.key:is(:link, :visited, :hover, :focus, :active) {
+  color: #160903 !important;
+  border-radius: 10px;
   font-weight: 600;
-  background: linear-gradient(#ffe3b4, #f6bf78 60%, #e6a35a);
-  box-shadow: inset 0 1px 0 #fff4de, 0 5px 0 #8a5022, 0 12px 14px -4px rgba(0, 0, 0, 0.75);
+  background: #f0bd80;
+  text-shadow: 0 1px 0 rgba(255, 226, 180, 0.55);
 }
-.btn-key:hover {
-  background: linear-gradient(#fff0d3, #ffcf8f 60%, #f0b26a);
-}
-.btn-key:active {
-  transform: translateY(5px);
-  box-shadow: inset 0 1px 0 #fff4de, 0 0 0 #8a5022;
-}
-.btn-cut,
-.btn-cut:is(:link, :visited, :focus, :active) {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
+.key-socket,
+.key-socket:is(:link, :visited, :hover, :focus, :active) {
   color: #ffdcab !important;
-  font-weight: 600;
   background: #070302;
-  border: 1px solid rgba(255, 205, 145, 0.55);
-  box-shadow: inset 0 4px 7px #000, 0 1px 0 rgba(255, 205, 145, 0.3);
+  border: 2px solid #c98a50;
+  text-shadow: 0 -1px 0 #000;
+  transition: color 0.2s 0.08s;
 }
-.btn-cut::before {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  z-index: -1;
-  background: linear-gradient(#ffe3b4, #f6bf78);
-  transform: translateY(102%);
-  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.btn-cut:focus-visible {
-  color: #1d0f06 !important;
-}
-.btn-cut:focus-visible::before {
-  transform: none;
+.key-socket:focus-visible {
+  color: #160903 !important;
+  background: #eeb87a;
+  text-shadow: none;
 }
 @media (hover: hover) {
-  .btn-cut:hover {
-    color: #1d0f06 !important;
-  }
-  .btn-cut:hover::before {
-    transform: none;
+  .key-socket:hover {
+    color: #160903 !important;
+    background: #eeb87a;
+    text-shadow: none;
   }
 }
-:is(.btn-key, .btn-cut):focus-visible {
+[data-carved] .key {
+  background: none;
+  border-color: transparent;
+}
+.key:active {
+  transform: translateY(2px);
+}
+.key:focus-visible {
   outline: 2px solid #ffecd2;
-  outline-offset: 4px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .btn-cut::before {
-    transition: none;
-  }
+  outline-offset: 5px;
 }
 
 /* ── Matte card ───────────────────────────────────────────── */

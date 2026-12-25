@@ -17,10 +17,10 @@ export default function RegistrationClosed({ loginOpen }: { loginOpen: boolean }
       </p>
 
       <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-5">
-        <Link href="/" className="btn btn-key px-7!">
+        <Link href="/" data-key className="btn key px-7!">
           Back to home
         </Link>
-        <a href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer" className="btn btn-cut">
+        <a href={INSTAGRAM_URL} data-key target="_blank" rel="noopener noreferrer" className="btn key key-socket">
           Follow for next time
           <ArrowUpRight size={16} strokeWidth={2.25} aria-hidden="true" />
         </a>

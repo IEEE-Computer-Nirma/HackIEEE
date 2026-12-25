@@ -9,6 +9,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
  * visitor does: the worm follows the pointer, and a tap thumps the ground. Drawing
  * stops as soon as the sand is at rest.
  *
+ * `children` must hold two buttons marked `data-key`: the first is drawn as a block of
+ * stone, the second as a socket cut into the slab (their labels stay ordinary HTML).
+ *
  * Without WebGL2, or with reduced motion, the page shows the final words, still.
  */
 
@@ -35,13 +38,13 @@ float calm(vec2 p, vec4 box, float reach) {
   return 1.0 - smoothstep(0.0, reach, length(d));
 }`;
 
-/* The resting desert, drawn once: r = height, g = colour variation, b = churned-up
+/* The resting desert, drawn once: r = ripples, g = the dunes under them, b = churned-up
    roughness, a = how thick the sand lies over the stone. */
 const BASE = `#version 300 es
 precision highp float;
 uniform vec2 uTexel;
 uniform float uScale;
-uniform vec4 uTitle, uBody;
+uniform vec4 uTitle;
 out vec4 o;
 ${NOISE}
 void main() {
@@ -51,9 +54,10 @@ void main() {
   float t = fract(phase);
   float ridge = smoothstep(0.0, 1.0, t < 0.68 ? t / 0.68 : (1.0 - t) / 0.32);
   float size = mix(0.3, 1.85, smoothstep(0.3, 0.7, fbm(q / 210.0 + 9.0)));
-  size *= mix(1.0, 0.34, calm(p, uTitle, 60.0)) * mix(1.0, 0.0, calm(p, uBody, 70.0));
+  size *= mix(1.0, 0.34, calm(p, uTitle, 60.0));
   float dunes = (fbm(q / 520.0 + 1.7) - 0.5) * 110.0;
-  o = vec4(ridge * size * uScale + dunes * uScale, fbm(q / 90.0 + 20.0), 0.7 * noise(p / 2.7) + 1.3 * noise(p / 6.5) - 1.0,
+  vec2 r = mat2(0.8, 0.6, -0.6, 0.8) * p; // turned, so the grains do not line up with the pixels
+  o = vec4(ridge * size * uScale, dunes * uScale, 0.7 * noise(r / 2.7) + 1.3 * noise(r / 6.5) - 1.0,
     (fbm(p / 42.0 + 5.0) - 0.5) * 17.0 + (noise(p / 9.0) - 0.5) * 1.6);
 }`;
 
@@ -95,7 +99,9 @@ uniform sampler2D uBase, uSim, uOld, uNew;
 uniform vec2 uSize, uShake;
 uniform float uDpr, uDepth, uFront, uRadius, uRise;
 uniform vec3 uThump;
-uniform vec4 uBody;
+uniform vec4 uBody, uBlock, uSocket;
+uniform vec2 uHot; // how far each button has answered the pointer
+uniform float uPress;
 out vec4 o;
 ${NOISE}
 float carved(vec2 p, float wiped) {
@@ -105,9 +111,25 @@ float carved(vec2 p, float wiped) {
   float word = p.x < uFront ? textureLod(uNew, uv, 0.0).r : textureLod(uOld, uv, 0.0).r;
   return word * (1.0 - smoothstep(0.08, 0.7, wiped));
 }
-float edge(vec2 p) {
-  vec2 d = abs(p - (uBody.xy + uBody.zw) * 0.5) - (uBody.zw - uBody.xy) * 0.5 + 18.0;
-  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - 18.0;
+float slabEdge(vec2 p, vec4 box, float corner) {
+  vec2 d = abs(p - (box.xy + box.zw) * 0.5) - (box.zw - box.xy) * 0.5 + corner;
+  return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - corner;
+}
+float edge(vec2 p) { return slabEdge(p, uBody, 18.0); }
+// Distance to a button's rim, chipped the same way as the slab.
+float key(vec2 p, vec4 box, vec4 base) { return slabEdge(p, box, 10.0) + base.b * 0.9 + base.a * 0.16; }
+// Sand in the socket: always some along the rim, and it fills from below on hover.
+float poured(vec2 p, float d, vec4 base) {
+  float level = (uSocket.w - p.y) / (uSocket.w - uSocket.y) + base.a * 0.02;
+  float rim = 1.0 - smoothstep(1.0, 2.4, abs(d + 2.2));
+  return max(rim, smoothstep(-0.05, 0.05, uHot.y * 1.35 - 0.15 - level) * smoothstep(0.5, -1.0, d));
+}
+// The buttons as relief on the slab: a block standing out of it, a socket cut into it.
+float keys(vec2 p, vec4 base) {
+  float block = key(p, uBlock, base), socket = key(p, uSocket, base);
+  float h = (9.0 - 6.0 * uPress) * (1.0 - smoothstep(-6.5, 0.0, block)) - 3.0 * (1.0 - smoothstep(0.0, 2.2, abs(block - 1.6)));
+  h -= base.b * 0.32 * (1.0 - smoothstep(-8.0, -4.0, min(block, socket))); // smoother under the labels
+  return h - 6.0 * (1.0 - smoothstep(-5.0, 0.5, socket)) * (1.0 - 0.8 * poured(p, socket, base));
 }
 // How far the stone stands above the sand lying on it. Its rim stays half buried.
 float stone(vec2 p) {
@@ -121,13 +143,13 @@ float height(vec2 p) {
   vec4 base = textureLod(uBase, uv, 0.0);
   vec2 worm = textureLod(uSim, uv, 0.0).rg;
   float g = worm.g, word = carved(p, g);
-  float h = base.r * (1.0 - 0.35 * g) + worm.r + base.b * (0.3 + 1.9 * g);
+  float h = base.r * (1.0 - 0.35 * g) + base.g + worm.r + base.b * (0.3 + 1.9 * g);
   h -= uDepth * smoothstep(0.0, 1.0, word);
   h += uDepth * 0.16 * smoothstep(0.0, 0.3, word) * (1.0 - smoothstep(0.3, 0.7, word));
   h += uRadius * (0.22 * g * (1.0 - g) - 0.1 * g * g);
   float up = stone(p);
   if (up > -0.6) {
-    float slab = base.r + 11.0 * (1.0 - smoothstep(-15.0, 3.0, edge(p) + base.a * 0.3)) + base.b * 0.5 + base.a * 0.1;
+    float slab = base.g + 11.0 * (1.0 - smoothstep(-15.0, 3.0, edge(p) + base.a * 0.3)) + base.b * 0.5 + base.a * 0.1 + keys(p, base);
     h = mix(h, slab, smoothstep(-0.6, 0.6, up));
   }
   float ring = (length(p - uThump.xy) - uThump.z * 640.0) / 30.0;
@@ -153,17 +175,27 @@ void main() {
   }
   light *= 1.0 - 0.72 * shade;
   float bare = smoothstep(-0.6, 0.6, stone(p));
-  light *= 1.0 - 0.62 * uRise * (1.0 - bare) * (1.0 - smoothstep(-8.0, 9.0, edge(p + normalize(sun.xy) * 13.0)));
+  light *= 1.0 - 0.62 * uRise * (1.0 - bare) * (1.0 - smoothstep(-8.0, 9.0, edge(p + normalize(sun.xy) * 13.0))) * smoothstep(-14.0, -3.0, edge(p));
 
   vec3 c = mix(vec3(0.27, 0.115, 0.05), vec3(0.85, 0.53, 0.28), smoothstep(0.0, 0.54, light));
   c = mix(c, vec3(1.0, 0.8, 0.52), smoothstep(0.54, 0.98, light));
-  c *= 0.93 + 0.16 * textureLod(uBase, uv, 0.0).g;
+  vec4 base = textureLod(uBase, uv, 0.0);
+  c *= 1.01 + 0.011 * base.a;
   c *= 1.0 - 0.74 * smoothstep(0.3, 0.95, carved(p, worm.g)); // damp sand at the bottom of the letters
   c *= mix(1.1, 0.8, clamp(dot(uv, vec2(0.45, 0.6)), 0.0, 1.0));
 
   vec3 rock = mix(vec3(0.025, 0.013, 0.01), vec3(0.135, 0.078, 0.052), smoothstep(0.1, 0.62, light));
   rock *= 0.72 + 0.56 * noise(p / vec2(110.0, 13.0) + 31.0);
   rock += vec3(0.86, 0.5, 0.25) * smoothstep(0.62, 1.0, light);
+  // The block is paler stone, lit by the same sun, and it throws a shadow on the slab.
+  float block = key(p, uBlock, base), socket = key(p, uSocket, base);
+  float on = 1.0 - smoothstep(-0.8, 0.8, block);
+  rock *= 1.0 - 0.75 * (1.0 - smoothstep(-5.0, 5.0, slabEdge(p + normalize(sun.xy) * (7.0 - 4.0 * uPress), uBlock, 10.0)));
+  rock *= 1.0 - 0.55 * smoothstep(0.0, -3.0, socket);
+  vec3 pale = mix(vec3(0.42, 0.23, 0.12), vec3(1.0, 0.8, 0.55), smoothstep(0.05, 0.48, light));
+  pale = mix(pale, vec3(1.0, 0.92, 0.74), smoothstep(0.56, 0.95, light));
+  pale *= 0.93 + 0.12 * noise(p / vec2(90.0, 7.0) + 12.0) + 0.1 * uHot.x;
+  rock = mix(mix(rock, mix(c * 1.2, pale, 0.55 * uHot.y), poured(p, socket, base)), pale, on);
   c = mix(c, rock, bare);
 
   vec2 grain = floor(p * uDpr);
@@ -360,6 +392,10 @@ export default function WormSand({
     let last = 0;
     let clock = still ? INTRO_DELAY + INTRO_TIME + RISE_TIME : 0;
     let activeUntil = 0;
+    const keys = [...body.querySelectorAll<HTMLElement>("[data-key]")];
+    const touched = window.matchMedia("(hover: hover)").matches ? ":hover, :focus-visible" : ":active, :focus-visible";
+    const hot = [0, 0];
+    let press = 0;
     let shown = false;
     let sharpness = 1;
     const early: number[] = [];
@@ -394,10 +430,10 @@ export default function WormSand({
         uTexel: [width / size[0], height / size[1]],
         uScale: clamp(width / 1100, 0.78, 1.2),
         uTitle: titleBox,
-        uBody: bodyBox,
       });
       return {
         width, height, dpr, size, small, titleBox, bodyBox, base,
+        keyBoxes: { uBlock: box(keys[0]), uSocket: box(keys[1]) },
         sims: [sand!.heights(small[0], small[1]), sand!.heights(small[0], small[1])],
         words: {
           uOld: sand!.image(carve(first, origin, size[0], size[1])),
@@ -411,11 +447,13 @@ export default function WormSand({
 
     function tick(now: number) {
       if (stopped || !layout) return;
-      const dt = clamp((now - last) / 1000, 0.001, 0.1);
+      const passed = Math.max(0.001, (now - last) / 1000);
+      const dt = Math.min(passed, 0.1);
       last = now;
-      clock += dt;
+      // The story keeps real time, so the message is never late on a slow device.
+      clock += Math.min(passed, 0.6);
       // Time a few frames before the worm arrives, while nothing moves yet.
-      if (clock < INTRO_DELAY) early.push(dt);
+      if (clock < INTRO_DELAY) early.push(passed);
       else if (early.length) {
         const middle = early.sort((a, b) => a - b)[early.length >> 1];
         early.length = 0;
@@ -459,6 +497,15 @@ export default function WormSand({
           activeUntil = clock + REST_TIME;
         }
       }
+      // The buttons answer the pointer or the keyboard, then hold still again.
+      const follow = (value: number, goal: number, speed: number) =>
+        still || Math.abs(goal - value) < 0.004 ? goal : value + (goal - value) * (1 - Math.exp(-dt * speed));
+      const goals = keys.map((key) => (key.matches(touched) ? 1 : 0));
+      const pressed = keys[0].matches(":active") ? 1 : 0;
+      goals.forEach((goal, i) => (hot[i] = follow(hot[i], goal, 9)));
+      press = follow(press, pressed, 26);
+      const answering = press !== pressed || goals.some((goal, i) => goal !== hot[i]);
+
       const from = mark ?? next ?? { x: 0, y: 0 };
       const to = next ?? from;
       const { sims } = layout;
@@ -487,6 +534,9 @@ export default function WormSand({
         uFront: intro === 0 ? -9999 : intro === 1 ? 9999 : to.x - radius * 0.2,
         uThump: [thump.x, thump.y, clock - thump.at],
         uBody: bodyBox,
+        ...layout.keyBoxes,
+        uHot: hot,
+        uPress: press,
         uRise: rise,
       });
 
@@ -495,7 +545,7 @@ export default function WormSand({
         setTitle("carved");
       }
       if (rise > 0.75) setSettled(true);
-      frame = intro < 1 || rise < 1 || clock < activeUntil ? requestAnimationFrame(tick) : 0;
+      frame = intro < 1 || rise < 1 || answering || clock < activeUntil ? requestAnimationFrame(tick) : 0;
     }
 
     const wake = () => {
@@ -519,6 +569,8 @@ export default function WormSand({
       onMove(event);
     };
 
+    const keyEvents = ["pointerover", "pointerout", "pointerdown", "pointerup", "focusin", "focusout"];
+
     let resize: ResizeObserver | undefined;
     const start = async () => {
       if (!sand?.ok) return giveUp();
@@ -531,6 +583,7 @@ export default function WormSand({
       if (stopped) return;
       root.addEventListener("pointermove", onMove, { passive: true });
       root.addEventListener("pointerdown", onDown, { passive: true });
+      keyEvents.forEach((name) => body.addEventListener(name, wake, { passive: true }));
       resize = new ResizeObserver(() => {
         // Leaving the page also reports a size: zero.
         if (stopped || !root.offsetWidth) return;
@@ -550,6 +603,7 @@ export default function WormSand({
       resize?.disconnect();
       root.removeEventListener("pointermove", onMove);
       root.removeEventListener("pointerdown", onDown);
+      keyEvents.forEach((name) => body.removeEventListener(name, wake));
       canvas.removeEventListener("webglcontextlost", giveUp);
       sand?.destroy();
     };
@@ -591,6 +645,7 @@ export default function WormSand({
       </div>
       <div
         ref={bodyRef}
+        data-carved={title === "carved" || undefined}
         className={`relative mt-[clamp(1.25rem,4dvh,2.75rem)] w-full px-6 py-7 text-[#ffecd2] transition-opacity duration-500 motion-reduce:transition-none sm:w-fit sm:px-9 sm:py-8 ${
           settled ? "opacity-100" : "opacity-0"
         } ${title === "plain" ? "rounded-[18px] bg-[#170d08]" : ""}`}
