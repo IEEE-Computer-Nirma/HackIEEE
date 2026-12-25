@@ -365,8 +365,8 @@ svg.lucide * {
 }
 
 /* Buttons of the stone slab at /register while registration is closed. WormSand draws
-   the stone itself, so on the slab these hold only the label. The plain look below is
-   for browsers that cannot draw it. */
+   the stone itself, so on the slab these hold only the label. The plain colour is for
+   browsers that cannot draw it. */
 .key,
 .key:is(:link, :visited, :hover, :focus, :active) {
   color: #160903 !important;
@@ -375,29 +375,14 @@ svg.lucide * {
   background: #f0bd80;
   text-shadow: 0 1px 0 rgba(255, 226, 180, 0.55);
 }
-.key-socket,
-.key-socket:is(:link, :visited, :hover, :focus, :active) {
-  color: #ffdcab !important;
-  background: #070302;
-  border: 2px solid #c98a50;
-  text-shadow: 0 -1px 0 #000;
-  transition: color 0.2s 0.08s;
-}
-.key-socket:focus-visible {
-  color: #160903 !important;
-  background: #eeb87a;
-  text-shadow: none;
-}
-@media (hover: hover) {
-  .key-socket:hover {
-    color: #160903 !important;
-    background: #eeb87a;
-    text-shadow: none;
-  }
-}
 [data-carved] .key {
   background: none;
-  border-color: transparent;
+}
+.key svg {
+  filter: drop-shadow(0 1px 0 rgba(255, 226, 180, 0.55));
+}
+.key:hover svg {
+  transform: translate(2px, -2px);
 }
 .key:active {
   transform: translateY(2px);

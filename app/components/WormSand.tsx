@@ -9,8 +9,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
  * visitor does: the worm follows the pointer, and a tap thumps the ground. Drawing
  * stops as soon as the sand is at rest.
  *
- * `children` must hold two buttons marked `data-key`: the first is drawn as a block of
- * stone, the second as a socket cut into the slab (their labels stay ordinary HTML).
+ * `children` must hold two buttons marked `data-key`. The canvas draws them as blocks of
+ * paler stone set into the slab; their labels stay ordinary HTML.
  *
  * Without WebGL2, or with reduced motion, the page shows the final words, still.
  */
@@ -99,9 +99,8 @@ uniform sampler2D uBase, uSim, uOld, uNew;
 uniform vec2 uSize, uShake;
 uniform float uDpr, uDepth, uFront, uRadius, uRise;
 uniform vec3 uThump;
-uniform vec4 uBody, uBlock, uSocket;
-uniform vec2 uHot; // how far each button has answered the pointer
-uniform float uPress;
+uniform vec4 uBody, uFirst, uSecond;
+uniform vec2 uHot, uPress; // how far each button has answered the pointer
 out vec4 o;
 ${NOISE}
 float carved(vec2 p, float wiped) {
@@ -118,18 +117,16 @@ float slabEdge(vec2 p, vec4 box, float corner) {
 float edge(vec2 p) { return slabEdge(p, uBody, 18.0); }
 // Distance to a button's rim, chipped the same way as the slab.
 float key(vec2 p, vec4 box, vec4 base) { return slabEdge(p, box, 10.0) + base.b * 0.9 + base.a * 0.16; }
-// Sand in the socket: always some along the rim, and it fills from below on hover.
-float poured(vec2 p, float d, vec4 base) {
-  float level = (uSocket.w - p.y) / (uSocket.w - uSocket.y) + base.a * 0.02;
-  float rim = 1.0 - smoothstep(1.0, 2.4, abs(d + 2.2));
-  return max(rim, smoothstep(-0.05, 0.05, uHot.y * 1.35 - 0.15 - level) * smoothstep(0.5, -1.0, d));
+// How far the button nearest to p stands out: a little more under the pointer, less when pressed.
+float lifted(float first, float second) {
+  vec2 rise = 9.0 + 2.5 * uHot - 8.0 * uPress;
+  return first < second ? rise.x : rise.y;
 }
-// The buttons as relief on the slab: a block standing out of it, a socket cut into it.
+// The buttons as relief on the slab: blocks set into it, with a gap around them.
 float keys(vec2 p, vec4 base) {
-  float block = key(p, uBlock, base), socket = key(p, uSocket, base);
-  float h = (9.0 - 6.0 * uPress) * (1.0 - smoothstep(-6.5, 0.0, block)) - 3.0 * (1.0 - smoothstep(0.0, 2.2, abs(block - 1.6)));
-  h -= base.b * 0.32 * (1.0 - smoothstep(-8.0, -4.0, min(block, socket))); // smoother under the labels
-  return h - 6.0 * (1.0 - smoothstep(-5.0, 0.5, socket)) * (1.0 - 0.8 * poured(p, socket, base));
+  float first = key(p, uFirst, base), second = key(p, uSecond, base), d = min(first, second);
+  float h = lifted(first, second) * (1.0 - smoothstep(-6.5, 0.0, d)) - 3.0 * (1.0 - smoothstep(0.0, 2.2, abs(d - 1.6)));
+  return h - base.b * 0.32 * (1.0 - smoothstep(-8.0, -4.0, d)); // smoother under the labels
 }
 // How far the stone stands above the sand lying on it. Its rim stays half buried.
 float stone(vec2 p) {
@@ -187,15 +184,15 @@ void main() {
   vec3 rock = mix(vec3(0.025, 0.013, 0.01), vec3(0.135, 0.078, 0.052), smoothstep(0.1, 0.62, light));
   rock *= 0.72 + 0.56 * noise(p / vec2(110.0, 13.0) + 31.0);
   rock += vec3(0.86, 0.5, 0.25) * smoothstep(0.62, 1.0, light);
-  // The block is paler stone, lit by the same sun, and it throws a shadow on the slab.
-  float block = key(p, uBlock, base), socket = key(p, uSocket, base);
-  float on = 1.0 - smoothstep(-0.8, 0.8, block);
-  rock *= 1.0 - 0.75 * (1.0 - smoothstep(-5.0, 5.0, slabEdge(p + normalize(sun.xy) * (7.0 - 4.0 * uPress), uBlock, 10.0)));
-  rock *= 1.0 - 0.55 * smoothstep(0.0, -3.0, socket);
+  // The buttons are paler stone, lit by the same sun, and they throw a shadow on the slab.
+  float first = key(p, uFirst, base), second = key(p, uSecond, base);
+  float on = 1.0 - smoothstep(-0.8, 0.8, min(first, second));
+  vec2 q = p + normalize(sun.xy) * 0.78 * lifted(first, second);
+  rock *= 1.0 - 0.75 * (1.0 - smoothstep(-5.0, 5.0, min(slabEdge(q, uFirst, 10.0), slabEdge(q, uSecond, 10.0))));
   vec3 pale = mix(vec3(0.42, 0.23, 0.12), vec3(1.0, 0.8, 0.55), smoothstep(0.05, 0.48, light));
   pale = mix(pale, vec3(1.0, 0.92, 0.74), smoothstep(0.56, 0.95, light));
-  pale *= 0.93 + 0.12 * noise(p / vec2(90.0, 7.0) + 12.0) + 0.1 * uHot.x;
-  rock = mix(mix(rock, mix(c * 1.2, pale, 0.55 * uHot.y), poured(p, socket, base)), pale, on);
+  pale *= 0.93 + 0.12 * noise(p / vec2(90.0, 7.0) + 12.0) + 0.08 * (first < second ? uHot.x : uHot.y);
+  rock = mix(rock, pale, on);
   c = mix(c, rock, bare);
 
   vec2 grain = floor(p * uDpr);
@@ -395,7 +392,7 @@ export default function WormSand({
     const keys = [...body.querySelectorAll<HTMLElement>("[data-key]")];
     const touched = window.matchMedia("(hover: hover)").matches ? ":hover, :focus-visible" : ":active, :focus-visible";
     const hot = [0, 0];
-    let press = 0;
+    const press = [0, 0];
     let shown = false;
     let sharpness = 1;
     const early: number[] = [];
@@ -433,7 +430,7 @@ export default function WormSand({
       });
       return {
         width, height, dpr, size, small, titleBox, bodyBox, base,
-        keyBoxes: { uBlock: box(keys[0]), uSocket: box(keys[1]) },
+        keyBoxes: { uFirst: box(keys[0]), uSecond: box(keys[1]) },
         sims: [sand!.heights(small[0], small[1]), sand!.heights(small[0], small[1])],
         words: {
           uOld: sand!.image(carve(first, origin, size[0], size[1])),
@@ -500,11 +497,13 @@ export default function WormSand({
       // The buttons answer the pointer or the keyboard, then hold still again.
       const follow = (value: number, goal: number, speed: number) =>
         still || Math.abs(goal - value) < 0.004 ? goal : value + (goal - value) * (1 - Math.exp(-dt * speed));
-      const goals = keys.map((key) => (key.matches(touched) ? 1 : 0));
-      const pressed = keys[0].matches(":active") ? 1 : 0;
-      goals.forEach((goal, i) => (hot[i] = follow(hot[i], goal, 9)));
-      press = follow(press, pressed, 26);
-      const answering = press !== pressed || goals.some((goal, i) => goal !== hot[i]);
+      let answering = false;
+      keys.forEach((key, i) => {
+        const [over, down] = [key.matches(touched) ? 1 : 0, key.matches(":active") ? 1 : 0];
+        hot[i] = follow(hot[i], over, 12);
+        press[i] = follow(press[i], down, 26);
+        answering ||= hot[i] !== over || press[i] !== down;
+      });
 
       const from = mark ?? next ?? { x: 0, y: 0 };
       const to = next ?? from;

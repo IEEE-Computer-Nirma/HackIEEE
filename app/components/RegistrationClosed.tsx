@@ -20,9 +20,9 @@ export default function RegistrationClosed({ loginOpen }: { loginOpen: boolean }
         <Link href="/" data-key className="btn key px-7!">
           Back to home
         </Link>
-        <a href={INSTAGRAM_URL} data-key target="_blank" rel="noopener noreferrer" className="btn key key-socket">
+        <a href={INSTAGRAM_URL} data-key target="_blank" rel="noopener noreferrer" className="btn key gap-2! pl-7! pr-6!">
           Follow for next time
-          <ArrowUpRight size={16} strokeWidth={2.25} aria-hidden="true" />
+          <ArrowUpRight size={20} strokeWidth={2.75} aria-hidden="true" />
         </a>
       </div>
 
