@@ -36,7 +36,7 @@ Pick a time before the hackathon starts on 2 January, so people can set Kiro up 
 
 Message to post:
 
-> Kiro credits for hackieee 2027 are open. Sign in to the portal, go to Overview and press "Claim my link". One link per person, first come, first served. Your link stays in your portal, so you can come back to it. Please do not share it.
+> Kiro credits for HackIEEE 2027 are open. Sign in to the portal, go to Overview and press "Claim my link". One link per person, first come, first served. Your link stays in your portal, so you can come back to it. Please do not share it.
 
 ## While it is open
 

@@ -27,7 +27,7 @@
 
 ## 🏜️ About
 
-**hackieee 2027** is a free 48-hour online hackathon on January 2–4, 2027, organised by the **IEEE Computer Society Student Branch Chapter at Nirma University** in Ahmedabad, India, and co-hosted by **IEEE Computer Society Students and Young Professionals (IEEE CS SYP)** under its TechX initiative.
+**HackIEEE 2027** is a free 48-hour online hackathon on January 2–4, 2027, organised by the **IEEE Computer Society Student Branch Chapter at Nirma University** in Ahmedabad, India, and co-hosted by **IEEE Computer Society Students and Young Professionals (IEEE CS SYP)** under its TechX initiative.
 
 Website: [hack.ieeenirma.org](https://hack.ieeenirma.org) · [FAQ](https://hack.ieeenirma.org/faq) · [Tracks](https://hack.ieeenirma.org/wiki) · [Terms](https://hack.ieeenirma.org/terms)
 

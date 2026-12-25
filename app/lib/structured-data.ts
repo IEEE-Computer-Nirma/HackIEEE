@@ -18,7 +18,7 @@ export const SITE_STRUCTURED_DATA = {
       "@id": WEBSITE_ID,
       url: SITE_URL,
       name: SITE_NAME,
-      alternateName: ["HackIEEE", "hackieee"],
+      alternateName: "HackIEEE",
       description: EVENT.summary,
       inLanguage: "en",
       publisher: { "@id": ORGANISER_ID },

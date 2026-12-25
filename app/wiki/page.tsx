@@ -12,7 +12,7 @@ const TITLE = "HackIEEE 2027 — Track Wiki";
 export const metadata = pageMetadata({
   title: "Tracks & Problem Statements",
   description:
-    "The four hackieee 2027 tracks: FinTech & Market Intelligence, Healthcare & Accessibility, Sustainability & CleanTech, and the ML Challenge on Kaggle.",
+    "The four HackIEEE 2027 tracks: FinTech & Market Intelligence, Healthcare & Accessibility, Sustainability & CleanTech, and the ML Challenge on Kaggle.",
   path: "/wiki",
 });
 

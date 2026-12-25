@@ -6,5 +6,5 @@ export const EVENT = {
   organiser: "IEEE Computer Society Student Branch Chapter, Nirma University",
   coHost: "IEEE Computer Society Students and Young Professionals (IEEE CS SYP)",
   summary:
-    "hackieee 2027 is a free 48-hour online hackathon on January 2–4, 2027, organised by the IEEE Computer Society Student Branch Chapter at Nirma University in Ahmedabad, India. Students and developers from any country build a project in teams of one to four.",
+    "HackIEEE 2027 is a free 48-hour online hackathon on January 2–4, 2027, organised by the IEEE Computer Society Student Branch Chapter at Nirma University in Ahmedabad, India. Students and developers from any country build a project in teams of one to four.",
 } as const;

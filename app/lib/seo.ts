@@ -16,7 +16,7 @@ export const OG_IMAGE = {
   url: "/og-image.png",
   width: 1200,
   height: 630,
-  alt: "hackieee: people, idea, possibility. A planet rising over desert dunes.",
+  alt: "HackIEEE: people, idea, possibility. A planet rising over desert dunes.",
 };
 
 /** Keeps pages that need an account out of search results. */

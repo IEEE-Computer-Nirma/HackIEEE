@@ -214,7 +214,7 @@ export default function Timeline() {
           const calUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
             `HackIEEE 2027: ${item.title}`
           )}&dates=${item.googleDates}&details=${encodeURIComponent(
-            `${item.title} (${item.step}) - hackieee 2027. ${item.description}`
+            `${item.title} (${item.step}) - HackIEEE 2027. ${item.description}`
           )}&location=${encodeURIComponent("Online Event (IEEE CS, Nirma University)")}`;
 
           return (
@@ -277,7 +277,7 @@ export default function Timeline() {
           const calUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
             `HackIEEE 2027: ${item.title}`
           )}&dates=${item.googleDates}&details=${encodeURIComponent(
-            `${item.title} (${item.step}) - hackieee 2027. ${item.description}`
+            `${item.title} (${item.step}) - HackIEEE 2027. ${item.description}`
           )}&location=${encodeURIComponent("Online Event (IEEE CS, Nirma University)")}`;
 
           return (

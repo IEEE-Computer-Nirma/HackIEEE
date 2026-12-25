@@ -5,7 +5,7 @@ import { REGISTRATION_CLOSES_LABEL } from "./registration-deadline";
 import { WIKI_TRACKS, terms } from "./wiki";
 import type { WikiMetaItem, WikiSection } from "./wiki-types";
 
-export const FAQ_TITLE = "hackieee 2027: frequently asked questions";
+export const FAQ_TITLE = "HackIEEE 2027: frequently asked questions";
 
 /** Change this when an answer changes. The page and the sitemap both show it. */
 export const FAQ_UPDATED = "2026-12-25";
@@ -28,7 +28,7 @@ export const FAQ_META: WikiMetaItem[] = [
 export const FAQ_SECTIONS: WikiSection[] = [
   {
     id: "what-is-hackieee",
-    title: "What is hackieee 2027?",
+    title: "What is HackIEEE 2027?",
     refs: terms("1.1", "1.2"),
     paragraphs: [
       EVENT.summary,
@@ -37,7 +37,7 @@ export const FAQ_SECTIONS: WikiSection[] = [
   },
   {
     id: "when",
-    title: "When is hackieee 2027?",
+    title: "When is HackIEEE 2027?",
     refs: terms("2.1"),
     paragraphs: [
       "The hackathon runs on January 2 and 3, 2027. Judging and the live-streamed closing and award ceremony follow on January 4, 2027.",
@@ -46,7 +46,7 @@ export const FAQ_SECTIONS: WikiSection[] = [
   },
   {
     id: "online",
-    title: "Is hackieee online or in person?",
+    title: "Is HackIEEE online or in person?",
     paragraphs: ["It is fully online, so you can take part from anywhere. Nobody needs to travel to Nirma University."],
   },
   {

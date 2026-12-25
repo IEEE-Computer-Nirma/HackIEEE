@@ -43,7 +43,7 @@ export const WIKI_TRACKS: WikiTrack[] = [
     seo: {
       title: "FinTech & Market Intelligence Track",
       description:
-        "The FinTech brief for hackieee 2027: use AI to read markets, explain volatility and spot unusual patterns. Ideas, goals and judging criteria.",
+        "The FinTech brief for HackIEEE 2027: use AI to read markets, explain volatility and spot unusual patterns. Ideas, goals and judging criteria.",
     },
     meta: DEV_META,
     sections: [
@@ -131,7 +131,7 @@ export const WIKI_TRACKS: WikiTrack[] = [
     seo: {
       title: "Healthcare & Accessibility Track",
       description:
-        "The Healthcare brief for hackieee 2027: build inclusive software and assistive tools for people with disabilities. Ideas, goals and judging criteria.",
+        "The Healthcare brief for HackIEEE 2027: build inclusive software and assistive tools for people with disabilities. Ideas, goals and judging criteria.",
     },
     meta: DEV_META,
     sections: [
@@ -222,7 +222,7 @@ export const WIKI_TRACKS: WikiTrack[] = [
     seo: {
       title: "Sustainability & CleanTech Track",
       description:
-        "The Sustainability brief for hackieee 2027: build tools that audit a business's impact and help cut its emissions. Ideas, goals and judging criteria.",
+        "The Sustainability brief for HackIEEE 2027: build tools that audit a business's impact and help cut its emissions. Ideas, goals and judging criteria.",
     },
     meta: DEV_META,
     sections: [
@@ -311,7 +311,7 @@ export const WIKI_TRACKS: WikiTrack[] = [
     seo: {
       title: "Machine Learning Challenge on Kaggle",
       description:
-        "The hackieee 2027 machine learning challenge on Kaggle: how to enter, the rules to keep in mind, and how the leaderboard decides the winners.",
+        "The HackIEEE 2027 machine learning challenge on Kaggle: how to enter, the rules to keep in mind, and how the leaderboard decides the winners.",
     },
     meta: [
       { label: "Track", value: ML_TRACK },
