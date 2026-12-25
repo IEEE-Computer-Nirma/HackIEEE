@@ -1,31 +1,19 @@
 import type { MetadataRoute } from "next";
+import { FAQ_UPDATED } from "./data/faq";
 import { WIKI_TRACKS } from "./data/wiki";
+import { absoluteUrl } from "./lib/seo";
+
+/* The day each page's content last changed. Search engines ignore the dates of a
+   sitemap that says everything changed today. */
+const UPDATED = { home: "2026-12-25", terms: "2026-12-24", wiki: "2026-12-24" };
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : "https://hack.ieeenirma.org");
-
   return [
-    {
-      url: baseUrl,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 1.0,
-    },
-    {
-      url: `${baseUrl}/terms`,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.7,
-    },
-    ...["/wiki", ...WIKI_TRACKS.map(({ slug }) => `/wiki/${slug}`)].map((path) => ({
-      url: `${baseUrl}${path}`,
-      lastModified: new Date(),
-      changeFrequency: "weekly" as const,
-      priority: 0.8,
-    })),
+    { url: absoluteUrl("/"), lastModified: UPDATED.home },
+    { url: absoluteUrl("/faq"), lastModified: FAQ_UPDATED },
+    { url: absoluteUrl("/wiki"), lastModified: UPDATED.wiki },
+    ...WIKI_TRACKS.map(({ slug }) => ({ url: absoluteUrl(`/wiki/${slug}`), lastModified: UPDATED.wiki })),
+    { url: absoluteUrl("/terms"), lastModified: UPDATED.terms },
+    { url: absoluteUrl("/register") },
   ];
 }

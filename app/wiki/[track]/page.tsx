@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Footer from "@/app/components/Footer";
+import StructuredData from "@/app/components/StructuredData";
 import WikiDocument from "@/app/components/WikiDocument";
 import { WIKI_TRACKS } from "@/app/data/wiki";
+import { pageMetadata } from "@/app/lib/seo";
+import { breadcrumbStructuredData } from "@/app/lib/structured-data";
 
 type Props = { params: Promise<{ track: string }> };
 
@@ -19,11 +22,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const track = await findTrack(params);
   if (!track) return {};
-  return {
-    title: track.title,
-    description: track.summary,
-    alternates: { canonical: `/wiki/${track.slug}` },
-  };
+  return pageMetadata({ ...track.seo, path: `/wiki/${track.slug}` });
 }
 
 export default async function WikiTrackPage({ params }: Props) {
@@ -32,6 +31,12 @@ export default async function WikiTrackPage({ params }: Props) {
 
   return (
     <main className="relative flex min-h-screen flex-col bg-black text-zinc-100">
+      <StructuredData
+        data={breadcrumbStructuredData(
+          { name: "Track Wiki", path: "/wiki" },
+          { name: track.title, path: `/wiki/${track.slug}` },
+        )}
+      />
       {/* Keyed, so moving to another track starts with its sections open. */}
       <WikiDocument
         key={track.slug}

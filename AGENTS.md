@@ -102,7 +102,16 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ---
 
-## 5. Code Hygiene & Commit Workflow
+## 5. Search & AI Visibility
+
+- **One source for facts:** dates, organisers and the one-paragraph summary live in `app/data/event.ts`; questions and answers in `app/data/faq.ts`. The home page, `/faq`, the JSON-LD (`app/lib/structured-data.ts`), `/llms.txt` and `/llms-full.txt` (`app/lib/llms.ts`) are all written from them. Never type event facts into those files by hand.
+- **Every public page** sets its metadata with `pageMetadata()` from `app/lib/seo.ts` and gets a line in `app/sitemap.ts`. Without it, the page has no share preview and no address of its own for search engines. Never set `openGraph` or `alternates` in the root layout: every page would inherit them. Update the page's date there when its content changes; never use `new Date()`.
+- **Pages that need an account** (`/portal`, `/admin`) use `robots: NO_INDEX`. Do not block them in `robots.ts`: crawlers must open a page to see its `noindex`.
+- Structured data may only say what the site itself shows.
+
+---
+
+## 6. Code Hygiene & Commit Workflow
 
 - **No Dead Code:**
   Remove unused routes, test endpoints, and orphaned components immediately. Keep the repository lean and clean.

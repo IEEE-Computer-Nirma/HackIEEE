@@ -52,7 +52,7 @@ const MILESTONES: TimelineMilestone[] = [
     description: "48-hour national online hackathon & grand finale.",
     xPercent: 82,
     yPercent: 68,
-    googleDates: "20270102T043000Z/20270105T123000Z",
+    googleDates: "20270102T043000Z/20270104T123000Z",
   },
 ];
 
@@ -195,7 +195,7 @@ export default function Timeline() {
         {/* Global Add to Calendar Button */}
         <div className="mt-6 flex items-center justify-center">
           <a
-            href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=HackIEEE+2027+Online+Hackathon&dates=20270102T043000Z/20270105T123000Z&details=The+flagship+Dune-themed+48-hour+online+hackathon.&location=Online+Event+(IEEE+CS%2C+Nirma+University)"
+            href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=HackIEEE+2027+Online+Hackathon&dates=20270102T043000Z/20270104T123000Z&details=The+flagship+Dune-themed+48-hour+online+hackathon.&location=Online+Event+(IEEE+CS%2C+Nirma+University)"
             target="_blank"
             rel="noopener noreferrer"
             className="group inline-flex items-center gap-2 rounded-full border border-spice/40 bg-black/45 px-4 py-2 font-mono text-xs text-sand shadow-lg backdrop-blur-md transition-all duration-300 hover:border-sand hover:bg-spice/20 hover:shadow-[0_0_20px_var(--glow)]"
@@ -214,7 +214,7 @@ export default function Timeline() {
           const calUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
             `HackIEEE 2027: ${item.title}`
           )}&dates=${item.googleDates}&details=${encodeURIComponent(
-            `${item.title} (${item.step}) - hackieee 2026. ${item.description}`
+            `${item.title} (${item.step}) - hackieee 2027. ${item.description}`
           )}&location=${encodeURIComponent("Online Event (IEEE CS, Nirma University)")}`;
 
           return (
@@ -277,7 +277,7 @@ export default function Timeline() {
           const calUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
             `HackIEEE 2027: ${item.title}`
           )}&dates=${item.googleDates}&details=${encodeURIComponent(
-            `${item.title} (${item.step}) - hackieee 2026. ${item.description}`
+            `${item.title} (${item.step}) - hackieee 2027. ${item.description}`
           )}&location=${encodeURIComponent("Online Event (IEEE CS, Nirma University)")}`;
 
           return (

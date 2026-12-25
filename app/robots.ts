@@ -1,32 +1,11 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "./lib/seo";
 
+/* One rule for every crawler, AI assistants included. The portal and /admin say
+   "noindex" on the page itself, which only works if crawlers may open them. */
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : "https://hack.ieeenirma.org");
-
   return {
-    rules: [
-      {
-        userAgent: "*",
-        allow: "/",
-      },
-      {
-        // Generative search & LLM crawler permissions (AEO / GEO)
-        userAgent: [
-          "GPTBot",
-          "ChatGPT-User",
-          "ClaudeBot",
-          "anthropic-ai",
-          "PerplexityBot",
-          "Google-Extended",
-          "Applebot-Extended",
-        ],
-        allow: ["/", "/llms.txt"],
-      },
-    ],
-    sitemap: `${baseUrl}/sitemap.xml`,
+    rules: { userAgent: "*", allow: "/", disallow: "/api/" },
+    sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }
