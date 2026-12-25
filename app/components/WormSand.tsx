@@ -44,7 +44,7 @@ const BASE = `#version 300 es
 precision highp float;
 uniform vec2 uTexel;
 uniform float uScale;
-uniform vec4 uTitle;
+uniform vec4 uTop, uBottom; // the two lines of the title
 out vec4 o;
 ${NOISE}
 void main() {
@@ -53,8 +53,8 @@ void main() {
   float phase = dot(q, vec2(0.9, 0.43)) / 17.0 + (fbm(q / 330.0 + 3.0) - 0.5) * 11.0 + (noise(q / 62.0) - 0.5) * 1.1;
   float t = fract(phase);
   float ridge = smoothstep(0.0, 1.0, t < 0.68 ? t / 0.68 : (1.0 - t) / 0.32);
-  float size = mix(0.3, 1.85, smoothstep(0.3, 0.7, fbm(q / 210.0 + 9.0)));
-  size *= mix(1.0, 0.34, calm(p, uTitle, 60.0));
+  float size = mix(1.1, 1.85, smoothstep(0.3, 0.7, fbm(q / 210.0 + 9.0)));
+  size *= mix(1.0, 0.4, max(calm(p, uTop, 40.0), calm(p, uBottom, 40.0))); // so the letters stay clear
   float dunes = (fbm(q / 520.0 + 1.7) - 0.5) * 110.0;
   vec2 r = mat2(0.8, 0.6, -0.6, 0.8) * p; // turned, so the grains do not line up with the pixels
   o = vec4(ridge * size * uScale, dunes * uScale, 0.7 * noise(r / 2.7) + 1.3 * noise(r / 6.5) - 1.0,
@@ -426,7 +426,8 @@ export default function WormSand({
       sand!.draw("base", base, size, {}, {
         uTexel: [width / size[0], height / size[1]],
         uScale: clamp(width / 1100, 0.78, 1.2),
-        uTitle: titleBox,
+        uTop: box(heading.firstElementChild as HTMLElement),
+        uBottom: box(heading.lastElementChild as HTMLElement),
       });
       return {
         width, height, dpr, size, small, titleBox, bodyBox, base,
@@ -629,7 +630,7 @@ export default function WormSand({
           className={`w-fit text-[clamp(1.4rem,min(7.1vw,15dvh),8.6rem)] ${title === "plain" ? "" : "text-transparent"}`}
         >
           {lines.map((line) => (
-            <span key={line} className="block">
+            <span key={line} className="block w-fit">
               {line}{" "}
             </span>
           ))}
