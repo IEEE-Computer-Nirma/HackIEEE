@@ -45,7 +45,7 @@ describe("search and AI visibility", () => {
       expect(acceptedAnswer.text.length).toBeGreaterThan(10);
     }
     for (const { href } of FAQ_SECTIONS.flatMap(({ refs = [] }) => refs)) {
-      if (href.startsWith("/")) expect([...PUBLIC_PAGES, ...clauses]).toContain(href);
+      if (href.startsWith("/")) expect([...PUBLIC_PAGES, "/login", ...clauses]).toContain(href);
     }
   });
 

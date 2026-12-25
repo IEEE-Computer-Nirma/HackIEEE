@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
     return pageMetadata({
       title: "Register",
       description:
-        "Register free for HackIEEE 2027, the 48-hour online hackathon on January 2–4, 2027. Open to students and developers from any country, in teams of up to 4.",
+        "Register free for hackieee 2027, the 48-hour online hackathon on January 2–4, 2027. Open to students from any country, in teams of up to 4.",
       path: "/register",
     });
   }

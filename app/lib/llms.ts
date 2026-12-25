@@ -42,7 +42,7 @@ const documentBlocks = (title: string, path: string, meta: WikiMetaItem[], secti
 /** Blocks with an empty line between them, and plain spaces. */
 const toMarkdown = (blocks: string[]) => `${blocks.filter(Boolean).join("\n\n").replace(/\u00a0/g, " ")}\n`;
 
-const INTRO = ["# HackIEEE 2027", `> ${EVENT.summary}`];
+const INTRO = ["# hackieee 2027", `> ${EVENT.summary}`];
 
 /** /llms.txt: the key facts and where to read more. */
 export const llmsIndex = () =>

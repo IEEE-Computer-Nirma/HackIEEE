@@ -138,7 +138,7 @@ export const TERMS_SECTIONS: WikiSection[] = [
         number: "3.1",
         title: "Global Participation",
         paragraphs: [
-          "Open to students, developers, and innovators worldwide across all proficiency levels.",
+          "Open to students worldwide who are interested in development and innovation, across all proficiency levels.",
         ],
       },
       {

@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata = pageMetadata({
   title: "Login",
-  description: "Sign in to the HackIEEE 2027 participants portal to manage your team, track and submission.",
+  description: "Sign in to the hackieee 2027 participants portal to manage your team, track and submission.",
   path: "/login",
 });
 

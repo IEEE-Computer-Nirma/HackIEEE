@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Mail, Phone, MapPin, Copy, CircleCheck, ArrowUpRight } from "lucide-react";
+import { Mail, Phone, MapPin, Copy, CircleCheck, ArrowUpRight, Globe } from "lucide-react";
 import SmoothLink from "./SmoothLink";
 import { CONTACT_EMAIL, CONTACT_PHONE } from "../data/contact";
-import { INSTAGRAM_URL, LINKEDIN_URL } from "@/app/data/links";
+import { CHAPTER_URL, INSTAGRAM_URL, LINKEDIN_URL } from "@/app/data/links";
+
+const WebsiteIcon = () => <Globe size={16} strokeWidth={1.5} aria-hidden="true" />;
 
 const InstagramIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -32,7 +34,8 @@ const eventLinks = [
   { label: "Terms & Conditions", href: "/terms" },
 ];
 
-const socials = [
+const csLinks = [
+  { label: "CS Website", href: CHAPTER_URL, icon: WebsiteIcon },
   { label: "CS Instagram", href: INSTAGRAM_URL, icon: InstagramIcon },
   { label: "CS LinkedIn", href: LINKEDIN_URL, icon: LinkedinIcon },
 ];
@@ -105,9 +108,9 @@ export default function Footer({ blackSurface = false }: { blackSurface?: boolea
             </div>
 
             <div>
-              <h3 className={heading}>Socials</h3>
+              <h3 className={heading}>IEEE CS</h3>
               <ul className="space-y-3">
-                {socials.map((s) => {
+                {csLinks.map((s) => {
                   const Icon = s.icon;
                   return (
                     <li key={s.label}>

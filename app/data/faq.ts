@@ -31,7 +31,8 @@ export const FAQ_SECTIONS: WikiSection[] = [
     title: "What is HackIEEE 2027?",
     refs: terms("1.1", "1.2"),
     paragraphs: [
-      EVENT.summary,
+      // The website writes the name in small letters; the FAQ, wiki and terms write HackIEEE.
+      EVENT.summary.replace("hackieee", "HackIEEE"),
       "Teams build software on one of three themes or compete in a machine learning challenge on Kaggle. IEEE Computer Society Students and Young Professionals (IEEE CS SYP) co-hosts the event under its TechX initiative. This is the first edition.",
     ],
   },
@@ -54,7 +55,7 @@ export const FAQ_SECTIONS: WikiSection[] = [
     title: "Who can take part?",
     refs: terms("3.1"),
     paragraphs: [
-      "Students, developers and innovators from any country, at any skill level.",
+      "Students who are interested in development and innovation can take part, from any country and at any skill level.",
     ],
   },
   {
@@ -75,6 +76,14 @@ export const FAQ_SECTIONS: WikiSection[] = [
     title: "How many people can be on a team?",
     paragraphs: [
       "One to four. You can enter alone, create a team and invite people, or join a team that already exists. All of this happens in the participants portal once you have registered.",
+    ],
+  },
+  {
+    id: "create-team",
+    title: "Where do I create a team?",
+    refs: [{ label: "Participants portal login", href: "/login" }],
+    paragraphs: [
+      "In the participants portal. Log in with the email you registered with, open “Create a Team” in the menu and fill in your team’s details. You can invite teammates by email from the same form. To join a team that already exists, open “Join a Team” instead.",
     ],
   },
   {
