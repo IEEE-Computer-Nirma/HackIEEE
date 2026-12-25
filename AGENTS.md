@@ -54,6 +54,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - Match Kaggle rows only by verified Kaggle IDs (`buildLeaderboard` in `app/lib/kaggle-leaderboard.ts`), never by team name, and never return Kaggle usernames in leaderboard entries.
   - Cities and states are typed by hand. Group them through `normalizeCity` / `resolveIndianState` in `app/lib/regions.ts` (add new misspellings there); never rewrite `public.registrations`.
 
+- **Prizes in the FAQ:**
+  - The FAQ says nothing about prizes until the organisers confirm the prize pool. Do not add a prize question before then.
+
+- **Kiro credit links:**
+  - Any registered participant can claim one link on the portal Overview, first come first served. There is no special rule for organisers; do not add one.
+  - Opened and closed by hand with `portal_config.kiro_claims_open` in Supabase. No Vercel flag, no automatic time.
+  - Links are handed out only by the `claim_kiro_link` RPC. A link counts as used once `claimed_at` is set, so never clear it.
+  - Real links live only in Supabase. Never commit, log or send them to the browser, except to the person who claimed one. `/admin` shows only the last characters.
+
 - **Local Development Fallback Rule:**
   - `app/flags.ts` must always resolve its `defaultValue` and error catch blocks using `getFallbackAuthNavMode()`.
   - Never hardcode a static string as `defaultValue` that ignores `process.env.AUTH_NAV_MODE` or `process.env.IS_REGISTRATION_ACTIVE`.
@@ -82,6 +91,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - `supabase/admin-schema.sql`: `public.admin_users` table schema, RLS policies, and Realtime publication setup.
   - `supabase/teams-schema.sql`: `public.participant_accounts`, `public.tracks`, `public.portal_config`, `public.teams`, `public.team_members`, `public.team_invites`, `public.project_submissions`, atomic RPCs, and Realtime setup.
   - `supabase/kaggle-schema.sql`: `public.kaggle_links` (verified Kaggle IDs). Server-only: RLS on, no policies, no `anon`/`authenticated` grants. `kaggle_username` is written only after the bio-code check, so non-null means verified.
+  - `supabase/kiro-schema.sql`: `public.kiro_links` (one row per Kiro credit link, and who claimed it), `portal_config.kiro_claims_open` and the `claim_kiro_link` RPC. Server-only, like `kaggle_links`; the server can read the table but only the RPC changes it.
   - `supabase/queries.sql`: Pre-written analysis and inspection queries for the Supabase SQL Editor.
 - **Table Immutability:**
   - The live `public.registrations` table is production-critical. Never alter its columns, types, or data schema.

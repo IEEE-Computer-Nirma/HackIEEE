@@ -182,6 +182,7 @@ hackieee/
 > - [`supabase/schema.sql`](supabase/schema.sql): Base table definitions (`registrations`), indexes, and RLS policies.
 > - [`supabase/admin-schema.sql`](supabase/admin-schema.sql): Admin access control table (`admin_users`) and Supabase Realtime publication setup.
 > - [`supabase/kaggle-schema.sql`](supabase/kaggle-schema.sql): `kaggle_links`, the Kaggle IDs participants have proven are theirs. Run it once before the ML leaderboard goes live.
+> - [`supabase/kiro-schema.sql`](supabase/kiro-schema.sql): `kiro_links`, the Kiro credit links and who claimed each one. Run it once, then load the links and open claiming with queries 9 and 11 in `queries.sql`. Never save real links in the repository.
 > - [`supabase/queries.sql`](supabase/queries.sql): Ready-to-run participant inspection, count, and analytics queries for the Supabase SQL Editor.
 >
 > The organizer dashboard validates access against active `admin_users` records. Its Realtime subscriptions also rely on matching active-admin `SELECT` policies and publication entries for registrations, teams, members, invitations, and project submissions.
