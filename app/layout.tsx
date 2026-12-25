@@ -12,6 +12,10 @@ import Intro from "./components/Intro";
 import SoundToggle from "./components/SoundToggle";
 import StructuredData from "./components/StructuredData";
 import UniversitiesPrefetcher from "./components/UniversitiesPrefetcher";
+import { EVENT } from "./data/event";
+import { CHAPTER_URL } from "./data/links";
+import { SITE_NAME, SITE_URL } from "./lib/seo";
+import { SITE_STRUCTURED_DATA } from "./lib/structured-data";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
 
@@ -40,51 +44,18 @@ const plexMono = IBM_Plex_Mono({
   weight: ["300", "400", "500"],
 });
 
-const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : "https://hack.ieeenirma.org");
-
+/* What every page falls back to. Public pages set their own through pageMetadata(). */
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "HackIEEE 2027 | 48-Hour Online Hackathon at Nirma University",
-    template: "%s | HackIEEE 2027",
+    default: `${SITE_NAME} | 48-Hour Online Hackathon at Nirma University`,
+    template: `%s | ${SITE_NAME}`,
   },
-  description:
-    "HackIEEE 2027 is a national 48-hour online hackathon organised by IEEE Computer Society Nirma University. Register now to innovate, build, and ship.",
-  keywords: [
-    "HackIEEE",
-    "HackIEEE 2027",
-    "National Level Hackathon",
-    "National Hackathon India",
-    "48-Hour Online Hackathon",
-    "Online Hackathon India",
-    "48-Hour Hackathon",
-    "All-India Hackathon",
-    "IEEE Hackathon India",
-    "Nirma University Hackathon",
-    "Ahmedabad Hackathon",
-    "Gujarat Tech Hackathon",
-    "Student Hackathon 2027",
-    "KIRO Hackathon",
-    "Coding Marathon",
-    "Hardware and Software Hackathon",
-    "IEEE Computer Society",
-  ],
-  authors: [
-    {
-      name: "IEEE Computer Society Student Branch Chapter, Nirma University",
-      url: "https://hack.ieeenirma.org",
-    },
-  ],
-  creator: "IEEE Computer Society Student Branch Chapter, Nirma University",
-  publisher: "IEEE Computer Society",
+  description: EVENT.summary,
+  authors: [{ name: EVENT.organiser, url: CHAPTER_URL }],
+  creator: EVENT.organiser,
+  publisher: EVENT.organiser,
   category: "technology",
-  alternates: {
-    canonical: "/",
-  },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
@@ -106,38 +77,6 @@ export const metadata: Metadata = {
       "max-snippet": -1,
     },
   },
-  other: {
-    "geo.region": "IN-GJ",
-    "geo.placename": "Ahmedabad, Gujarat, India",
-    "geo.position": "23.1287;72.5447",
-    "ICBM": "23.1287, 72.5447",
-    "event-type": "National-Level Online Hackathon",
-    "event-duration": "48-Hour Online Hackathon",
-  },
-  openGraph: {
-    title: "HackIEEE 2027 | National-Level 48-Hour Online Hackathon",
-    description:
-      "India's premier national 48-hour online hackathon organised by IEEE Computer Society Nirma University. Build, stage, and ship considered products.",
-    url: siteUrl,
-    siteName: "HackIEEE 2027",
-    images: [
-      {
-        url: "/OG-Tag.png",
-        width: 1200,
-        height: 630,
-        alt: "HackIEEE 2027 — National-Level 48-Hour Online Hackathon",
-      },
-    ],
-    locale: "en_US",
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "HackIEEE 2027 | 48-Hour Online Hackathon",
-    description:
-      "India's premier national 48-hour online hackathon organised by IEEE Computer Society Nirma University. Register now to innovate, build, and ship.",
-    images: ["/OG-Tag.png"],
-  },
 };
 
 export const viewport: Viewport = {
@@ -152,7 +91,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM Context" />
-        <StructuredData />
+        <StructuredData data={SITE_STRUCTURED_DATA} />
       </head>
       <body
         suppressHydrationWarning

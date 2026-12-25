@@ -4,6 +4,7 @@ import Image from "next/image";
 import SmoothLink from "./SmoothLink";
 import GhostFibers from "./GhostFibers";
 import DuneEdge from "./DuneEdge";
+import { EVENT } from "@/app/data/event";
 
 const features = [
   {
@@ -83,8 +84,7 @@ export default async function About() {
             What is <span className="text-spice lowercase">hackieee</span>?
           </h2>
           <p className="section-lead mt-6">
-            More than a hackathon — it&apos;s a launchpad for the next generation of innovators, builders, and
-            changemakers.
+            {EVENT.summary}
           </p>
         </div>
 

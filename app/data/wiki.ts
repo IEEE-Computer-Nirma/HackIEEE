@@ -9,6 +9,8 @@ export interface WikiTrack {
   title: string;
   track: string;
   summary: string;
+  /** The page's title and description in search results and link previews. */
+  seo: { title: string; description: string };
   meta: WikiMetaItem[];
   sections: WikiSection[];
 }
@@ -18,7 +20,7 @@ const ML_TRACK = "Machine Learning Track";
 const SCHEDULE: WikiMetaItem = { label: "Hackathon", value: "January 2–3, 2027" };
 
 /** Links to clauses of the terms, named after them so the two never disagree. */
-const terms = (...numbers: string[]): WikiRef[] =>
+export const terms = (...numbers: string[]): WikiRef[] =>
   numbers.map((number) => {
     const clause = TERMS_SECTIONS.flatMap(({ clauses = [] }) => clauses).find((item) => item.number === number);
     if (!clause) throw new Error(`The terms have no section ${number}.`);
@@ -38,6 +40,11 @@ export const WIKI_TRACKS: WikiTrack[] = [
     title: "FinTech & Market Intelligence",
     track: DEV_TRACK,
     summary: DEV_THEME_SUMMARIES.fintech,
+    seo: {
+      title: "FinTech & Market Intelligence Track",
+      description:
+        "The FinTech brief for hackieee 2027: use AI to read markets, explain volatility and spot unusual patterns. Ideas, goals and judging criteria.",
+    },
     meta: DEV_META,
     sections: [
       {
@@ -121,6 +128,11 @@ export const WIKI_TRACKS: WikiTrack[] = [
     title: "Healthcare & Accessibility",
     track: DEV_TRACK,
     summary: DEV_THEME_SUMMARIES.healthcare,
+    seo: {
+      title: "Healthcare & Accessibility Track",
+      description:
+        "The Healthcare brief for hackieee 2027: build inclusive software and assistive tools for people with disabilities. Ideas, goals and judging criteria.",
+    },
     meta: DEV_META,
     sections: [
       {
@@ -207,6 +219,11 @@ export const WIKI_TRACKS: WikiTrack[] = [
     title: "Sustainability & CleanTech",
     track: DEV_TRACK,
     summary: DEV_THEME_SUMMARIES.sustainability,
+    seo: {
+      title: "Sustainability & CleanTech Track",
+      description:
+        "The Sustainability brief for hackieee 2027: build tools that audit a business's impact and help cut its emissions. Ideas, goals and judging criteria.",
+    },
     meta: DEV_META,
     sections: [
       {
@@ -291,6 +308,11 @@ export const WIKI_TRACKS: WikiTrack[] = [
     track: ML_TRACK,
     summary:
       "Single unified Machine Learning competition hosted on Kaggle. Train models, submit predictions, and compete on the official leaderboard.",
+    seo: {
+      title: "Machine Learning Challenge on Kaggle",
+      description:
+        "The hackieee 2027 machine learning challenge on Kaggle: how to enter, the rules to keep in mind, and how the leaderboard decides the winners.",
+    },
     meta: [
       { label: "Track", value: ML_TRACK },
       SCHEDULE,

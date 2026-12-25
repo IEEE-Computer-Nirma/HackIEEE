@@ -27,11 +27,9 @@
 
 ## 🏜️ About
 
-**HackIEEE** is the flagship hackathon jointly organised by three **IEEE Student Chapters at Nirma University**:
+**hackieee 2027** is a free 48-hour online hackathon on January 2–4, 2027, organised by the **IEEE Computer Society Student Branch Chapter at Nirma University** in Ahmedabad, India, and co-hosted by **IEEE Computer Society Students and Young Professionals (IEEE CS SYP)** under its TechX initiative.
 
-- **IEEE Computer Society (CS)**
-- **IEEE Intelligent Transportation Systems Society (ITSS)**
-- **IEEE Signal Processing Society (SPS)**
+Website: [hack.ieeenirma.org](https://hack.ieeenirma.org) · [FAQ](https://hack.ieeenirma.org/faq) · [Tracks](https://hack.ieeenirma.org/wiki) · [Terms](https://hack.ieeenirma.org/terms)
 
 This repository contains the landing page — a fully immersive, Dune-inspired web experience built to capture the spirit of the event: innovation under pressure, collaboration across the sands, and the will to build something extraordinary.
 

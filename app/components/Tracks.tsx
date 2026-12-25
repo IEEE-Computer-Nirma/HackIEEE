@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useSyncExternalStore } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { Vault } from "@lucasmarkes/hairline/react";
 import CardSwap, { Card, type CardSwapHandle } from "@/components/CardSwap";
@@ -53,16 +53,12 @@ const TRACK_META = [
 
 /* Problem statements and tracks follow the launch timeline phase.
    Until the declaration date, this section remains sealed inside the Vault.
-   Once unlocked, the official unlock statement and all 4 challenge cards appear in CardSwap. */
-export default function Tracks() {
-  const [phase, setPhase] = useState<TimelinePhase>("sealed");
+   Once unlocked, the official unlock statement and all 4 challenge cards appear in CardSwap.
+   The page passes the phase in, so the tracks are in the HTML that search engines read. */
+export default function Tracks({ initialPhase }: { initialPhase: TimelinePhase }) {
+  const [phase, setPhase] = useState(initialPhase);
   const [activeIndex, setActiveIndex] = useState(0);
   const swapRef = useRef<CardSwapHandle>(null);
-  const mounted = useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false,
-  );
 
   useEffect(() => {
     const checkPhase = () => {
@@ -76,7 +72,7 @@ export default function Tracks() {
     };
   }, []);
 
-  const isUnlocked = mounted && phase === "unlocked";
+  const isUnlocked = phase === "unlocked";
 
   return (
     <section id="tracks" className="relative scroll-mt-4 overflow-hidden px-5 py-24 md:px-8 md:py-36">
@@ -90,7 +86,9 @@ export default function Tracks() {
           <p className="eyebrow">02 — Tracks &amp; Challenges</p>
           <h2 className="section-title mt-5">Problem Statements</h2>
           <p className="section-lead mt-6">
-            Problem statements and challenge tracks release at declaration time.
+            {isUnlocked
+              ? "Pick one of four tracks: three software themes and one machine learning challenge on Kaggle."
+              : "Problem statements and challenge tracks release at declaration time."}
           </p>
         </div>
 
@@ -219,7 +217,7 @@ export default function Tracks() {
                               href={trk.brief}
                               draggable={false}
                               tabIndex={idx === activeIndex ? undefined : -1}
-                              aria-label={`Read the ${trk.title} brief`}
+                              aria-label={`Read the brief: ${trk.title}`}
                               className="inline-flex items-center gap-2 rounded-full bg-[#f8cf96] px-7 py-4 text-xl font-semibold text-[#1d130a] transition-colors hover:bg-[#ffe0b5] sm:px-4 sm:py-2 sm:text-sm"
                             >
                               <span>Read the brief</span>

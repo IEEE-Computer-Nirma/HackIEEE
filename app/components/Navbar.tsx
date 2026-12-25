@@ -88,8 +88,8 @@ export default function Navbar({
     if (toastTimer.current) clearTimeout(toastTimer.current);
   }, []);
 
-  // Suppress landing page topbar on admin, terms, wiki, standalone registration & login pages
-  if (pathname?.startsWith("/admin") || pathname === "/terms" || pathname?.startsWith("/wiki") || isAuthPage) {
+  // Suppress landing page topbar on admin, terms, FAQ, wiki, standalone registration & login pages
+  if (pathname?.startsWith("/admin") || pathname === "/terms" || pathname === "/faq" || pathname?.startsWith("/wiki") || isAuthPage) {
     return null;
   }
 
@@ -228,7 +228,7 @@ export default function Navbar({
           <span className="topbar-kiro-badge__divider" aria-hidden="true" />
           <span className="topbar-kiro-badge__logo-wrap">
             <Image
-              src="/collab/kiro-logo.png"
+              src="/collab/kiro-logo.webp"
               alt="KIRO"
               width={2000}
               height={511}

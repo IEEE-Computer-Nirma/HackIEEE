@@ -1,24 +1,25 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import Footer from "@/app/components/Footer";
+import StructuredData from "@/app/components/StructuredData";
 import WikiTopBar from "@/app/components/WikiTopBar";
 import { WIKI_TRACKS } from "@/app/data/wiki";
+import { pageMetadata } from "@/app/lib/seo";
+import { breadcrumbStructuredData } from "@/app/lib/structured-data";
 
 const TITLE = "HackIEEE 2027 — Track Wiki";
 
-export const metadata: Metadata = {
-  title: "Track Wiki",
+export const metadata = pageMetadata({
+  title: "Tracks & Problem Statements",
   description:
-    "The four HackIEEE 2027 tracks: FinTech & Market Intelligence, Healthcare & Accessibility, Sustainability & CleanTech, and the ML Challenge on Kaggle.",
-  alternates: {
-    canonical: "/wiki",
-  },
-};
+    "The four hackieee 2027 tracks: FinTech & Market Intelligence, Healthcare & Accessibility, Sustainability & CleanTech, and the ML Challenge on Kaggle.",
+  path: "/wiki",
+});
 
 export default function WikiPage() {
   return (
     <main className="relative flex min-h-screen flex-col bg-black text-zinc-100">
+      <StructuredData data={breadcrumbStructuredData({ name: "Track Wiki", path: "/wiki" })} />
       <div className="min-h-screen bg-black text-white">
         <WikiTopBar title={TITLE} back={{ href: "/", label: "Back to site" }} />
 
@@ -36,7 +37,15 @@ export default function WikiPage() {
             >
               Terms &amp; Conditions
             </Link>{" "}
-            apply to every track.
+            apply to every track. Dates, team size and what to submit are in the{" "}
+            <Link
+              href="/faq"
+              data-no-transition
+              className="text-white underline decoration-white/35 underline-offset-4 transition-colors hover:decoration-white"
+            >
+              FAQ
+            </Link>
+            .
           </p>
 
           <ul className="mt-10 border-b border-white/10">

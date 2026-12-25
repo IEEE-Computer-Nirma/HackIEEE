@@ -28,7 +28,7 @@ void main(){
   float grain = h2(gl_FragCoord.xy + 3.);
   // night climbs up behind the dunes, then drops away
   float top = mix(-.25, 1.35, ease(uCover * 1.25)) - 1.7 * uReveal * uReveal * (3. - 2. * uReveal);
-  float edge = top + .05 * sin(uv.x * 5. + 1.) + .10 * fbm(vec2(p.x * 2.5, uTime * .3));
+  float edge = top + .05 * sin(uv.x * 5. + 1.) + .09 * noise(vec2(p.x * 3.2, uTime * .3));
   float a = smoothstep(0., .16, edge - uv.y);
   vec3 col = mix(vec3(.62, .27, .10), vec3(.105, .052, .035), smoothstep(.18, .72, uv.y));
   col = mix(col, vec3(.035, .024, .024), smoothstep(.55, 1.05, uv.y));
@@ -51,11 +51,23 @@ void main(){
   // dust in the air glows around whatever light is left
   vec2 middle = c1 - gap * .5 * (1. - shown) / shown;
   col += vec3(1., .60, .27) * shown * gain * .30 / (1. + sq(length(p - middle) / .22));
-  // the far moon, full, and the near one in front of it
+  // five ridges, each on its own clock: find the nearest one here and the one behind it
+  float i = -1., back = -1., x = 0., y = 0.;
+  for (int j = 0; j < 5; j++) {
+    float r = float(j);
+    float up = ease(uCover * 1.75 - (4. - r) * .02 - r * .16);
+    float down = clamp(uReveal * 1.7 - (4. - r) * .13, 0., 1.); down *= down;
+    float across = p.x * (1.1 + r * .10) + drift * (.10 + r * .11);
+    float below = uv.y - mix(-.42, .50 - r * .105, up) + down * 1.05 - ridge(across, r);
+    if (below < .0018) { back = i; i = r; x = across; y = below; }
+  }
+  // a pixel shows sand, the near moon or the far one, so one pattern is enough for all three
   float behind = smoothstep(R1 + px, R1 - px, d1), front = smoothstep(edge2 + px, edge2 - px, d2);
+  vec2 n = front > 0. ? (p - c2) / R2 : (p - c1) / R1;
+  float mark = fbm(i >= 0. ? vec2(x * 7., y * 16.) : front > 0. ? ball(n) * 2.1 + 20. : ball(n) * 1.6 + 4.);
+  // the far moon, full, and the near one in front of it
   if (behind + front > 0.) {
-    vec2 n = front > 0. ? (p - c2) / R2 : (p - c1) / R1, s = ball(n);
-    float mark = fbm(front > 0. ? s * 2.1 + 20. : s * 1.6 + 4.), bulge = sqrt(max(1. - dot(n, n), 0.));
+    float bulge = sqrt(max(1. - dot(n, n), 0.));
     vec3 face = vec3(1., .72, .42) * mix(1.06, .60, smoothstep(.40, .60, mark)) * (.62 + .8 * mark) * (.86 + .14 * bulge);
     face *= mix(vec3(1., .60, .30), vec3(1.), smoothstep(0., .008, d2 - edge2));   // reddened by dust around the near moon
     vec3 copper = vec3(.40, .160, .070) * (.25 + 1.1 * mark) * (.675 + .325 * dot(n, vec2(-.6, .8))) * mix(.18, 1., shown);
@@ -74,29 +86,21 @@ void main(){
   col += vec3(1., .67, .36) * .27 * gain * glare * (1. - behind * (1. - front));
   // light bent round the near moon by its dust: the horns of the crescent reach for each other
   if (disc > 0.) col += vec3(1., .52, .20) * gain * .30 * exp(-max(b + root - R1, 0.) / .007) * exp(-abs(d2 - edge2) / .0022);
-  // five ridges, each on its own clock
-  float moonlight = .22 + .78 * shown;                  // the desert goes dark with the moon
-  for (int j = 0; j < 5; j++) {
-    float i = float(j);
-    float up = ease(uCover * 1.75 - (4. - i) * .02 - i * .16);
-    float down = clamp(uReveal * 1.7 - (4. - i) * .13, 0., 1.); down *= down;
-    float x = p.x * (1.1 + i * .10) + drift * (.10 + i * .11);
-    float h = mix(-.42, .50 - i * .105, up) - down * 1.05 + ridge(x, i);
-    float y = p.y / size.y - h;
-    if (y < .004) {
-      float bend = x - y * (.75 + .2 * i) + .035 * sin(y * 34. + i * 2.) + .05 * noise(vec2(y * 14., i));   // the crease wanders down the face
-      float slope = ridge(bend + .012, i) - ridge(bend, i);
-      float near = moonlight * exp(-abs(p.x - c1.x) * (1.7 - i * .15));
-      vec3 base = mix(vec3(.50, .215, .085), vec3(.075, .036, .021), i / 4.);
-      vec3 lit = mix(vec3(.88, .47, .21), vec3(.42, .20, .09), i / 4.);
-      vec3 c = mix(base, lit, smoothstep(-.005, .007, slope) * (.35 + .65 * near) * exp(y * 5.));
-      float rip = sin((y * 90. + fbm(vec2(x * 7., y * 16.)) * 9.) * (1. + i * .12));
-      c *= 1. + .11 * rip * exp(y * 6.);
-      c += vec3(1., .72, .40) * exp(y * (150. - i * 16.)) * (.22 * moonlight + near * .75);
-      c *= (.93 + .12 * grain) * (.55 + .45 * shown);
-      float cov = smoothstep(.0018, -.0018, y);
-      col = mix(col, c, cov); a = max(a, cov);
-    }
+  // the sand: only the nearest ridge is drawn in full
+  if (i >= 0.) {
+    float moonlight = .22 + .78 * shown;                // the desert goes dark with the moon
+    float bend = x - y * (.75 + .2 * i) + .035 * sin(y * 34. + i * 2.) + .05 * noise(vec2(y * 14., i));   // the crease wanders down the face
+    float slope = ridge(bend + .012, i) - ridge(bend, i);
+    float near = moonlight * exp(-abs(p.x - c1.x) * (1.7 - i * .15));
+    vec3 base = mix(vec3(.50, .215, .085), vec3(.075, .036, .021), i / 4.);
+    vec3 lit = mix(vec3(.88, .47, .21), vec3(.42, .20, .09), i / 4.);
+    vec3 c = mix(base, lit, smoothstep(-.005, .007, slope) * (.35 + .65 * near) * exp(y * 5.));
+    float rip = sin((y * 90. + mark * 9.) * (1. + i * .12));
+    c *= 1. + .11 * rip * exp(y * 6.);
+    c += vec3(1., .72, .40) * exp(y * (150. - i * 16.)) * (.22 * moonlight + near * .75);
+    float dim = (.93 + .12 * grain) * (.55 + .45 * shown), cov = smoothstep(.0018, -.0018, y);
+    if (back >= 0.) { col = mix(vec3(.60, .28, .12), vec3(.16, .08, .04), back / 4.) * dim; a = 1.; }
+    col = mix(col, c * dim, cov); a = max(a, cov);
   }
   gl_FragColor = vec4(col * a, a);
 }

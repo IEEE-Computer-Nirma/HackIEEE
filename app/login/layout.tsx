@@ -1,14 +1,15 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isLoginOpen, isRegistrationOpen } from "@/app/flags";
 import { AuthNavProvider } from "@/app/components/AuthProvider";
+import { pageMetadata } from "@/app/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Login | HackIEEE 2027",
-  description: "Log in to your HackIEEE 2027 attendee portal.",
-};
+export const metadata = pageMetadata({
+  title: "Login",
+  description: "Sign in to the hackieee 2027 participants portal to manage your team, track and submission.",
+  path: "/login",
+});
 
 export default async function LoginLayout({
   children,
