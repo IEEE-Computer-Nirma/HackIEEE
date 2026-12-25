@@ -14,8 +14,8 @@ How to open, close and lock HackIEEE 2027 without touching code. Written for org
 | :--- | :--- | :--- | :--- |
 | `"both"` | Open | Open | Login and Register |
 | `"registration_only"` (default) | Open | 404 | Register |
-| `"login_only"` | 404 | Open | Login |
-| `"none"` | 404 | 404 | Contact Us |
+| `"login_only"` | "Registrations closed" page | Open | Login |
+| `"none"` | "Registrations closed" page | 404 | Contact Us |
 
 - Registration follows this flag only. There is no automatic cutoff after the problem statements launch.
 - `IS_REGISTRATION_ACTIVE` is a legacy toggle. `"false"` always closes registration. `"true"` means `registration_only` when `AUTH_NAV_MODE` is unset.

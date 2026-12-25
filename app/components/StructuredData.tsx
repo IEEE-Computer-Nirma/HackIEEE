@@ -1,3 +1,5 @@
+import { INSTAGRAM_URL } from "@/app/data/links";
+
 export default function StructuredData() {
   const structuredData = {
     "@context": "https://schema.org",
@@ -33,7 +35,7 @@ export default function StructuredData() {
         "sameAs": [
           "https://ieee-computer-nirma.github.io/",
           "https://www.linkedin.com/company/ieee-computer-nirma-university/",
-          "https://www.instagram.com/ieee.cs.sbnu/",
+          INSTAGRAM_URL,
           "https://github.com/IEEE-Computer-Nirma",
         ],
         "parentOrganization": {

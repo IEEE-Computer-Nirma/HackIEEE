@@ -132,10 +132,11 @@ Feature flags control site functionality dynamically without requiring code chan
   - **Navbar**: Displays **Register** CTA on the right corner.
 - **`"login_only"`**:
   - **Navbar**: Displays **Login** button on the right corner.
+  - **Routes & API**: `/register` shows the "registrations closed" page; `POST /api/register` returns `404`.
 - **`"none"` (Pre-launch / Closed)**:
   - **Navbar**: Displays the **Contact Us** button.
   - **Hero**: Shows **Tracks & Challenges** and **Timeline** action buttons.
-  - **Routes & API**: Direct `/register` and `POST /api/register` return `403 Forbidden`.
+  - **Routes & API**: `/register` shows the "registrations closed" page; `POST /api/register` returns `404`.
 
 ---
 

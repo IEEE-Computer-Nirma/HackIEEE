@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Mail, Phone, MapPin, Copy, CircleCheck, ArrowUpRight } from "lucide-react";
 import SmoothLink from "./SmoothLink";
 import { CONTACT_EMAIL } from "../data/contact";
+import { INSTAGRAM_URL } from "@/app/data/links";
 
 const InstagramIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -31,7 +32,7 @@ const eventLinks = [
 ];
 
 const socials = [
-  { label: "CS Instagram", href: "https://www.instagram.com/ieee.cs.sbnu/", icon: InstagramIcon },
+  { label: "CS Instagram", href: INSTAGRAM_URL, icon: InstagramIcon },
   { label: "CS LinkedIn", href: "https://www.linkedin.com/company/ieee-computer-nirma-university/", icon: LinkedinIcon },
 ];
 

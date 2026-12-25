@@ -22,8 +22,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   It supports 4 distinct variants:
   - `"both"`: Both login and registration are enabled (close neither). Routes `/login`, `/register`, `/registration`, and registration APIs are open. Navbar displays `[Login]` and `[Register]`.
   - `"registration_only"`: Only registration is enabled (closes login route). Route `/login` returns custom 404 Not Found. Routes `/register` and `/registration` are open. Navbar displays `[Register]`.
-  - `"login_only"`: Login is enabled (turns off registration route). Routes `/register`, `/registration`, and backend registration APIs return custom 404 Not Found. Route `/login` is open. Navbar displays `[Login]`.
-  - `"none"`: Neither is selected (closes both login and registration routes). Routes `/login`, `/register`, `/registration`, and backend registration APIs return custom 404 Not Found. Navbar displays `[Contact Us]`.
+  - `"login_only"`: Login is enabled (turns off registration route). Routes `/register` and `/registration` show the "registrations closed" page; backend registration APIs return 404. Route `/login` is open. Navbar displays `[Login]`.
+  - `"none"`: Neither is selected (closes both login and registration routes). Route `/login` returns custom 404 Not Found, `/register` and `/registration` show the "registrations closed" page, and backend registration APIs return 404. Navbar displays `[Contact Us]`.
+  - The closed page is `RegistrationClosed.tsx`, rendered by `app/register/layout.tsx`. Do not go back to `notFound()` there.
 
 - **Problem Statement Launch Date:**
   - `NEXT_PUBLIC_PROBLEM_STATEMENT_DATE` (Date string, default: `"2026-12-20T00:00:00+05:30"`):

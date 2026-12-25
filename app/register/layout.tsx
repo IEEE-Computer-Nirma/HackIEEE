@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { isRegistrationOpen, isLoginOpen } from "@/app/flags";
 import { AuthNavProvider } from "@/app/components/AuthProvider";
+import RegistrationClosed from "@/app/components/RegistrationClosed";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Register | HackIEEE 2027",
-  description: "Complete your HackIEEE 2027 registration.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  if (await isRegistrationOpen()) {
+    return { title: "Register", description: "Complete your HackIEEE 2027 registration." };
+  }
+  return { title: "Registrations Closed", description: "HackIEEE 2027 is not accepting registrations anymore." };
+}
 
 export default async function RegisterLayout({
   children,
@@ -21,7 +23,7 @@ export default async function RegisterLayout({
   ]);
 
   if (!registrationOpen) {
-    notFound();
+    return <RegistrationClosed loginOpen={loginOpen} />;
   }
 
   return (
