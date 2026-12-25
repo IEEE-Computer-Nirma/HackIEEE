@@ -11,7 +11,7 @@ import { pageMetadata } from "./lib/seo";
 import { eventStructuredData } from "./lib/structured-data";
 import { getTimelinePhase } from "./lib/timeline-config";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export const metadata = pageMetadata({
   title: "HackIEEE 2027 | 48-Hour Online Hackathon at Nirma University",

@@ -142,19 +142,12 @@ Feature flags control site functionality dynamically without requiring code chan
 
 When deploying to Vercel, teammates can toggle the registration system in seconds without touching code:
 
-### Method A: Environment Variables (Recommended)
+### Environment Variables (Vercel Dashboard)
 1. Navigate to your project on the [Vercel Dashboard](https://vercel.com).
 2. Go to **Settings** → **Environment Variables**.
-3. Add or edit:
-   - **Key**: `IS_REGISTRATION_ACTIVE`
-   - **Value**: `true` (to launch registration) or `false` (to close registration)
+3. Add or edit `AUTH_NAV_MODE` (`"both"`, `"registration_only"`, `"login_only"`, or `"none"`) and `PORTAL_STAGE` (`"team_formation"`, `"submissions"`, `"locked"`, or `"none"`).
    - **Target Environments**: Select **Production**, **Preview**, and **Development**.
-4. Redeploy or promote your deployment to apply changes instantly.
-
-### Method B: Vercel Flags Toolbar (Optional)
-The project is integrated with `@flags-sdk/vercel` in `app/flags.ts`.
-- Teammates with Vercel Toolbar access can explore, override, and test flags live on Preview deployments using the toolbar's flag toggle.
-- Set `FLAGS_SECRET` in `.env.local` to securely enable flag exploration locally.
+4. Redeploy or promote your deployment to apply changes.
 
 
 ---

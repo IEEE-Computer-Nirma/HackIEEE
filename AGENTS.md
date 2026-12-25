@@ -63,9 +63,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - Links are handed out only by the `claim_kiro_link` RPC. A link counts as used once `claimed_at` is set, so never clear it.
   - Real links live only in Supabase. Never commit, log or send them to the browser, except to the person who claimed one. `/admin` shows only the last characters.
 
-- **Local Development Fallback Rule:**
-  - `app/flags.ts` must always resolve its `defaultValue` and error catch blocks using `getFallbackAuthNavMode()`.
-  - Never hardcode a static string as `defaultValue` that ignores `process.env.AUTH_NAV_MODE` or `process.env.IS_REGISTRATION_ACTIVE`.
+- **Environment-Variable Flag Resolution (`app/flags.ts`):**
+  - `getAuthNavMode()` and `getPortalStage()` resolve directly from environment variables (`getFallbackAuthNavMode()` and `getFallbackPortalStage()`) with zero Vercel Flags SDK evaluations.
   - Any new flag added to the system must immediately be mirrored in `app/flags.ts`, `.env.local.example`, `.env.local`, and `README.md`.
 
 ---
