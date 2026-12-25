@@ -89,7 +89,7 @@ The schedule only affects submissions. **It does not lock teams or tracks.** Set
 
 ### A switch in code: `SHOW_ML_LEADERBOARD`
 
-This is not a Vercel flag. It is a constant in `app/lib/leaderboard-view.ts`, currently `false`, that hides the ML leaderboard. To bring it back, set it to `true` and deploy. See [Participant Portal & Team Formation](Participant-Portal-and-Team-Formation).
+This is not an environment variable. It is a constant in `app/lib/leaderboard-view.ts`, currently `false`, that hides the ML leaderboard. To bring it back, set it to `true` and deploy. See [Participant Portal & Team Formation](Participant-Portal-and-Team-Formation).
 
 ---
 
@@ -108,6 +108,6 @@ This is not a Vercel flag. It is a constant in `app/lib/leaderboard-view.ts`, cu
 
 1. **Expecting teams to lock on the published date.** They do not. Someone has to set `PORTAL_STAGE=submissions`.
 2. **Leaving an old `SUBMISSION_WINDOW_END` in place.** With the schedule on, a past end date keeps submissions locked even when the stage is `submissions`.
-3. **Expecting a flag change to show at once.** Each server instance remembers flag values for up to 2 minutes. Vercel Toolbar overrides skip this wait.
+3. **Expecting a flag change to show at once.** Flags are environment variables, so allow time for a redeploy before a stage change is due.
 4. **Changing an environment variable without a redeploy.** Vercel applies it on the next deployment. Locally, restart `npm run dev`.
 5. **Adding a flag in one place.** Update `app/flags.ts`, `.env.local.example`, `.env.local`, `README.md` and `AGENTS.md` together.

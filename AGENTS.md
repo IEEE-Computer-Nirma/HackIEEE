@@ -39,7 +39,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - KIRO is an official partner, so the Hero TechX badge (`Hero.tsx`) and Navbar "Supported by KIRO" pill (`Navbar.tsx`) are rendered permanently without feature flags.
 
 - **Consolidated Portal Lifecycle Flag (`PORTAL_STAGE`, String):**
-  - Replaces the 7 legacy boolean flags (`TEAM_CREATION_OPEN`, `TEAM_JOINING_OPEN`, `TEAM_LOCK_ACTIVE`, `TRACK_SELECTION_OPEN`, `SUBMISSION_WINDOW_OPEN`, `SUBMISSION_LOCK_ACTIVE`, `SUBMISSION_SCHEDULE_ENABLED`) with a single Vercel string flag to conserve free-tier flag evaluations:
+  - Replaces the 7 legacy boolean flags (`TEAM_CREATION_OPEN`, `TEAM_JOINING_OPEN`, `TEAM_LOCK_ACTIVE`, `TRACK_SELECTION_OPEN`, `SUBMISSION_WINDOW_OPEN`, `SUBMISSION_LOCK_ACTIVE`, `SUBMISSION_SCHEDULE_ENABLED`) with a single environment variable:
     - `"team_formation"` (default): Team creation, joining, and track selection open; submissions closed.
     - `"submissions"`: Project submissions open (`/portal/submissions`); team rosters & tracks locked.
     - `"locked"`: All team, track, and submission actions frozen read-only (receipts & rosters viewable).
@@ -59,12 +59,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - **Kiro credit links:**
   - Any registered participant can claim one link on the portal Overview, first come first served. There is no special rule for organisers; do not add one.
-  - Opened and closed by hand with `portal_config.kiro_claims_open` in Supabase. No Vercel flag, no automatic time.
+  - Opens on its own at `portal_config.kiro_opens_at` in Supabase (2 January 2027, 00:00 IST); `NULL` closes it. No Vercel flag. Until then the card is hidden and `claim_kiro_link` refuses claims.
   - Links are handed out only by the `claim_kiro_link` RPC. A link counts as used once `claimed_at` is set, so never clear it.
   - Real links live only in Supabase. Never commit, log or send them to the browser, except to the person who claimed one. `/admin` shows only the last characters.
 
 - **Environment-Variable Flag Resolution (`app/flags.ts`):**
-  - `getAuthNavMode()` and `getPortalStage()` resolve directly from environment variables (`getFallbackAuthNavMode()` and `getFallbackPortalStage()`) with zero Vercel Flags SDK evaluations.
+  - `getAuthNavMode()` and `getPortalStage()` resolve directly from environment variables (`getFallbackAuthNavMode()` and `getFallbackPortalStage()`) with zero Vercel Flags SDK evaluations. Do not bring the SDK back: it passed the free plan's 10,000 flag requests and Vercel paused the live site on 25 December 2026. A changed value goes live only after a redeploy.
   - Any new flag added to the system must immediately be mirrored in `app/flags.ts`, `.env.local.example`, `.env.local`, and `README.md`.
 
 ---
@@ -90,7 +90,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - `supabase/admin-schema.sql`: `public.admin_users` table schema, RLS policies, and Realtime publication setup.
   - `supabase/teams-schema.sql`: `public.participant_accounts`, `public.tracks`, `public.portal_config`, `public.teams`, `public.team_members`, `public.team_invites`, `public.project_submissions`, atomic RPCs, and Realtime setup.
   - `supabase/kaggle-schema.sql`: `public.kaggle_links` (verified Kaggle IDs). Server-only: RLS on, no policies, no `anon`/`authenticated` grants. `kaggle_username` is written only after the bio-code check, so non-null means verified.
-  - `supabase/kiro-schema.sql`: `public.kiro_links` (one row per Kiro credit link, and who claimed it), `portal_config.kiro_claims_open` and the `claim_kiro_link` RPC. Server-only, like `kaggle_links`; the server can read the table but only the RPC changes it.
+  - `supabase/kiro-schema.sql`: `public.kiro_links` (one row per Kiro credit link, and who claimed it), `portal_config.kiro_opens_at` and the `claim_kiro_link` RPC. Server-only, like `kaggle_links`; the server can read the table but only the RPC changes it.
   - `supabase/queries.sql`: Pre-written analysis and inspection queries for the Supabase SQL Editor.
 - **Table Immutability:**
   - The live `public.registrations` table is production-critical. Never alter its columns, types, or data schema.
