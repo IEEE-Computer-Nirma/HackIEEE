@@ -19,7 +19,11 @@ function formatWhen(iso: string) {
 
 /** Who claimed which Kiro link, what is left, and who has not claimed yet. */
 export default function KiroLinksTab({ registrations }: { registrations: Registration[] }) {
-  const [data, setData] = React.useState<{ open: boolean; links: KiroLinkSummary[] } | null>(null);
+  const [data, setData] = React.useState<{
+    open: boolean;
+    opensAt: string | null;
+    links: KiroLinkSummary[];
+  } | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [refreshing, setRefreshing] = React.useState(false);
   const [view, setView] = React.useState<View>("all");
@@ -79,7 +83,11 @@ export default function KiroLinksTab({ registrations }: { registrations: Registr
   const shown = view === "people" ? people.length : links.length;
 
   const figures = [
-    { label: "Links", value: data.links.length, detail: data.open ? "claiming is open" : "claiming is closed" },
+    {
+      label: "Links",
+      value: data.links.length,
+      detail: data.open ? "claiming is open" : data.opensAt ? `opens ${formatWhen(data.opensAt)}` : "claiming is closed",
+    },
     { label: "Claimed", value: claimed.length, detail: "one per person" },
     { label: "Left", value: free.length, detail: "still free" },
     { label: "Not claimed yet", value: waiting.length, detail: "registered people" },

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/app/lib/admin-auth";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
 import { isMissingTable } from "@/src/dao/kaggle-dao";
+import { kiroHasOpened } from "@/src/dao/kiro-dao";
 
 export const dynamic = "force-dynamic";
 
@@ -27,10 +28,10 @@ export async function GET(req: NextRequest) {
       .from("kiro_links")
       .select("id, link, claimed_at, person:registrations(id, full_name, registration_id)")
       .order("id"),
-    supabase.from("portal_config").select("kiro_claims_open").eq("id", 1).maybeSingle(),
+    supabase.from("portal_config").select("kiro_opens_at").eq("id", 1).maybeSingle(),
   ]);
   if (isMissingTable(links.error)) {
-    return NextResponse.json({ success: true, open: false, links: [] });
+    return NextResponse.json({ success: true, open: false, opensAt: null, links: [] });
   }
   const error = links.error ?? config.error;
   if (error) {
@@ -41,7 +42,8 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(
     {
       success: true,
-      open: Boolean(config.data?.kiro_claims_open),
+      open: kiroHasOpened(config.data?.kiro_opens_at),
+      opensAt: config.data?.kiro_opens_at ?? null,
       links: (links.data ?? []).map((row): KiroLinkSummary => {
         const person = row.person as unknown as
           | { id: number; full_name: string; registration_id: string }

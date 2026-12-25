@@ -101,9 +101,18 @@ SELECT
   COUNT(*) FILTER (WHERE NOT is_claimed) AS unclaimed
 FROM public.kiro_links;
 
--- 11. Open claiming (use false to close it)
+-- 11. When claiming opens. Run one of these three.
+-- Set the opening time (this one is already the default):
 /*
-UPDATE public.portal_config SET kiro_claims_open = true WHERE id = 1;
+UPDATE public.portal_config SET kiro_opens_at = '2027-01-02 00:00:00+05:30' WHERE id = 1;
+*/
+-- Open it now:
+/*
+UPDATE public.portal_config SET kiro_opens_at = now() WHERE id = 1;
+*/
+-- Close it. The card stays only for people who already have a link:
+/*
+UPDATE public.portal_config SET kiro_opens_at = NULL WHERE id = 1;
 */
 
 -- 12. Who claimed which link

@@ -18,7 +18,7 @@ function formatWhen(iso: string): string {
   });
 }
 
-/** One Kiro credit link per participant, first come first served. Hidden until links are loaded. */
+/** One Kiro credit link per participant, first come first served. Hidden until claiming opens. */
 export default function KiroCreditCard() {
   const [status, setStatus] = useState<KiroStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -73,7 +73,7 @@ export default function KiroCreditCard() {
     }
   };
 
-  if (status ? !status.available : !error) return null;
+  if (!error && !status?.link && !status?.open) return null;
   const canClaim = status && !status.link && status.open && status.remaining > 0;
 
   return (

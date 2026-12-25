@@ -20,9 +20,10 @@ CREATE TABLE IF NOT EXISTS public.kiro_links (
   CONSTRAINT kiro_links_claim_has_time CHECK (claimed_by IS NULL OR claimed_at IS NOT NULL)
 );
 
--- Claiming is opened and closed by hand here. There is no automatic time.
+-- When the card appears in the portal and claiming opens, on its own. NULL closes it.
+-- Change it with query 11 in supabase/queries.sql; it takes effect at once.
 ALTER TABLE public.portal_config
-  ADD COLUMN IF NOT EXISTS kiro_claims_open BOOLEAN NOT NULL DEFAULT false;
+  ADD COLUMN IF NOT EXISTS kiro_opens_at TIMESTAMPTZ DEFAULT '2027-01-02 00:00:00+05:30';
 
 -- Server-only table: RLS on with no policies, and no direct grants to browsers.
 -- The server only reads it; claims go through claim_kiro_link().
@@ -51,7 +52,7 @@ BEGIN
     RETURN jsonb_build_object('success', true, 'link', v_row.link, 'claimed_at', v_row.claimed_at);
   END IF;
 
-  IF NOT COALESCE((SELECT kiro_claims_open FROM public.portal_config WHERE id = 1), false) THEN
+  IF NOT COALESCE((SELECT kiro_opens_at <= now() FROM public.portal_config WHERE id = 1), false) THEN
     RETURN jsonb_build_object('success', false, 'error', 'Claiming is not open right now.');
   END IF;
 
@@ -81,8 +82,8 @@ GRANT EXECUTE ON FUNCTION public.claim_kiro_link(BIGINT) TO service_role;
 -- Make the new table and function visible to the API straight away.
 NOTIFY pgrst, 'reload schema';
 
--- Check: the first two columns should come back true, claims_open false.
+-- Check: the first two columns should come back true, then the opening time in India.
 SELECT
   to_regclass('public.kiro_links') IS NOT NULL AS kiro_links_ready,
   (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.kiro_links'::regclass) AS locked_down,
-  (SELECT kiro_claims_open FROM public.portal_config WHERE id = 1) AS claims_open;
+  (SELECT kiro_opens_at AT TIME ZONE 'Asia/Kolkata' FROM public.portal_config WHERE id = 1) AS opens_at_ist;
