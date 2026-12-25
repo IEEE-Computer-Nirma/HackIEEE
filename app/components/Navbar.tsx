@@ -67,7 +67,7 @@ export default function Navbar({
   /* Active pill follows the section in view. */
   useEffect(() => {
     if (!isHome) return;
-    const ids = ["top", "about", "tracks", "timeline", "speakers", "contact"];
+    const ids = ["top", "about", "tracks", "timeline", "speakers", "faq", "contact"];
     const io = new IntersectionObserver(
       (entries) =>
         entries.forEach((e) => {

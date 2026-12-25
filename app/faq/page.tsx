@@ -8,7 +8,7 @@ import { breadcrumbStructuredData, faqStructuredData } from "@/app/lib/structure
 export const metadata = pageMetadata({
   title: "FAQ",
   description:
-    "Answers about hackieee 2027: dates, who can join, team size, cost, tracks, what to submit, judging, prizes and the rules on AI tools.",
+    "Answers about hackieee 2027: dates, who can join, team size, cost, tracks, what to submit, judging and the rules on AI tools.",
   path: "/faq",
 });
 

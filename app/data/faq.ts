@@ -21,7 +21,10 @@ export const FAQ_META: WikiMetaItem[] = [
   { label: "Last updated", value: UPDATED_LABEL },
 ];
 
-/** Every answer repeats what the terms, the briefs or the portal say, and links there. */
+/**
+ * Every answer repeats what the terms, the briefs or the portal say, and links there.
+ * No prize question until the organisers confirm the prize pool.
+ */
 export const FAQ_SECTIONS: WikiSection[] = [
   {
     id: "what-is-hackieee",
@@ -79,7 +82,7 @@ export const FAQ_SECTIONS: WikiSection[] = [
     title: "What are the tracks and problem statements?",
     refs: WIKI_TRACKS.map(({ slug, title }) => ({ label: `${title} brief`, href: `/wiki/${slug}` })),
     paragraphs: [
-      "There are four tracks: three Development Track themes that share one prize pool, and one Machine Learning challenge on Kaggle. In the Development Track, your team writes its own problem statement within a theme.",
+      "There are four tracks: three Development Track themes and one Machine Learning challenge on Kaggle. In the Development Track, your team writes its own problem statement within a theme.",
     ],
     bullets: WIKI_TRACKS.map(({ title, summary }) => ({ lead: `${title}:`, text: summary })),
   },
@@ -111,14 +114,6 @@ export const FAQ_SECTIONS: WikiSection[] = [
     ],
   },
   {
-    id: "prizes",
-    title: "What are the prizes?",
-    refs: terms("5.1", "5.3", "5.4"),
-    paragraphs: [
-      "The first and second placed teams in both the Machine Learning Track and the Development Track win prizes, partner credits or both. The organisers announce the details on this website.",
-    ],
-  },
-  {
     id: "ai-tools",
     title: "Can we use AI coding assistants and open-source code?",
     refs: terms("3.2"),
@@ -141,3 +136,7 @@ export const FAQ_SECTIONS: WikiSection[] = [
     paragraphs: [`Email ${CONTACT_EMAIL}.`],
   },
 ];
+
+/** The three shown on the home page, which links to /faq for the rest. */
+const HOME_FAQ_IDS = ["who-can-join", "team-size", "ai-tools"];
+export const HOME_FAQ = FAQ_SECTIONS.filter(({ id }) => HOME_FAQ_IDS.includes(id));

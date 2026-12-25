@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FAQ_SECTIONS } from "@/app/data/faq";
+import { FAQ_SECTIONS, HOME_FAQ } from "@/app/data/faq";
 import { TERMS_SECTIONS } from "@/app/data/terms";
 import { WIKI_TRACKS } from "@/app/data/wiki";
 import { llmsFull, llmsIndex } from "@/app/lib/llms";
@@ -39,6 +39,7 @@ describe("search and AI visibility", () => {
   it("answers every question, and links only to pages and clauses that exist", () => {
     const clauses = TERMS_SECTIONS.flatMap(({ clauses = [] }) => clauses.map(({ id }) => `/terms#${id}`));
     expect(new Set(FAQ_SECTIONS.map(({ id }) => id)).size).toBe(FAQ_SECTIONS.length);
+    expect(HOME_FAQ).toHaveLength(3);
     for (const { name, acceptedAnswer } of faqStructuredData(FAQ_SECTIONS).mainEntity) {
       expect(name).toMatch(/\?$/);
       expect(acceptedAnswer.text.length).toBeGreaterThan(10);

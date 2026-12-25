@@ -56,7 +56,7 @@ export const llmsIndex = () =>
     ].join("\n"),
     "## Event pages",
     [
-      `- ${link({ label: "FAQ", href: "/faq" })}: dates, eligibility, teams, submissions, judging and prizes`,
+      `- ${link({ label: "FAQ", href: "/faq" })}: dates, eligibility, teams, submissions and judging`,
       `- ${link({ label: "Terms & Conditions", href: "/terms" })}: the official rules, prize terms and code of conduct`,
       `- ${link({ label: "Registration", href: "/register" })}: the form, or a notice when registration is closed`,
     ].join("\n"),
