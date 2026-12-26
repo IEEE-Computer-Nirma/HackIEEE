@@ -74,7 +74,8 @@ VALUES
   ('mahiacharya81@gmail.com', 'Mahi Acharya', 'admin', true),
   ('vishwaghori@gmail.com', 'Vishwa Ghori', 'admin', true),
   ('meet.r.patel1109@gmail.com', 'Meet Patel', 'admin', true),
-  ('shahridham0512@gmail.com', 'Ridham Shah', 'admin', true)
+  ('shahridham0512@gmail.com', 'Ridham Shah', 'admin', true),
+  ('pari.pancholi07@gmail.com', 'Pari Pancholi', 'admin', true)
 ON CONFLICT (email) DO UPDATE 
 SET role = EXCLUDED.role, is_active = true, full_name = EXCLUDED.full_name;
 
