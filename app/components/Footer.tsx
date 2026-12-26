@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Mail, Phone, MapPin, Copy, CircleCheck, ArrowUpRight, Globe } from "lucide-react";
 import SmoothLink from "./SmoothLink";
 import { CONTACT_EMAIL, CONTACT_PHONE } from "../data/contact";
-import { CHAPTER_URL, INSTAGRAM_URL, LINKEDIN_URL } from "@/app/data/links";
+import { CHAPTER_URL, INSTAGRAM_URL, LINKEDIN_URL, YOUTUBE_URL } from "@/app/data/links";
 
 const WebsiteIcon = () => <Globe size={16} strokeWidth={1.5} aria-hidden="true" />;
 
@@ -25,6 +25,13 @@ const LinkedinIcon = () => (
   </svg>
 );
 
+const YoutubeIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="2" y="5" width="20" height="14" rx="4" />
+    <path d="m10 9 5 3-5 3z" />
+  </svg>
+);
+
 const eventLinks = [
   { label: "About", href: "/#about" },
   { label: "Tracks", href: "/#tracks" },
@@ -38,6 +45,7 @@ const csLinks = [
   { label: "CS Website", href: CHAPTER_URL, icon: WebsiteIcon },
   { label: "CS Instagram", href: INSTAGRAM_URL, icon: InstagramIcon },
   { label: "CS LinkedIn", href: LINKEDIN_URL, icon: LinkedinIcon },
+  { label: "CS YouTube", href: YOUTUBE_URL, icon: YoutubeIcon },
 ];
 
 export default function Footer({ blackSurface = false }: { blackSurface?: boolean }) {
