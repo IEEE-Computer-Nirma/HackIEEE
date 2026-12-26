@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { KIRO_DEADLINE } from "@/app/data/event";
+import { PARTICIPANT_CREDITS } from "@/app/data/prizes";
 import type { KiroStatus } from "@/src/dao/kiro-dao";
 
 function formatWhen(iso: string): string {
@@ -108,14 +109,15 @@ export default function KiroCreditCard() {
                 </code>
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   {status.claimedAt && `Claimed on ${formatWhen(status.claimedAt)}. `}
-                  Redeem it by {KIRO_DEADLINE}. This link is only for you, so please do not share it.
+                  Open it signed in with the same account you use in Kiro, and redeem it by {KIRO_DEADLINE}. This link
+                  is only for you, so please do not share it.
                 </p>
               </>
             ) : status ? (
               <p className="max-w-[58ch] text-xs leading-relaxed text-muted-foreground">
                 {status.remaining === 0
                   ? "All links have been claimed."
-                  : `One link per participant, first come, first served. ${
+                  : `${PARTICIPANT_CREDITS} credits per participant, first come, first served. ${
                       status.open ? `Claim and redeem yours by ${KIRO_DEADLINE}.` : "Claiming is not open right now."
                     }`}
               </p>

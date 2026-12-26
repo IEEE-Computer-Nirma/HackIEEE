@@ -55,7 +55,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - Cities and states are typed by hand. Group them through `normalizeCity` / `resolveIndianState` in `app/lib/regions.ts` (add new misspellings there); never rewrite `public.registrations`.
 
 - **Prizes:**
-  - Prize money and Kiro credit amounts live only in `app/data/prizes.ts`. The home page section, the FAQ, the terms and both `llms` files are written from it, and every total is added up from there.
+  - Prize money and Kiro credit amounts live only in `app/data/prizes.ts`. The home page section, the FAQ, the terms, the portal's Kiro card and both `llms` files are written from it, and every total is added up from there.
 
 - **Kiro credit links:**
   - Any registered participant can claim one link on the portal Overview, first come first served. There is no special rule for organisers; do not add one.
