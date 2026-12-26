@@ -17,6 +17,7 @@ export function kiroHasClosed(): boolean {
 
 /** An empty opening time means closed. claim_kiro_link() checks the opening time in the database too. */
 export function kiroIsOpen(opensAt: string | null | undefined): boolean {
+  if (process.env.NODE_ENV === "development") return true; // localhost only: shows the card before it opens
   return Boolean(opensAt) && Date.parse(opensAt!) <= Date.now() && !kiroHasClosed();
 }
 
