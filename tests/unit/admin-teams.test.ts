@@ -7,6 +7,7 @@ import {
   matchesTeamFilters,
   resolveTrackSegmentKey,
   summarizeTeams,
+  type TeamLockFilter,
   type TeamSizeFilter,
   type TeamTrackFilter,
 } from "@/app/lib/admin-teams";
@@ -19,6 +20,7 @@ interface TeamFixture {
   theme?: "healthcare" | "sustainability" | "fintech" | null;
   role?: string;
   locked?: boolean;
+  open?: boolean;
 }
 
 function participant(id: number, name: string, team?: TeamFixture) {
@@ -40,6 +42,7 @@ function participant(id: number, name: string, team?: TeamFixture) {
             member_count: team.members,
             max_members: 4,
             is_locked: team.locked ?? false,
+            is_recruiting: team.open ?? true,
           },
         }
       : null,
@@ -53,7 +56,7 @@ const roster = [
   participant(4, "Deep", { id: "a", members: 4, slug: "ml" }),
   participant(5, "Esha", { id: "b", members: 2, slug: "swe", theme: "fintech", role: "leader" }),
   participant(6, "Farhan", { id: "b", members: 2, slug: "swe", theme: "fintech" }),
-  participant(7, "Gauri", { id: "c", members: 1, role: "leader" }),
+  participant(7, "Gauri", { id: "c", members: 1, role: "leader", open: false }),
   participant(8, "Hiren", { id: "d", members: 1, preference: "SWE/healthcare", role: "leader" }),
   participant(9, "Isha", { id: "e", members: 1, slug: "swe", role: "leader" }),
   participant(10, "Jay"),
@@ -102,8 +105,9 @@ describe("admin team analytics", () => {
     expect(summary.participantsWithoutTeam).toBe(2);
     expect(summary.fullTeams).toBe(1);
     expect(summary.soloTeams).toBe(3);
-    expect(summary.lockedTeams).toBe(1);
+    expect(summary.lockedTeams).toBe(2);
     expect(summary.sizeBuckets.map((b) => b.total)).toEqual([3, 1, 0, 1]);
+    expect(summary.sizeBuckets.map((b) => b.locked)).toEqual([1, 0, 0, 1]);
     expect(summary.sizeBuckets[3].bySegment.ml).toBe(1);
     expect(summary.sizeBuckets[1].bySegment["swe-fintech"]).toBe(1);
     expect(summary.segments.map((s) => [s.segment.key, s.teams, s.participants])).toEqual([
@@ -127,6 +131,17 @@ describe("admin team analytics", () => {
     expect(ids("all", "group:SWE")).toEqual(["b", "d", "e"]);
     expect(ids("1", "swe-pending")).toEqual(["e"]);
     expect(ids("all", "none")).toEqual(["c"]);
+  });
+
+  it("counts private and full teams as locked, and public teams as not locked", () => {
+    const teams = buildAdminTeams([
+      participant(1, "A", { id: "private", members: 2, open: false }),
+      participant(2, "B", { id: "public", members: 2 }),
+      participant(3, "C", { id: "full", members: 4 }),
+    ]);
+    const ids = (lock: TeamLockFilter) => teams.filter((t) => matchesTeamFilters(t, "all", "all", lock)).map((t) => t.id);
+    expect(ids("locked").sort()).toEqual(["full", "private"]);
+    expect(ids("open")).toEqual(["public"]);
   });
 
   it("lists active segments in the fixed order", () => {

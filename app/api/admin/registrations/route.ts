@@ -222,6 +222,7 @@ export async function GET(req: NextRequest) {
                 member_count: team.member_count,
                 max_members: team.max_members,
                 is_locked: team.is_locked ?? false,
+                is_recruiting: team.is_recruiting ?? null,
                 created_at: team.created_at ?? null,
                 ...resolveTrack(team),
               },

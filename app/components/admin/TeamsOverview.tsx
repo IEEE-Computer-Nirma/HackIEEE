@@ -33,6 +33,8 @@ import {
   matchesTeamFilters,
   summarizeTeams,
   teamSizeLabel,
+  teamSizeName,
+  type TeamLockFilter,
   type TeamSizeFilter,
   type TeamTrackFilter,
 } from "@/app/lib/admin-teams";
@@ -41,6 +43,7 @@ import type { Registration } from "./ParticipantTable";
 export interface TeamsViewPreset {
   size?: TeamSizeFilter;
   track?: TeamTrackFilter;
+  lock?: TeamLockFilter;
   search?: string;
 }
 
@@ -57,18 +60,19 @@ const SURFACE = "#141416";
 const SIZE_FILTERS: Array<{ label: string; value: TeamSizeFilter }> = [
   { label: "All sizes", value: "all" },
   { label: "Solo", value: "1" },
-  { label: "2 members", value: "2" },
-  { label: "3 members", value: "3" },
+  { label: "Duo", value: "2" },
+  { label: "Trio", value: "3" },
   { label: "Full", value: "full" },
+];
+
+const LOCK_FILTERS: Array<{ label: string; value: TeamLockFilter }> = [
+  { label: "All teams", value: "all" },
+  { label: "Locked (private)", value: "locked" },
+  { label: "Not locked (public)", value: "open" },
 ];
 
 export function csvCell(value: unknown): string {
   return `"${String(value ?? "").replace(/"/g, '""')}"`;
-}
-
-function sizeColumnLabel(size: number): string {
-  if (size === 1) return "Solo";
-  return size >= MAX_TEAM_SIZE ? "Full" : String(size);
 }
 
 export function FilterPill({
@@ -112,12 +116,13 @@ export default function TeamsOverview({ registrations, onViewParticipant, preset
   const [search, setSearch] = React.useState(preset?.search ?? "");
   const [sizeFilter, setSizeFilter] = React.useState<TeamSizeFilter>(preset?.size ?? "all");
   const [trackFilter, setTrackFilter] = React.useState<TeamTrackFilter>(preset?.track ?? "all");
+  const [lockFilter, setLockFilter] = React.useState<TeamLockFilter>(preset?.lock ?? "all");
   const [expanded, setExpanded] = React.useState<Set<string>>(new Set());
 
   const filteredTeams = React.useMemo(() => {
     const needle = search.trim().toLowerCase();
     return teams.filter((team) => {
-      if (!matchesTeamFilters(team, sizeFilter, trackFilter)) return false;
+      if (!matchesTeamFilters(team, sizeFilter, trackFilter, lockFilter)) return false;
       if (!needle) return true;
       return [
         team.name,
@@ -129,7 +134,7 @@ export default function TeamsOverview({ registrations, onViewParticipant, preset
         .toLowerCase()
         .includes(needle);
     });
-  }, [teams, search, sizeFilter, trackFilter]);
+  }, [teams, search, sizeFilter, trackFilter, lockFilter]);
 
   const toggleExpanded = (teamId: string) => {
     setExpanded((prev) => {
@@ -189,7 +194,7 @@ export default function TeamsOverview({ registrations, onViewParticipant, preset
   };
 
   const sizeChartData = summary.sizeBuckets.map((bucket) => ({
-    label: sizeColumnLabel(bucket.size),
+    label: teamSizeName(bucket.size),
     fullLabel: bucket.label,
     total: bucket.total,
     ...bucket.bySegment,
@@ -314,7 +319,7 @@ export default function TeamsOverview({ registrations, onViewParticipant, preset
                   <th className="text-left font-medium py-2 pr-3">Track</th>
                   {summary.sizeBuckets.map((bucket) => (
                     <th key={bucket.size} className="text-right font-medium py-2 px-2 whitespace-nowrap">
-                      {sizeColumnLabel(bucket.size)}
+                      {teamSizeName(bucket.size)}
                     </th>
                   ))}
                   <th className="text-right font-medium py-2 px-2">Teams</th>
@@ -430,6 +435,16 @@ export default function TeamsOverview({ registrations, onViewParticipant, preset
             <div className="flex flex-wrap gap-1.5">
               {SIZE_FILTERS.map((opt) => (
                 <FilterPill key={opt.value} active={sizeFilter === opt.value} onClick={() => setSizeFilter(opt.value)}>
+                  {opt.label}
+                </FilterPill>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2">
+            <span className="text-xs font-medium text-zinc-400 sm:w-12 flex-shrink-0">Lock</span>
+            <div className="flex flex-wrap gap-1.5">
+              {LOCK_FILTERS.map((opt) => (
+                <FilterPill key={opt.value} active={lockFilter === opt.value} onClick={() => setLockFilter(opt.value)}>
                   {opt.label}
                 </FilterPill>
               ))}

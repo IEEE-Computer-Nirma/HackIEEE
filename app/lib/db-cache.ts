@@ -48,7 +48,7 @@ export const CACHE_KEYS = {
   adminUser: (normalizedEmail: string) =>
     `hackieee:admin:user:v1:${encodeURIComponent(normalizedEmail)}`,
   adminRegistrations: "hackieee:admin:registrations:v1",
-  adminPortalSummaries: "hackieee:admin:portal-summaries:v1",
+  adminPortalSummaries: "hackieee:admin:portal-summaries:v2",
   kaggleRows: "hackieee:kaggle:rows:v1",
   kaggleRowsLastGood: "hackieee:kaggle:rows-last-good:v1",
   kaggleRoster: "hackieee:kaggle:roster:v1",

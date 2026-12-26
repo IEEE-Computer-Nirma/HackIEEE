@@ -19,6 +19,8 @@ export interface AdminPortalTeamInfo {
   member_count: number;
   max_members: number;
   is_locked?: boolean | null;
+  /** The leader's "Open to join requests" switch. */
+  is_recruiting?: boolean | null;
   created_at?: string | null;
 }
 
@@ -183,6 +185,7 @@ export interface AdminTeam<R extends TeamRosterParticipant> {
   memberCount: number;
   maxMembers: number;
   isFull: boolean;
+  /** Private ("Open to join requests" is off), full, or locked by the organisers. */
   isLocked: boolean;
   createdAt: string | null;
   pendingInvites: number | null;
@@ -214,7 +217,7 @@ export function buildAdminTeams<R extends TeamRosterParticipant>(participants: R
         memberCount,
         maxMembers,
         isFull: memberCount >= maxMembers,
-        isLocked: Boolean(info.is_locked),
+        isLocked: Boolean(info.is_locked) || info.is_recruiting === false,
         createdAt: info.created_at ?? null,
         pendingInvites: membership.pendingInvites,
         submission: membership.submission,
@@ -235,6 +238,7 @@ export function buildAdminTeams<R extends TeamRosterParticipant>(participants: R
       team.memberCount = team.members.length;
       team.isFull = team.memberCount >= team.maxMembers;
     }
+    if (team.isFull) team.isLocked = true;
     team.members.sort((a, b) => {
       if (a.role !== b.role) return a.role === "leader" ? -1 : 1;
       return a.participant.full_name.localeCompare(b.participant.full_name);
@@ -250,13 +254,16 @@ export function submitsOnPortal(segment: TrackSegmentKey): boolean {
 }
 
 export type TeamSizeFilter = "all" | "1" | "2" | "3" | "full";
+export type TeamLockFilter = "all" | "locked" | "open";
 export type TeamTrackFilter = "all" | "group:SWE" | TrackSegmentKey;
 
 export function matchesTeamFilters(
-  team: { memberCount: number; isFull: boolean; segment: TrackSegmentKey },
+  team: { memberCount: number; isFull: boolean; isLocked: boolean; segment: TrackSegmentKey },
   size: TeamSizeFilter,
-  track: TeamTrackFilter
+  track: TeamTrackFilter,
+  lock: TeamLockFilter = "all"
 ): boolean {
+  if (lock !== "all" && team.isLocked !== (lock === "locked")) return false;
   if (size === "full" && !team.isFull) return false;
   if (size !== "all" && size !== "full" && (team.isFull || team.memberCount !== Number(size))) {
     return false;
@@ -277,6 +284,7 @@ export interface TeamSizeBucket {
   size: number;
   label: string;
   total: number;
+  locked: number;
   bySegment: Record<TrackSegmentKey, number>;
 }
 
@@ -312,6 +320,11 @@ export interface TeamSummary {
   groups: Record<TrackGroup, GroupSummary>;
 }
 
+export function teamSizeName(size: number): string {
+  if (size >= MAX_TEAM_SIZE) return "Full";
+  return ["Solo", "Duo", "Trio"][size - 1];
+}
+
 export function teamSizeLabel(size: number): string {
   if (size >= MAX_TEAM_SIZE) return `${MAX_TEAM_SIZE} members (full)`;
   return `${size} member${size === 1 ? "" : "s"}`;
@@ -332,6 +345,7 @@ export function summarizeTeams(
     size: index + 1,
     label: teamSizeLabel(index + 1),
     total: 0,
+    locked: 0,
     bySegment: emptyBySegment(),
   }));
 
@@ -362,6 +376,7 @@ export function summarizeTeams(
     const size = Math.min(Math.max(team.memberCount, 1), MAX_TEAM_SIZE);
     const bucket = sizeBuckets[size - 1];
     bucket.total += 1;
+    if (team.isLocked) bucket.locked += 1;
     bucket.bySegment[team.segment] += 1;
 
     const segment = segments.get(team.segment)!;

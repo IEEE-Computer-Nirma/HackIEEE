@@ -8,6 +8,9 @@ import {
   buildAdminTeams,
   getTrackSegment,
   summarizeTeams,
+  teamSizeName,
+  type TeamLockFilter,
+  type TeamSizeFilter,
   type TrackSegmentKey,
 } from "@/app/lib/admin-teams";
 import type { Registration, TeamStatusFilter } from "./ParticipantTable";
@@ -27,7 +30,10 @@ const CORE_SEGMENTS: TrackSegmentKey[] = ["ml", "swe-healthcare", "swe-sustainab
 /** Track table columns; "Submitted" drops below the sm breakpoint so names keep room. */
 const TRACK_GRID =
   "grid grid-cols-[minmax(0,1fr)_2.75rem_2.75rem] sm:grid-cols-[minmax(0,1fr)_3.5rem_3.5rem_4.5rem]";
-const SIZE_BAR_COLOR = "#a1a1aa";
+/** Locked = private or full, not locked = public. Used for the bars and their column headings. */
+const LOCKED_COLOR = "#10b981";
+const OPEN_COLOR = "#71717a";
+const SIZE_GRID = "grid grid-cols-[2.5rem_minmax(0,1fr)_3.5rem_4.25rem_2.75rem] items-center gap-2";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -294,41 +300,78 @@ export default function AdminOverview({
         </Panel>
 
         <Panel
-          title="Team sizes"
-          description={`How close teams are to the ${MAX_TEAM_SIZE}-member limit.`}
+          title="Team sizes: locked or not"
+          description="Locked means the team is private or full. Not locked means it is public and still open to join requests."
           className="lg:col-span-2"
         >
-          <ul className="space-y-1">
+          <div className={cn(SIZE_GRID, "px-2 pb-1.5 text-[11px] text-zinc-400 border-b border-zinc-800/80")}>
+            <span className="col-span-2">Team</span>
+            <span className="flex items-center justify-end gap-1">
+              <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: LOCKED_COLOR }} />
+              Locked
+            </span>
+            <span className="flex items-center justify-end gap-1 whitespace-nowrap">
+              <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: OPEN_COLOR }} />
+              Not locked
+            </span>
+            <span className="text-right">Teams</span>
+          </div>
+          <ul className="mt-1">
             {summary.sizeBuckets.map((bucket) => {
-              const label =
-                bucket.size === 1 ? "Solo" : bucket.size >= MAX_TEAM_SIZE ? `Full (${bucket.size})` : `${bucket.size} members`;
+              const name = teamSizeName(bucket.size);
+              const size: TeamSizeFilter = bucket.size >= MAX_TEAM_SIZE ? "full" : (String(bucket.size) as "1" | "2" | "3");
+              const open = bucket.total - bucket.locked;
+              const count = (value: number, lock: TeamLockFilter, label: string) => (
+                <button
+                  type="button"
+                  onClick={() => onOpenTeams({ size, lock })}
+                  aria-label={`${name}, ${label}: ${value} teams`}
+                  className={cn(
+                    "rounded-md px-1.5 py-1.5 text-right tabular-nums hover:bg-zinc-800 transition-colors",
+                    value ? "text-zinc-100" : "text-zinc-600"
+                  )}
+                >
+                  {value}
+                </button>
+              );
               return (
-                <li key={bucket.size}>
-                  <button
-                    type="button"
-                    onClick={() => onOpenTeams({ size: bucket.size >= MAX_TEAM_SIZE ? "full" : (String(bucket.size) as "1" | "2" | "3") })}
-                    className="w-full grid grid-cols-[5.5rem_minmax(0,1fr)_2.5rem] items-center gap-3 rounded-lg px-2 py-2.5 text-left text-sm hover:bg-zinc-800/50 transition-colors"
+                <li key={bucket.size} className={cn(SIZE_GRID, "px-2 py-1 text-sm")}>
+                  <span className="text-zinc-200">{name}</span>
+                  <span
+                    className="flex h-3 w-full gap-[2px]"
+                    title={`${name}: ${bucket.locked} locked, ${open} not locked`}
+                    aria-hidden="true"
                   >
-                    <span className="text-zinc-300">{label}</span>
-                    <span className="h-3 w-full" aria-hidden="true">
-                      {bucket.total > 0 && (
-                        <span
-                          className="block h-full rounded-r"
-                          style={{ width: `${(bucket.total / largestBucket) * 100}%`, backgroundColor: SIZE_BAR_COLOR }}
-                        />
-                      )}
-                    </span>
-                    <span className="text-right tabular-nums text-zinc-100">{bucket.total}</span>
-                  </button>
+                    {[
+                      { value: bucket.locked, color: LOCKED_COLOR },
+                      { value: open, color: OPEN_COLOR },
+                    ].map(
+                      (part) =>
+                        part.value > 0 && (
+                          <span
+                            key={part.color}
+                            className="h-full last:rounded-r"
+                            style={{ width: `${(part.value / largestBucket) * 100}%`, backgroundColor: part.color }}
+                          />
+                        )
+                    )}
+                  </span>
+                  {count(bucket.locked, "locked", "locked")}
+                  {count(open, "open", "not locked")}
+                  {count(bucket.total, "all", "all")}
                 </li>
               );
             })}
+            <li className={cn(SIZE_GRID, "mt-1 border-t border-zinc-800/80 px-2 pt-2.5 text-sm font-medium tabular-nums text-zinc-100")}>
+              <span className="col-span-2">All teams</span>
+              <span className="px-1.5 text-right">{summary.lockedTeams}</span>
+              <span className="px-1.5 text-right">{summary.totalTeams - summary.lockedTeams}</span>
+              <span className="px-1.5 text-right">{summary.totalTeams}</span>
+            </li>
           </ul>
-          <p className="mt-4 border-t border-zinc-800/80 pt-3 text-xs text-zinc-400">
+          <p className="mt-4 text-xs text-zinc-400">
             {summary.totalTeams > 0
-              ? `${percent(summary.fullTeams, summary.totalTeams)}% of teams are full. ${formatNumber(
-                  summary.totalTeams - summary.fullTeams
-                )} still have open seats.`
+              ? `${percent(summary.lockedTeams, summary.totalTeams)}% of teams are locked. Select a number to see those teams.`
               : "No teams have been created yet."}
           </p>
         </Panel>
