@@ -12,6 +12,10 @@ import {
   renderPortalLaunchEmail,
   type PortalLaunchEmailData,
 } from "./templates/portal-launch-announcement";
+import {
+  renderTrackThemeDeadlineEmail,
+  type TrackThemeDeadlineEmailData,
+} from "./templates/track-theme-deadline-reminder";
 
 interface SendEmailPayload {
   to: string;
@@ -119,5 +123,10 @@ export async function sendPasswordRecoveryEmail(data: PasswordRecoveryEmailData)
 
 export async function sendPortalLaunchAnnouncementEmail(data: PortalLaunchEmailData) {
   const { subject, html, text } = renderPortalLaunchEmail(data);
+  return dispatchEmail({ to: data.email, subject, html, text });
+}
+
+export async function sendTrackThemeDeadlineEmail(data: TrackThemeDeadlineEmailData) {
+  const { subject, html, text } = renderTrackThemeDeadlineEmail(data);
   return dispatchEmail({ to: data.email, subject, html, text });
 }
