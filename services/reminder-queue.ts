@@ -27,7 +27,6 @@ export interface Person {
   teamName?: string;
   teamSize?: number;
   openSeats?: number;
-  discordVerified: boolean;
 }
 /** What Resend says this address already got: the UTC day of the first email, and whether the last one went out. */
 export type SentLog = Map<string, { firstDay?: string; last?: boolean }>;
@@ -37,19 +36,17 @@ const PRIORITY: ReminderGroup[] = [
   "leader-no-track",
   "leader-no-theme",
   "no-team",
-  "member-no-track",
-  "member-no-theme",
+  "leader-ready",
 ];
-/** Teammates are not reminded twice: they cannot choose, and their leader is. */
+/** Only people who can still act on a choice are reminded twice. */
 const REMINDED_TWICE: ReminderGroup[] = ["leader-no-track", "leader-no-theme", "no-team"];
 
-/** Everyone who still has something to choose, most important first. Finished teams are left out. */
+/** Every team leader and everyone without a team, most important first. Teammates are left out. */
 export function findPeople(
   registrations: Registration[],
   teams: Team[],
   members: Membership[],
-  sweTrackIds: Set<string>,
-  discordVerifiedIds: Set<number>
+  sweTrackIds: Set<string>
 ): Person[] {
   const teamById = new Map(teams.map((team) => [team.id, team]));
   const membership = new Map(members.map((m) => [Number(m.registration_row_id), m]));
@@ -61,27 +58,24 @@ export function findPeople(
     const team = member && teamById.get(member.team_id);
     let group: ReminderGroup = "no-team";
     if (member && team) {
-      const missing = !team.track_id ? "no-track" : sweTrackIds.has(team.track_id) && !team.dev_theme ? "no-theme" : null;
-      if (!missing) return [];
-      group = `${member.role === "leader" ? "leader" : "member"}-${missing}`;
+      if (member.role !== "leader") return [];
+      const state = !team.track_id ? "no-track" : sweTrackIds.has(team.track_id) && !team.dev_theme ? "no-theme" : "ready";
+      group = `leader-${state}`;
     }
     const teamSize = team ? (size.get(team.id) ?? 0) : 0;
-    return [
-      {
-        size: teamSize,
-        joined: reg.created_at,
-        person: {
-          email: reg.email.trim().toLowerCase(),
-          name: reg.full_name.trim() || "Participant",
-          registrationId: reg.registration_id,
-          group,
-          teamName: team?.name,
-          teamSize,
-          openSeats: team ? team.max_members - teamSize : 0,
-          discordVerified: discordVerifiedIds.has(Number(reg.id)),
-        },
+    return {
+      size: teamSize,
+      joined: reg.created_at,
+      person: {
+        email: reg.email.trim().toLowerCase(),
+        name: reg.full_name.trim() || "Participant",
+        registrationId: reg.registration_id,
+        group,
+        teamName: team?.name,
+        teamSize,
+        openSeats: team ? team.max_members - teamSize : 0,
       },
-    ];
+    };
   });
 
   return found

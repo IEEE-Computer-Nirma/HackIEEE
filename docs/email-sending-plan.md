@@ -1,13 +1,20 @@
-# Email sending plan: track and theme reminders
+# Email sending plan: tracks, themes and Discord
 
-Goal: every team has a track (ML, or SWE with a theme) by **31 December 2026, 11:59 PM IST**, so judges can be assigned. The reasons behind the order are in [notification-and-judging-strategy-plan.md](notification-and-judging-strategy-plan.md).
+Two goals, both by **31 December 2026, 11:59 PM IST**:
+
+1. Every team has a track (ML, or SWE with a theme), so judges can be assigned.
+2. **Every participant** verifies and syncs on Discord. This step is compulsory and is the same in every email.
+
+**The rule:** in a team, only the leader gets the email and passes it on. Not in a team, the person gets it.
+
+The reasons behind the order are in [notification-and-judging-strategy-plan.md](notification-and-judging-strategy-plan.md).
 
 **Nothing has been sent yet.**
 
 ## The limit
 
 - Resend's free plan allows **100 emails a day**. It goes back to zero at 00:00 UTC, which is **5:30 AM IST**. A "day" below runs from 5:30 AM to 5:30 AM.
-- We send at most **92** and keep 8 free for password resets and team invites.
+- We use all 100. The portal sends no team invite or password emails, and registration confirmations have stopped because registration is closed.
 - The script checks how much of today's 100 is already used and sends only what fits.
 
 ## Who gets what
@@ -18,23 +25,24 @@ Live numbers from 27 December 2026, 12:15 AM IST. The script counts again on eve
 | :-: | :-- | :-: | :-: | :-- |
 | 1 | Leaders, no track | 15 | 15 | Choose a track |
 | 2 | Leaders on SWE, no theme | 13 | 13 | Choose a theme |
-| 3 | Not in a team | 121 | 117 | Create or join a team |
-| 4 | Teammates, no track | 23 | 22 | Ask their leader to choose |
-| 5 | Teammates on SWE, no theme | 12 | 12 | Ask their leader to choose |
-| | **Total** | **184** | **179** | |
+| 3 | Not in a team | 120 | 116 | Create or join a team |
+| 4 | Leaders, already chosen | 57 | 56 | Get the whole team verified on Discord |
+| | **Total** | **205** | **200** | |
 
-- Leaders go first because only they can choose. Inside each group, full teams come first, then the earliest registrations.
+- The other 98 participants are teammates. They get no email; the leader is asked to share the steps.
+- Leaders who still have to choose go first, because only they can do it. Inside each group, full teams come first, then the earliest registrations.
+- One more person is registered without a team but belongs to the organising team, so the script skips them.
 - Earlier emails to 5 people bounced. The script skips them; contact them another way.
-- The 57 teams that have already chosen get nothing.
 
 ## What is personal in each email
 
 All versions use the design of the portal launch email, with no images.
 
 - **Name, registered email, registration ID and team name.**
-- **The steps**, which differ for each of the five groups above.
-- **Leaders on SWE with no theme** also get a line about their team: full, how many more teammates they can invite, or that going solo is fine.
-- **Discord:** people who are already verified are only asked to run `/sync`. Everyone else gets the steps to join and verify.
+- **The steps**, which differ between the groups above.
+- **Leaders with free seats** also see how many teammates they can add, and are asked to turn off **Open to join requests** if their team is final.
+- **People without a team** are told that having no team by the deadline means disqualification, and that a solo team is fine.
+- **Discord is never shortened.** Everyone gets the same full steps: join, `/verify` and `/sync`, even if they did it before.
 
 ## Day by day
 
@@ -42,19 +50,21 @@ Run it once a day, any time after 5:30 AM IST. 10 AM is a good time.
 
 | Day | What goes out | Emails |
 | :-- | :-- | :-: |
-| 27 Dec | All 28 leaders, then 64 people without a team | 92 |
-| 28 Dec | The other 53 people without a team, then 34 teammates | 87 |
+| 27 Dec | **Batch 1:** all 28 leaders who must choose, then 72 people without a team | 100 |
+| 28 Dec | **Batch 2:** the other 44 people without a team, then 56 leaders who have chosen | 100 |
 | 29 Dec | Nothing. Gives people time to act | 0 |
-| 30 Dec | Last reminder: leaders first, then people without a team | up to 92 |
-| 31 Dec | Last reminder: whoever is left | up to 53 |
+| 30 Dec | Last reminders, leaders first | up to 100 |
+| 31 Dec | Last reminders to whoever is left | up to 44 |
 
-People who have chosen by 30 December drop out by themselves, so the last two days will be smaller. Teammates get one email only. If you start a day late, run the same command each day and the script adjusts.
+It is spread over days only because of Resend's limit of 100 emails a day. Test samples count too: sending yourself the four samples leaves 96 for that day, and the last 4 go out on 29 December.
+
+Only leaders who must choose and people without a team get a last reminder, and they drop out once they have acted. If you start late, run the same command each day and the script adjusts.
 
 ## Commands
 
 Run these from the project folder. They need `.env.local` with the live Supabase and Resend keys.
 
-**1. Send yourself a sample of all five versions** (uses 5 of the day's 100):
+**1. Send yourself a sample of all four versions** (uses 4 of the day's 100):
 
 ```powershell
 node --env-file=.env.local scripts/send-group-reminders.mjs --test-to you@example.com
@@ -66,7 +76,7 @@ node --env-file=.env.local scripts/send-group-reminders.mjs --test-to you@exampl
 node --env-file=.env.local scripts/send-group-reminders.mjs
 ```
 
-**3. Send today's share. The same command on 27, 28, 30 and 31 December:**
+**3. Send today's share. The same command on 27, 28, 30 and 31 December. It picks the right batch by itself:**
 
 ```powershell
 node --env-file=.env.local scripts/send-group-reminders.mjs --send
@@ -83,8 +93,10 @@ node --env-file=.env.local scripts/send-group-reminders.mjs --send --segment no-
 ```
 
 ```powershell
-node --env-file=.env.local scripts/send-group-reminders.mjs --send --segment teammates
+node --env-file=.env.local scripts/send-group-reminders.mjs --send --segment ready
 ```
+
+`ready` means leaders whose team has already chosen.
 
 Add `--limit 20` to any of these to send at most 20.
 

@@ -1,10 +1,10 @@
 /**
- * Track and theme reminders, one email version per group. See docs/email-sending-plan.md.
+ * Track, theme and Discord reminders, one email version per group. See docs/email-sending-plan.md.
  *
  *   node --env-file=.env.local scripts/send-group-reminders.mjs                  show today's plan, send nothing
  *   node --env-file=.env.local scripts/send-group-reminders.mjs --test-to a@b.c  send one sample of each version
  *   node --env-file=.env.local scripts/send-group-reminders.mjs --send           send today's share
- *   ... --segment leaders | no-team | teammates                                  only that part
+ *   ... --segment leaders | no-team | ready                                      only that part
  *   ... --limit 20                                                               at most 20
  *
  * Resend's own history says who already got what and how much of today's quota is
@@ -20,7 +20,7 @@ import {
 } from "../services/templates/track-theme-deadline-reminder.ts";
 
 const DAILY_QUOTA = 100; // Resend free plan, back to zero at 00:00 UTC = 5:30 AM IST
-const KEPT_FREE = 8; // for password resets and team invites
+const SKIP = new Set(["HI27-NS02-NPW5"]); // registered, but part of the organising team
 const LAST_REMINDERS_FROM = "2026-12-30"; // UTC day, so from 5:30 AM IST
 const DEADLINE = new Date("2026-12-31T23:59:59+05:30");
 
@@ -28,7 +28,7 @@ const args = process.argv.slice(2);
 const valueOf = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
 const send = args.includes("--send");
 const testTo = valueOf("--test-to");
-const SEGMENTS = { leaders: /^leader/, "no-team": /^no-team/, teammates: /^member/ };
+const SEGMENTS = { leaders: /^leader-no/, "no-team": /^no-team/, ready: /-ready$/ };
 const segment = args.includes("--segment") ? SEGMENTS[valueOf("--segment")] : /./;
 const limit = args.includes("--limit") ? Number(valueOf("--limit")) : Infinity;
 
@@ -36,7 +36,7 @@ const stop = (message) => {
   console.error(message);
   process.exit(1);
 };
-if (!segment) stop("--segment must be leaders, no-team or teammates.");
+if (!segment) stop("--segment must be leaders, no-team or ready.");
 if (args.includes("--limit") && !(limit > 0)) stop("--limit needs a number above 0.");
 if (args.includes("--test-to") && !testTo?.includes("@")) stop("--test-to needs an email address.");
 
@@ -81,12 +81,11 @@ async function load(table, columns) {
   if (data.length >= 1000) stop(`${table} has 1,000 rows or more, so some would be missed.`);
   return data;
 }
-const [registrations, teams, members, tracks, discord] = await Promise.all([
+const [registrations, teams, members, tracks] = await Promise.all([
   load("registrations", "id, registration_id, full_name, email, created_at"),
   load("teams", "id, name, track_id, dev_theme, max_members"),
   load("team_members", "team_id, registration_row_id, role"),
   load("tracks", "id, slug"),
-  load("discord_links", "registration_row_id, verified_at"),
 ]);
 
 // ---- What Resend already sent ----
@@ -119,14 +118,13 @@ for (let after; ; ) {
 }
 
 const people = findPeople(
-  registrations,
+  registrations.filter((person) => !SKIP.has(person.registration_id)),
   teams,
   members,
-  new Set(tracks.filter((track) => track.slug === "swe").map((track) => track.id)),
-  new Set(discord.filter((link) => link.verified_at).map((link) => Number(link.registration_row_id)))
+  new Set(tracks.filter((track) => track.slug === "swe").map((track) => track.id))
 );
 const queue = buildQueue(people, sent, blocked, today, today >= LAST_REMINDERS_FROM).filter((person) => segment.test(person.group));
-const room = Math.max(0, DAILY_QUOTA - KEPT_FREE - usedToday);
+const room = Math.max(0, DAILY_QUOTA - usedToday);
 const batch = queue.slice(0, Math.min(room, limit));
 
 const countIn = (list, group) => list.filter((person) => person.group === group).length;
@@ -134,11 +132,11 @@ console.table(
   Object.fromEntries(
     REMINDER_GROUPS.map((group) => [
       group,
-      { "still to choose": countIn(people, group), waiting: countIn(queue, group), "this run": countIn(batch, group) },
+      { people: countIn(people, group), waiting: countIn(queue, group), "this run": countIn(batch, group) },
     ])
   )
 );
-console.log(`Resend today: ${usedToday} of ${DAILY_QUOTA} used, ${KEPT_FREE} kept free for the portal.`);
+console.log(`Resend today: ${usedToday} of ${DAILY_QUOTA} used.`);
 console.log(`Skipped because mail to them bounced before: ${people.filter((person) => blocked.has(person.email)).length}`);
 console.log(`This run: ${batch.length}. Left for later: ${queue.length - batch.length}.`);
 

@@ -65,7 +65,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - Real links live only in Supabase. Never commit, log or send them to the browser, except to the person who claimed one. `/admin` shows only the last characters.
 
 - **Group reminder emails (`scripts/send-group-reminders.mjs`):**
-  - Sends one version per group, at most 92 a day (Resend's free limit is 100, reset at 5:30 AM IST). How to run it: `docs/email-sending-plan.md`.
+  - Sends one version per group, at most 100 a day (Resend's free limit, reset at 5:30 AM IST). How to run it: `docs/email-sending-plan.md`.
   - It finds out who already got an email by its subject in Resend's history, so never change the subjects while a round is being sent.
   - No images in email templates: they break in the delivered email.
 

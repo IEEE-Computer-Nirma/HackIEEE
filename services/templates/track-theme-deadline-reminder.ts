@@ -1,10 +1,5 @@
-/** Who the email is for. Each group gets its own opening and steps, in the design of the portal launch email. */
-export type ReminderGroup =
-  | "leader-no-track"
-  | "leader-no-theme"
-  | "no-team"
-  | "member-no-track"
-  | "member-no-theme";
+/** Who the email is for: team leaders, and people without a team. Teammates hear it from their leader. Each group gets its own opening and steps, in the design of the portal launch email. */
+export type ReminderGroup = "leader-no-track" | "leader-no-theme" | "leader-ready" | "no-team";
 
 export interface TrackThemeDeadlineEmailData {
   name: string;
@@ -15,8 +10,6 @@ export interface TrackThemeDeadlineEmailData {
   /** How many people the team has and how many it can still take. */
   teamSize?: number;
   openSeats?: number;
-  /** Already verified on Discord, so the email only asks for /sync. */
-  discordVerified?: boolean;
   /** The second and last email, sent just before the deadline. */
   lastReminder?: boolean;
 }
@@ -32,8 +25,7 @@ const SUBJECTS: Record<ReminderGroup, string> = {
   "leader-no-track": "Action Required: Choose Your Team's Track by 31 Dec",
   "leader-no-theme": "Action Required: Choose Your Team's SWE Theme by 31 Dec",
   "no-team": "Action Required: Create or Join a Team by 31 Dec",
-  "member-no-track": "Your Team Has No Track Yet: Decide by 31 Dec",
-  "member-no-theme": "Your Team Has No SWE Theme Yet: Decide by 31 Dec",
+  "leader-ready": "Action Required: Verify and Sync on Discord by 31 Dec",
 };
 
 export const REMINDER_GROUPS = Object.keys(SUBJECTS) as ReminderGroup[];
@@ -65,21 +57,26 @@ const THEMES = [
 const THEME_LIST = THEMES.map((theme) => `&bull; ${theme}`).join("<br>");
 const TRACK_CHOICE = `&bull; ${brief("ml", "ML Challenge", "#f8cf96")}: one Kaggle competition. The Team Leader's Kaggle username is required.<br>&bull; <strong>SWE (Software Engineering)</strong> with one theme: ${THEMES[0]}, ${THEMES[1]} or ${THEMES[2]}.`;
 
-function seatNote(teamSize: number, openSeats: number): string {
-  if (openSeats <= 0) return "Your team is already full, so the theme is the only choice left.";
-  const seats = `${openSeats} more ${openSeats === 1 ? "teammate" : "teammates"}`;
-  return teamSize <= 1
-    ? `You can compete solo, or invite up to ${seats} from the portal.`
-    : `You can also invite up to ${seats} from the portal.`;
-}
-
 interface Step {
   title: string;
   body: string;
 }
 
+/** Leaders with free seats are asked to show whether their team is final, so we can count finished teams. */
+function finalTeamStep(teamSize: number, openSeats: number): Step[] {
+  if (openSeats <= 0) return [];
+  const now = teamSize <= 1 ? "going solo" : teamSize === 2 ? "a duo" : "a trio";
+  const seats = `${openSeats} more ${openSeats === 1 ? "teammate" : "teammates"}`;
+  return [
+    {
+      title: "Tell Us If Your Team Is Final",
+      body: `You are <strong>${now}</strong>, which is fine. You can also add up to ${seats}. Use the <strong>Open to join requests</strong> switch in <a href="${PORTAL_URL}/team" style="${LINK}">My Team</a>:<br>&bull; <strong>Looking for teammates?</strong> Keep it on, so people can find your team.<br>&bull; <strong>Team final?</strong> Turn it off, so we know your team is complete.`,
+    },
+  ];
+}
+
 /** Everything that differs between the groups. Text is HTML; `team` and `email` arrive escaped. */
-function groupContent(group: ReminderGroup, team: string, email: string, seats: string) {
+function groupContent(group: ReminderGroup, team: string, email: string, finalTeam: Step[]) {
   const signIn: Step = {
     title: "Sign In to the Participant Portal",
     body: `Visit <a href="${PORTAL_URL}" style="${LINK}">${PORTAL_URL}</a> and sign in using your registered email (<strong>${email}</strong>) with Google or your account password.`,
@@ -89,43 +86,37 @@ function groupContent(group: ReminderGroup, team: string, email: string, seats: 
       return {
         label: "Track Selection",
         opening: `Your team ${team} has not chosen a track yet. Only you, as the Team Leader, can choose it. We need it to assign the right judges.`,
-        steps: [signIn, { title: "Choose Your Track", body: `Open <strong>Tracks</strong> and choose one:<br>${TRACK_CHOICE}` }],
+        steps: [signIn, { title: "Choose Your Track", body: `Open <strong>Tracks</strong> and choose one:<br>${TRACK_CHOICE}` }, ...finalTeam],
         cta: { label: "Choose Track", href: TRACKS_URL },
       };
     case "leader-no-theme":
       return {
         label: "SWE Theme Selection",
         opening: `Your team ${team} is on the SWE track, which now has three themes. Only you, as the Team Leader, can choose one. We need it to assign the right judges.`,
-        steps: [signIn, { title: "Choose Your SWE Theme", body: `Open <strong>Tracks</strong> and choose one:<br>${THEME_LIST}<br>${seats}` }],
+        steps: [signIn, { title: "Choose Your SWE Theme", body: `Open <strong>Tracks</strong> and choose one:<br>${THEME_LIST}` }, ...finalTeam],
         cta: { label: "Choose Theme", href: TRACKS_URL },
       };
     case "no-team":
       return {
         label: "Team Formation",
-        opening: "You are registered, but you are not in a team yet. You need a team and a track to take part, and going solo is fine.",
+        opening:
+          "You are registered, but you are not in a team yet. <strong>Everyone must have a team on the portal, even if you take part alone.</strong> We judge teams, so anyone without a team by the deadline will be disqualified.",
         steps: [
           signIn,
           {
-            title: "Create or Join a Team (1 to 4 Members)",
-            body: "Create a team (solo participants create a 1-member team) or send a join request to an open team.",
+            title: "Create or Join a Team (Mandatory)",
+            body: "You can be solo, a duo, a trio or a full team of four.<br>&bull; <strong>Going solo?</strong> Create a team with only yourself in it, and turn off <strong>Open to join requests</strong>.<br>&bull; <strong>Want teammates?</strong> Create a team and invite them, or send a join request to an open team.",
           },
           { title: "Choose Your Track", body: `The Team Leader chooses one under <strong>Tracks</strong>:<br>${TRACK_CHOICE}` },
         ],
         cta: { label: "Open Portal", href: PORTAL_URL },
       };
-    case "member-no-track":
+    case "leader-ready":
       return {
-        label: "Track Selection",
-        opening: `Your team ${team} has not chosen a track yet. Only your Team Leader can choose it, so please decide together and remind them.`,
-        steps: [{ title: "Decide Your Track Together", body: `Pick one, then ask your Team Leader to choose it under <strong>Tracks</strong>:<br>${TRACK_CHOICE}` }],
-        cta: { label: "View Tracks", href: TRACKS_URL },
-      };
-    case "member-no-theme":
-      return {
-        label: "SWE Theme Selection",
-        opening: `Your team ${team} is on the SWE track, which now has three themes. Only your Team Leader can choose one, so please decide together and remind them.`,
-        steps: [{ title: "Decide Your SWE Theme Together", body: `Pick one, then ask your Team Leader to choose it under <strong>Tracks</strong>:<br>${THEME_LIST}` }],
-        cta: { label: "View Themes", href: TRACKS_URL },
+        label: "Discord Verification",
+        opening: `Your team ${team} has already chosen its track. Thank you! Every participant must also verify and sync on Discord, so please make sure your whole team has done it.`,
+        steps: [signIn, ...finalTeam],
+        cta: { label: "Open Portal", href: PORTAL_URL },
       };
   }
 }
@@ -152,7 +143,6 @@ export function renderTrackThemeDeadlineEmail({
   teamName = "",
   teamSize = 1,
   openSeats = 0,
-  discordVerified = false,
   lastReminder = false,
 }: TrackThemeDeadlineEmailData) {
   const subject = reminderSubject(group, lastReminder);
@@ -160,20 +150,17 @@ export function renderTrackThemeDeadlineEmail({
     group,
     `<strong>${escapeHtml(teamName)}</strong>`,
     escapeHtml(email),
-    seatNote(teamSize, openSeats)
+    finalTeamStep(teamSize, openSeats)
   );
   const discordLink = `<a href="${DISCORD_URL}" style="${LINK}">${DISCORD_URL}</a>`;
   const steps: Step[] = [
     ...content.steps,
-    discordVerified
-      ? {
-          title: "Update Your Discord Role",
-          body: `You are already verified. Once your team has chosen, run ${code("/sync")} in ${code("#general")} on Discord to get your track role.`,
-        }
-      : {
-          title: "Join &amp; Verify on Discord (Mandatory)",
-          body: `Join ${discordLink}, click <strong>Link Discord</strong> in your Portal Overview to get a one-time code, and run ${code("/verify")} in ${code("#verify")}. Run ${code("/sync")} in ${code("#general")} whenever you update your team or track.`,
-        },
+    // The same for everyone, verified or not: the organisers want nobody to miss it.
+    // Teammates get no email, so their leader passes it on.
+    {
+      title: "Join, Verify &amp; Sync on Discord (Mandatory)",
+      body: `This is compulsory for every participant.${teamSize > 1 ? " Only you get this email, so please <strong>share these steps with your teammates</strong>." : ""}<br>&bull; Join ${discordLink}.<br>&bull; Click <strong>Link Discord</strong> in your Portal Overview to get a one-time code, and run ${code("/verify")} in ${code("#verify")}.<br>&bull; Run ${code("/sync")} in ${code("#general")} to get your track role, and again whenever your team or track changes.`,
+    },
   ];
   const support = `Need help with your team, track or Discord? Ask in ${code("#portal-support")} on Discord or email <a href="mailto:deep@computer.org" style="${LINK} font-weight: 500;">deep@computer.org</a>. Portal walkthrough and updates: <a href="${YOUTUBE_URL}" style="${LINK}">our YouTube channel</a>.`;
   const stepRows = steps
@@ -305,8 +292,8 @@ export function renderTrackThemeDeadlineEmail({
               </table>
               <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="display: inline-table; margin: 0 4px 10px;">
                 <tr>
-                  <td bgcolor="#2a1f14" style="border-radius: 9999px; background-color: #2a1f14; text-align: center;">
-                    <a href="${YOUTUBE_URL}" target="_blank" rel="noopener noreferrer" style="display: inline-block; white-space: nowrap; padding: 13px 22px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #f8cf96; text-decoration: none; border-radius: 9999px;">
+                  <td bgcolor="#ff0033" style="border-radius: 9999px; background-color: #ff0033; text-align: center;">
+                    <a href="${YOUTUBE_URL}" target="_blank" rel="noopener noreferrer" style="display: inline-block; white-space: nowrap; padding: 13px 22px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #ffffff; text-decoration: none; border-radius: 9999px;">
                       YouTube &rarr;
                     </a>
                   </td>
