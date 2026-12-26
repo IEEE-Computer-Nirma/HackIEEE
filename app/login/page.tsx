@@ -4,12 +4,25 @@ import React, { useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/app/lib/supabase/client";
-import { ArrowRight, Lock, Mail, ShieldAlert, CheckCircle2, ArrowLeft, KeyRound } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Lock,
+  LogIn,
+  Mail,
+  ShieldAlert,
+} from "lucide-react";
 import { useAuthNav } from "@/app/components/AuthProvider";
+import { FIELD_CLASS } from "@/app/components/portal/form-styles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { cn } from "@/lib/utils";
 
 function GoogleIcon() {
   return (
@@ -42,6 +55,7 @@ function LoginFormContent() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(
@@ -103,6 +117,8 @@ function LoginFormContent() {
       setLoading(false);
     }
   };
+
+  const PasswordToggleIcon = showPassword ? EyeOff : Eye;
 
   return (
     <div className="w-full max-w-6xl mx-auto">
@@ -167,127 +183,142 @@ function LoginFormContent() {
 
         {/* Right Sign-In Card */}
         <section className="lg:col-span-6 w-full max-w-md mx-auto lg:ml-auto lg:mr-0">
-          <div className="rounded-2xl border border-[#f8cf96]/22 bg-[#1a140e] p-1.5 shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
-              <div className="rounded-[calc(1rem-0.375rem)] border border-[#f8cf96]/12 bg-[#120d09] p-5 sm:p-6 space-y-3.5">
-                <div className="flex items-start justify-between gap-3 pb-2.5 border-b border-[#f8cf96]/12">
-                <div className="space-y-0.5">
-                  <h2 className="text-2xl font-semibold tracking-tight text-[#f3e6cf]">
-                    Sign In
-                  </h2>
-                  <p className="text-xs text-[#f3e6cf]/65">
-                    Use your registered Google account or portal password.
-                  </p>
-                </div>
-                <span className="rounded-md border border-[#f8cf96]/20 bg-[#1a140e] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[#f8cf96]">
-                  2027 Edition
-                </span>
-              </div>
-
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleGoogleSignIn}
-              disabled={googleLoading || loading}
-              className="w-full h-10 border-[#f8cf96]/20 bg-[#18110c] text-[#f3e6cf] hover:bg-[#221911] hover:border-[#f8cf96]/40 hover:text-[#f8cf96]"
-            >
-              <GoogleIcon />
-              <span>{googleLoading ? "Opening Google..." : "Continue with Google"}</span>
-            </Button>
-
-            <div className="relative flex items-center justify-center py-0.5">
-              <div className="w-full border-t border-[#f8cf96]/14" />
-              <span className="absolute bg-[#120d09] px-3 text-[10px] uppercase font-mono tracking-[0.18em] text-[#f3e6cf]/50">
-                Or Email &amp; Password
+          <div className="overflow-hidden rounded-2xl border border-border bg-card">
+            <div className="flex items-start gap-3.5 px-5 pt-5 sm:px-6 sm:pt-6">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#f8cf96]/30 bg-[#f8cf96]/10 text-[#f8cf96]">
+                <LogIn className="h-[18px] w-[18px]" aria-hidden="true" />
               </span>
-            </div>
-
-            {errorMessage && (
-              <Alert variant="destructive">
-                <ShieldAlert className="h-4 w-4" />
-                <AlertTitle>Sign-In Failed</AlertTitle>
-                <AlertDescription>{errorMessage}</AlertDescription>
-              </Alert>
-            )}
-
-            {successMessage && (
-              <Alert className="border-[#f8cf96]/30 bg-[#1d150e] text-[#f3e6cf]">
-                <CheckCircle2 className="h-4 w-4 text-[#f8cf96]" />
-                <AlertTitle>Success</AlertTitle>
-                <AlertDescription>{successMessage}</AlertDescription>
-              </Alert>
-            )}
-
-            <form onSubmit={handlePasswordSignIn} className="space-y-3">
-              <div className="space-y-1">
-                <Label htmlFor="login-email" className="text-xs text-[#f3e6cf]/85">
-                  Registered Email Address
-                </Label>
-                <div className="relative">
-                  <Mail className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#f3e6cf]/45 pointer-events-none" />
-                  <Input
-                    id="login-email"
-                    type="email"
-                    required
-                    placeholder="you@nirmauni.ac.in"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="h-9 pl-9 bg-[#0b0906] border-[#f8cf96]/18 text-[#f3e6cf] placeholder:text-[#f3e6cf]/35"
-                  />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2.5">
+                  <h2 className="text-lg font-semibold leading-6 tracking-tight text-foreground">Sign In</h2>
+                  <span className="whitespace-nowrap rounded-md border border-[#3d301f] bg-[#130d09] px-2 py-0.5 font-mono text-[11px] text-[#f8cf96]">
+                    2027 Edition
+                  </span>
                 </div>
-              </div>
-
-              <div className="space-y-1">
-                <Label htmlFor="login-password" className="text-xs text-[#f3e6cf]/85">
-                  Password
-                </Label>
-                <div className="relative">
-                  <Lock className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#f3e6cf]/45 pointer-events-none" />
-                  <Input
-                    id="login-password"
-                    type="password"
-                    required
-                    placeholder="Enter your password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="h-9 pl-9 bg-[#0b0906] border-[#f8cf96]/18 text-[#f3e6cf] placeholder:text-[#f3e6cf]/35"
-                  />
-                </div>
-              </div>
-
-              <Button
-                type="submit"
-                disabled={loading || googleLoading}
-                className="w-full h-9 bg-[#f8cf96] text-[#1d130a] hover:bg-[#fad9ad] font-semibold"
-              >
-                <span>{loading ? "Signing In..." : "Sign In to Portal"}</span>
-                {!loading && <ArrowRight className="h-4 w-4" />}
-              </Button>
-            </form>
-
-            <div className="rounded-lg border border-[#f8cf96]/14 bg-[#18110c] px-3 py-2 text-xs">
-              <div className="flex items-start gap-2 text-[#f3e6cf]/78">
-                <KeyRound className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[#e2822f]" />
-                <p className="leading-snug">
-                  <strong className="text-[#f3e6cf]">Forgot or first-time password?</strong>{" "}
-                  External reset emails are disabled.{" "}
-                  <button
-                    type="button"
-                    onClick={handleGoogleSignIn}
-                    disabled={googleLoading || loading}
-                    className="font-medium text-[#f8cf96] hover:underline cursor-pointer"
-                  >
-                    Sign in with Google →
-                  </button>{" "}
-                  and update your password anytime inside Profile Settings.
+                <p className="mt-1 text-balance text-[13px] leading-relaxed text-[#bfa988]">
+                  Use your registered Google account or portal password.
                 </p>
               </div>
             </div>
 
-            <p className="text-center text-xs text-[#f3e6cf]/60 pt-2.5 border-t border-[#f8cf96]/12">
+            <div className="space-y-5 p-5 sm:p-6">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleGoogleSignIn}
+                disabled={googleLoading || loading}
+                className="h-11 w-full gap-2.5 rounded-lg bg-[#130d09] shadow-none hover:bg-[#1f160e]"
+              >
+                <GoogleIcon />
+                <span>{googleLoading ? "Opening Google..." : "Continue with Google"}</span>
+              </Button>
+
+              <div className="flex items-center gap-3 text-xs text-[#a08e70]">
+                <span className="h-px flex-1 bg-border" />
+                Or Email &amp; Password
+                <span className="h-px flex-1 bg-border" />
+              </div>
+
+              {errorMessage && (
+                <Alert variant="destructive">
+                  <ShieldAlert className="h-4 w-4" />
+                  <AlertTitle>Sign-In Failed</AlertTitle>
+                  <AlertDescription>{errorMessage}</AlertDescription>
+                </Alert>
+              )}
+
+              {successMessage && (
+                <Alert className="border-[#8fcf9a]/30 bg-[#8fcf9a]/10 text-foreground">
+                  <CheckCircle2 className="h-4 w-4 !text-[#8fcf9a]" />
+                  <AlertTitle>Success</AlertTitle>
+                  <AlertDescription>{successMessage}</AlertDescription>
+                </Alert>
+              )}
+
+              <form onSubmit={handlePasswordSignIn} className="space-y-4">
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="login-email" className="text-[13px] font-medium text-[#d9c7a8]">
+                    Registered Email Address
+                  </Label>
+                  <div className="relative">
+                    <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8f7f66]" />
+                    <Input
+                      id="login-email"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      placeholder="you@nirmauni.ac.in"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className={cn(FIELD_CLASS, "h-11 pl-9 placeholder:text-[#8f7f66]")}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="login-password" className="text-[13px] font-medium text-[#d9c7a8]">
+                    Password
+                  </Label>
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8f7f66]" />
+                    <Input
+                      id="login-password"
+                      type={showPassword ? "text" : "password"}
+                      required
+                      autoComplete="current-password"
+                      placeholder="Enter your password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className={cn(FIELD_CLASS, "h-11 pl-9 pr-11 placeholder:text-[#8f7f66]")}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label="Show password"
+                      aria-pressed={showPassword}
+                      className="absolute right-1 top-1 flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-[#8f7f66] hover:bg-[#1d150e] hover:text-[#f8cf96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <PasswordToggleIcon className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                <Button
+                  type="submit"
+                  disabled={loading || googleLoading}
+                  className="h-11 w-full rounded-lg font-semibold shadow-none"
+                >
+                  <span>{loading ? "Signing In..." : "Sign In to Portal"}</span>
+                  {!loading && <ArrowRight className="h-4 w-4" />}
+                </Button>
+              </form>
+
+              <div className="flex items-start gap-3 rounded-xl border border-[#3d301f] bg-[#130d09] px-4 py-3.5">
+                <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-[#e2822f]" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-foreground">Forgot or first-time password?</p>
+                  <p className="mt-0.5 text-pretty text-xs leading-relaxed text-[#bfa988]">
+                    External reset emails are disabled.{" "}
+                    <button
+                      type="button"
+                      onClick={handleGoogleSignIn}
+                      disabled={googleLoading || loading}
+                      className="cursor-pointer font-medium text-[#f8cf96] hover:underline"
+                    >
+                      Sign in with Google
+                      <ArrowRight className="ml-1 inline h-3 w-3" aria-hidden="true" />
+                    </button>{" "}
+                    and update your password anytime inside Profile Settings.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <p className="text-balance border-t border-border bg-[#130d09] px-5 py-4 text-center text-[13px] text-[#bfa988] sm:px-6">
               {registrationOpen ? (
                 <>
                   Haven&apos;t registered yet?{" "}
-                  <Link href="/register" className="text-[#f8cf96] hover:underline font-medium">
+                  <Link href="/register" className="font-medium text-[#f8cf96] hover:underline">
                     Register for HackIEEE 2027
                   </Link>
                 </>
@@ -295,7 +326,6 @@ function LoginFormContent() {
                 <span>Registration for HackIEEE 2027 is currently closed.</span>
               )}
             </p>
-            </div>
           </div>
         </section>
       </div>
