@@ -9,7 +9,7 @@ export default function Faq() {
     <section id="faq" className="relative scroll-mt-4 px-5 py-24 md:px-8 md:py-36">
       <div className="mx-auto w-full max-w-6xl">
         <div className="reveal">
-          <p className="eyebrow">05 — FAQ</p>
+          <p className="eyebrow">06 — FAQ</p>
           <h2 className="section-title mt-5 max-[450px]:text-[calc((100vw-2.5rem)/10.9)]!">Frequently asked questions</h2>
         </div>
 

@@ -1,6 +1,8 @@
 @import "tailwindcss";
 /* ---break---                        */
 @custom-variant dark (&:is(.dark *));
+/* A laptop screen: wide enough for the desktop layout, but short. */
+@custom-variant laptop (@media (min-width: 768px) and (max-height: 1000px));
 @source "../app";
 @source "../components";
 
@@ -265,6 +267,10 @@ body::after {
   color: var(--text-2);
 }
 @media (min-width: 768px) {
+  /* A laptop is wide but short, so height caps the size as well. */
+  .section-title {
+    font-size: min(clamp(2.1rem, 1.2rem + 4.2vw, 4.4rem), 8.4svh);
+  }
   .section-lead {
     font-size: 1.25rem;
   }
@@ -785,6 +791,191 @@ svg.lucide * {
   }
 }
 
+/* ── Prize pool ───────────────────────────────────────────── */
+/* PrizeSand.tsx draws the numbers in sand over the text laid out here. This
+   first block is the still version: what shows with reduced motion, no
+   scripting or no WebGL. The media query below stacks the three sets of
+   numbers in one place and hands them to the canvas. */
+.prize-scene {
+  position: relative;
+}
+.prize-head {
+  padding: 6rem 1.25rem 0;
+}
+.prize-stage {
+  position: relative;
+  padding-top: 3.5rem;
+}
+.prize-beat {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 74.5rem;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+}
+.prize-beat--tracks {
+  display: none;
+}
+.prize-beat--places {
+  margin-top: 4rem;
+}
+.prize-num {
+  width: fit-content;
+  /* Pulls the dollar sign's side bearing out to the text edge. */
+  margin-left: -0.09em;
+  font-family: var(--font-dune), sans-serif;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--sand);
+}
+.prize-total .prize-num {
+  font-size: min(30cqw, 36svh);
+}
+.prize-total .prize-caption {
+  margin-top: 1.5rem;
+}
+.prize-cols {
+  display: grid;
+  gap: 3rem;
+}
+.prize-beat--tracks .prize-num {
+  font-size: min(27cqw, 17svh);
+}
+.prize-beat--tracks .prize-caption {
+  margin-top: 0.9rem;
+}
+.prize-track {
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.prize-track span {
+  margin-left: 0.35em;
+  color: var(--text-3);
+}
+.prize-place {
+  display: grid;
+  grid-template-columns: 62cqw 1fr;
+  align-items: center;
+  margin-top: 1.1rem;
+}
+.prize-place .prize-num {
+  font-size: min(17.5cqw, 10.5svh);
+}
+.prize-place [data-place="runner-up"] {
+  font-size: min(15cqw, 9svh);
+}
+.prize-place__label {
+  font-size: 1rem;
+  font-weight: 500;
+}
+.prize-place__label span {
+  display: block;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+@media (min-width: 768px) {
+  .prize-head {
+    padding: clamp(5rem, 13svh, 9rem) 2rem 0;
+  }
+  .prize-beat {
+    max-width: 76rem;
+    padding-inline: 2rem;
+  }
+  .prize-cols {
+    grid-template-columns: 1fr 1fr;
+    gap: 6cqw;
+  }
+  .prize-beat--tracks .prize-num {
+    font-size: min(14cqw, 26svh);
+  }
+  .prize-beat--tracks .prize-caption {
+    margin-top: 1.5rem;
+  }
+  .prize-track {
+    font-size: 1.5rem;
+  }
+  .prize-place {
+    display: block;
+    margin-top: min(1.75rem, 2.8svh);
+  }
+  .prize-place + .prize-place {
+    margin-top: min(3rem, 4.6svh);
+  }
+  .prize-place .prize-num {
+    font-size: min(13.4cqw, 16.5svh);
+  }
+  .prize-place [data-place="runner-up"] {
+    font-size: min(11cqw, 13.5svh);
+  }
+  .prize-place__label {
+    margin-top: 0.35rem;
+    font-size: 1.125rem;
+  }
+  .prize-place__label span {
+    display: inline;
+    font-size: inherit;
+    margin-left: 0.3em;
+  }
+}
+
+/* Keep in step with MOTION_QUERY in PrizeSand.tsx. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .prize-canvas {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .prize-scene:not([data-static]) .prize-head {
+    position: relative;
+  }
+  /* The stage is as tall as the tallest set, so nothing below it moves. */
+  .prize-scene:not([data-static]) .prize-stage {
+    display: grid;
+    align-items: center;
+    padding-block: clamp(1.75rem, 5svh, 3.5rem);
+  }
+  .prize-scene:not([data-static]) .prize-beat {
+    display: block;
+    grid-area: 1 / 1;
+    min-width: 0;
+    margin-block: 0;
+  }
+  .prize-scene:not([data-static]) .prize-num {
+    color: transparent;
+  }
+  .prize-scene:not([data-static]) .prize-caption {
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.3s, transform 0.3s;
+  }
+  .prize-stage[data-beat="1"] [data-beat="1"] .prize-caption,
+  .prize-stage[data-beat="2"] [data-beat="2"] .prize-caption,
+  .prize-stage[data-beat="3"] [data-beat="3"] .prize-caption {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: opacity 0.7s, transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+.prize-credits {
+  font-size: clamp(1.9rem, 1.1rem + 3vw, 3.6rem);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+.prize-credits__logo {
+  display: inline-block;
+  width: auto;
+  height: 0.92em;
+  margin-right: 0.08em;
+  vertical-align: -0.13em;
+}
+
 /* ── Top bar + Pill nav ───────────────────────────────────── */
 .topbar {
   position: fixed;
@@ -810,7 +1001,8 @@ svg.lucide * {
   transform: translateY(-110%);
   opacity: 0;
 }
-@media (min-width: 768px) {
+/* Below this the badge, five links and two buttons do not fit on one row. */
+@media (min-width: 1024px) {
   .topbar {
     display: grid;
     grid-template-columns: 1fr auto 1fr;

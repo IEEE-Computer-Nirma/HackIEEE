@@ -54,8 +54,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - Match Kaggle rows only by verified Kaggle IDs (`buildLeaderboard` in `app/lib/kaggle-leaderboard.ts`), never by team name, and never return Kaggle usernames in leaderboard entries.
   - Cities and states are typed by hand. Group them through `normalizeCity` / `resolveIndianState` in `app/lib/regions.ts` (add new misspellings there); never rewrite `public.registrations`.
 
-- **Prizes in the FAQ:**
-  - The FAQ says nothing about prizes until the organisers confirm the prize pool. Do not add a prize question before then.
+- **Prizes:**
+  - Prize money and Kiro credit amounts live only in `app/data/prizes.ts`. The home page section, the FAQ, the terms and both `llms` files are written from it, and every total is added up from there.
 
 - **Kiro credit links:**
   - Any registered participant can claim one link on the portal Overview, first come first served. There is no special rule for organisers; do not add one.

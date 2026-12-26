@@ -1,7 +1,8 @@
 import { CONTACT_EMAIL } from "@/app/data/contact";
-import { EVENT } from "@/app/data/event";
+import { EVENT, KIRO_VALID_UNTIL, KIRO_WINDOW } from "@/app/data/event";
 import { FAQ_META, FAQ_SECTIONS, FAQ_TITLE } from "@/app/data/faq";
 import { CHAPTER_URL, INSTAGRAM_URL, LINKEDIN_URL } from "@/app/data/links";
+import { PARTICIPANT_CREDITS, PLACES, PRIZE_TRACKS, TOTAL_POOL, TRACK_POOL } from "@/app/data/prizes";
 import { TERMS_META, TERMS_SECTIONS, TERMS_TITLE } from "@/app/data/terms";
 import { WIKI_TRACKS } from "@/app/data/wiki";
 import type { WikiBullet, WikiMetaItem, WikiRef, WikiSection } from "@/app/data/wiki-types";
@@ -42,6 +43,18 @@ const documentBlocks = (title: string, path: string, meta: WikiMetaItem[], secti
 /** Blocks with an empty line between them, and plain spaces. */
 const toMarkdown = (blocks: string[]) => `${blocks.filter(Boolean).join("\n\n").replace(/\u00a0/g, " ")}\n`;
 
+const PRIZES = [
+  "## Prizes",
+  [
+    `- Total prize pool: $${TOTAL_POOL} across ${PRIZE_TRACKS.length} tracks`,
+    ...PRIZE_TRACKS.map(({ name }) => `- ${name}: $${TRACK_POOL}`),
+    ...PLACES.map(
+      ({ label, amount, credits }) => `- ${label} in each track: $${amount}, plus ${credits} Kiro credits per team member`,
+    ),
+    `- Every participant: ${PARTICIPANT_CREDITS} Kiro credits, claimed in the participants portal ${KIRO_WINDOW}, first come, first served, and valid until ${KIRO_VALID_UNTIL}`,
+  ].join("\n"),
+];
+
 const INTRO = ["# hackieee 2027", `> ${EVENT.summary}`];
 
 /** /llms.txt: the key facts and where to read more. */
@@ -64,6 +77,7 @@ export const llmsIndex = () =>
     WIKI_TRACKS.map(
       ({ slug, title, track, summary }) => `- ${link({ label: title, href: `/wiki/${slug}` })} (${track}): ${summary}`,
     ).join("\n"),
+    ...PRIZES,
     "## Optional",
     [
       `- ${link({ label: "Full text", href: "/llms-full.txt" })}: the FAQ, every track brief and the terms in one file`,
@@ -78,6 +92,7 @@ export const llmsFull = () =>
   toMarkdown([
     ...INTRO,
     `Website: ${SITE_URL}`,
+    ...PRIZES,
     ...documentBlocks(FAQ_TITLE, "/faq", FAQ_META, FAQ_SECTIONS),
     ...WIKI_TRACKS.flatMap(({ slug, title, meta, sections }) =>
       documentBlocks(title, `/wiki/${slug}`, meta, sections),

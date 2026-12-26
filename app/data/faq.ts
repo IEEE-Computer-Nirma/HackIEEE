@@ -1,6 +1,7 @@
 import { CONTACT_EMAIL } from "./contact";
-import { EVENT } from "./event";
+import { EVENT, KIRO_WINDOW } from "./event";
 import { INSTAGRAM_URL } from "./links";
+import { PARTICIPANT_CREDITS, PLACES, TOTAL_POOL, TRACK_POOL } from "./prizes";
 import { REGISTRATION_CLOSES_LABEL } from "./registration-deadline";
 import { WIKI_TRACKS, terms } from "./wiki";
 import type { WikiMetaItem, WikiSection } from "./wiki-types";
@@ -8,7 +9,7 @@ import type { WikiMetaItem, WikiSection } from "./wiki-types";
 export const FAQ_TITLE = "HackIEEE 2027: frequently asked questions";
 
 /** Change this when an answer changes. The page and the sitemap both show it. */
-export const FAQ_UPDATED = "2026-12-25";
+export const FAQ_UPDATED = "2026-12-26";
 
 const UPDATED_LABEL = new Date(FAQ_UPDATED).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
 
@@ -21,10 +22,7 @@ export const FAQ_META: WikiMetaItem[] = [
   { label: "Last updated", value: UPDATED_LABEL },
 ];
 
-/**
- * Every answer repeats what the terms, the briefs or the portal say, and links there.
- * No prize question until the organisers confirm the prize pool.
- */
+/** Every answer repeats what the terms, the briefs or the portal say, and links there. */
 export const FAQ_SECTIONS: WikiSection[] = [
   {
     id: "what-is-hackieee",
@@ -119,6 +117,24 @@ export const FAQ_SECTIONS: WikiSection[] = [
       {
         lead: "Machine Learning Track:",
         text: "the final private leaderboard on Kaggle decides, once the organisers have checked that the code reproduces the result.",
+      },
+    ],
+  },
+  {
+    id: "prizes",
+    title: "What are the prizes?",
+    refs: terms("2.4", "5.1"),
+    paragraphs: [
+      `The prize pool is $${TOTAL_POOL}: $${TRACK_POOL} for the Machine Learning Track and $${TRACK_POOL} for the Development Track, which covers all three themes.`,
+    ],
+    bullets: [
+      ...PLACES.map(({ label, amount, credits }) => ({
+        lead: `${label} in each track:`,
+        text: `$${amount}, plus ${credits} Kiro credits per team member.`,
+      })),
+      {
+        lead: "Every participant:",
+        text: `${PARTICIPANT_CREDITS} Kiro credits, claimed in the participants portal ${KIRO_WINDOW}, first come, first served.`,
       },
     ],
   },

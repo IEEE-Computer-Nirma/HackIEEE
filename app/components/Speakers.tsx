@@ -41,7 +41,7 @@ export default function Speakers() {
 
       <div className="relative z-10 mx-auto w-full max-w-6xl">
         <div className="reveal mx-auto max-w-3xl md:text-center">
-          <p className="eyebrow">04 — Speakers</p>
+          <p className="eyebrow">05 — Speakers</p>
           <h2 className="section-title mt-5">Meet the Speakers</h2>
           <p className="section-lead mt-6 md:mx-auto">
             Talks and workshops from people building in the field. The line-up is coming soon.

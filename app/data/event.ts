@@ -12,3 +12,5 @@ export const EVENT = {
 /** The Kiro links stop working when 9 January ends in India, so claiming stops at the same moment. */
 export const KIRO_CLOSES_AT = "2027-01-10T00:00:00+05:30";
 export const KIRO_DEADLINE = "9 January, 11:59 PM IST";
+export const KIRO_WINDOW = "from 2 to 9 January";
+export const KIRO_VALID_UNTIL = "28 February 2027";

@@ -5,7 +5,7 @@ import { absoluteUrl } from "./lib/seo";
 
 /* The day each page's content last changed. Search engines ignore the dates of a
    sitemap that says everything changed today. */
-const UPDATED = { home: "2026-12-25", terms: "2026-12-25", wiki: "2026-12-24" };
+const UPDATED = { home: "2026-12-26", terms: "2026-12-26", wiki: "2026-12-24" };
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
