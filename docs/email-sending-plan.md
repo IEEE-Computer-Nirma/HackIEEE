@@ -9,7 +9,51 @@ Two goals, both by **31 December 2026, 11:59 PM IST**:
 
 The reasons behind the order are in [notification-and-judging-strategy-plan.md](notification-and-judging-strategy-plan.md).
 
-**Nothing has been sent yet.**
+## Start here (for Ridham)
+
+The script is [scripts/send-group-reminders.mjs](../scripts/send-group-reminders.mjs). Run everything from the project folder.
+
+**1. Get the latest code** (once):
+
+```powershell
+git pull origin main
+```
+
+```powershell
+npm install
+```
+
+You need Node 22.18 or newer (check with `node -v`) and `.env.local` with the live Supabase and Resend keys. Ask Priyansh for them privately; never put them on GitHub.
+
+**2. See who gets an email now.** This sends nothing. Before batch 1, "This run" should say about 100:
+
+```powershell
+npm run mail:plan
+```
+
+**3. Send batch 1:** 28 leaders who must choose, then 72 people without a team.
+
+```powershell
+npm run mail:send
+```
+
+**4. Send batch 2 after the next 5:30 AM IST:** 44 people without a team, then 56 leaders who have chosen. It is the same command, because the script knows who already got an email:
+
+```powershell
+npm run mail:send
+```
+
+**5. Send the last reminders on 30 and 31 December,** once each day, after 5:30 AM IST. Same command again:
+
+```powershell
+npm run mail:send
+```
+
+To see the emails in your own inbox first, use your own address here. This uses 4 of the day's 100, so 4 people move from batch 1 or 2 to the next day:
+
+```powershell
+npm run mail:test you@example.com
+```
 
 ## The limit
 
@@ -60,29 +104,9 @@ It is spread over days only because of Resend's limit of 100 emails a day. Test 
 
 Only leaders who must choose and people without a team get a last reminder, and they drop out once they have acted. If you start late, run the same command each day and the script adjusts.
 
-## Commands
+## Send to one group only
 
-Run these from the project folder. They need `.env.local` with the live Supabase and Resend keys.
-
-**1. Send yourself a sample of all four versions** (uses 4 of the day's 100):
-
-```powershell
-node --env-file=.env.local scripts/send-group-reminders.mjs --test-to you@example.com
-```
-
-**2. See today's plan. This sends nothing:**
-
-```powershell
-node --env-file=.env.local scripts/send-group-reminders.mjs
-```
-
-**3. Send today's share. The same command on 27, 28, 30 and 31 December. It picks the right batch by itself:**
-
-```powershell
-node --env-file=.env.local scripts/send-group-reminders.mjs --send
-```
-
-**Send to one part only.** The daily limit still applies:
+Not needed for the two batches. The daily limit still applies:
 
 ```powershell
 node --env-file=.env.local scripts/send-group-reminders.mjs --send --segment leaders
@@ -116,7 +140,7 @@ Add `--limit 20` to any of these to send at most 20.
 
 | File | What it does |
 | :-- | :-- |
-| `services/templates/track-theme-deadline-reminder.ts` | The email: design and the text for each group |
-| `services/reminder-queue.ts` | Who is in which group, and in what order |
-| `scripts/send-group-reminders.mjs` | Reads live data, respects the limit, sends |
-| `tests/unit/reminder-queue.test.ts` | Checks the order, no repeats, and safe names |
+| [services/templates/track-theme-deadline-reminder.ts](../services/templates/track-theme-deadline-reminder.ts) | The email: design and the text for each group |
+| [services/reminder-queue.ts](../services/reminder-queue.ts) | Who is in which group, and in what order |
+| [scripts/send-group-reminders.mjs](../scripts/send-group-reminders.mjs) | Reads live data, respects the limit, sends |
+| [tests/unit/reminder-queue.test.ts](../tests/unit/reminder-queue.test.ts) | Checks the order, no repeats, and safe names |

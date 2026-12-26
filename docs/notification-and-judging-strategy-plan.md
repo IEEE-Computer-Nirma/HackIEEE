@@ -1,5 +1,7 @@
 # Implementation Plan: Priority-Ordered Participant & Team Notification Strategy (For Judge Allocation)
 
+> This is the original plan. What was built, and the commands to run, are in **[email-sending-plan.md](email-sending-plan.md)**.
+
 ## Goal Description
 You need accurate track and theme headcounts (`ML` vs `SWE/healthcare`, `SWE/sustainability`, `SWE/fintech`) **as soon as possible** to finalize judge panels, while staying under Resend's **100 emails/day** free-tier limit.
 

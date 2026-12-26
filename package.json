@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "mail:plan": "node --no-warnings --env-file=.env.local scripts/send-group-reminders.mjs",
+    "mail:test": "node --no-warnings --env-file=.env.local scripts/send-group-reminders.mjs --test-to",
+    "mail:send": "node --no-warnings --env-file=.env.local scripts/send-group-reminders.mjs --send"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.15",
