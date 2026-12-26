@@ -709,9 +709,12 @@ export function startSand(scene: HTMLElement, stage: HTMLElement, mount: HTMLEle
   canvas.addEventListener("webglcontextlost", onContextLost);
 
   const prepare = async () => {
-    // The shapes are read from the display font, so it has to be in first.
+    // The shapes are read from the display font, so it has to be in first. Ask
+    // for that one alone: the spare behind it is Arial, which Android does not
+    // have, and a missing font fails the whole wait.
     const sample = numbers("total")[0];
-    await document.fonts.load(`64px ${getComputedStyle(sample).fontFamily}`, sample.textContent ?? "");
+    const [family] = getComputedStyle(sample).fontFamily.split(",");
+    await document.fonts.load(`64px ${family}`, sample.textContent ?? "");
     if (disposed) return;
     await breathe();
     if (disposed) return;
@@ -728,7 +731,10 @@ export function startSand(scene: HTMLElement, stage: HTMLElement, mount: HTMLEle
     inView.observe(stage);
     resize.observe(scene);
   };
-  prepare();
+  // If the sand cannot start, show the plain numbers rather than nothing.
+  prepare().catch(() => {
+    if (!disposed) scene.dataset.static = "";
+  });
 
   return () => {
     disposed = true;
