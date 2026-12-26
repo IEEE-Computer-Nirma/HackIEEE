@@ -10,8 +10,6 @@ export interface TrackThemeDeadlineEmailData {
   /** How many people the team has and how many it can still take. */
   teamSize?: number;
   openSeats?: number;
-  /** The second and last email, sent just before the deadline. */
-  lastReminder?: boolean;
 }
 
 // Always the live site: these emails are sent from a laptop, where the env may say localhost.
@@ -30,9 +28,9 @@ const SUBJECTS: Record<ReminderGroup, string> = {
 
 export const REMINDER_GROUPS = Object.keys(SUBJECTS) as ReminderGroup[];
 
-/** The sending script recognises sent emails by subject, so keep it the same for everyone in a group. */
-export function reminderSubject(group: ReminderGroup, lastReminder = false): string {
-  return `${lastReminder ? "Last Reminder: " : ""}${SUBJECTS[group]} | HackIEEE 2027`;
+/** The batch scripts recognise sent emails by subject, so keep it the same for everyone in a group. */
+export function reminderSubject(group: ReminderGroup): string {
+  return `${SUBJECTS[group]} | HackIEEE 2027`;
 }
 
 function escapeHtml(raw: string): string {
@@ -143,9 +141,8 @@ export function renderTrackThemeDeadlineEmail({
   teamName = "",
   teamSize = 1,
   openSeats = 0,
-  lastReminder = false,
 }: TrackThemeDeadlineEmailData) {
-  const subject = reminderSubject(group, lastReminder);
+  const subject = reminderSubject(group);
   const content = groupContent(
     group,
     `<strong>${escapeHtml(teamName)}</strong>`,
@@ -198,7 +195,7 @@ export function renderTrackThemeDeadlineEmail({
                 HACKIEEE 2027
               </h1>
               <p style="margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #a49a89;">
-                ${lastReminder ? "Last Reminder &bull; " : ""}${content.label}
+                ${content.label}
               </p>
             </td>
           </tr>
@@ -320,7 +317,7 @@ export function renderTrackThemeDeadlineEmail({
 
   const text = [
     `HACKIEEE 2027 | ${content.label}`,
-    `${lastReminder ? "Last reminder. " : ""}Deadline: 31 December 2026, 11:59 PM IST`,
+    `Deadline: 31 December 2026, 11:59 PM IST`,
     `Registration ID: ${registrationId}`,
     ``,
     `Dear ${name},`,

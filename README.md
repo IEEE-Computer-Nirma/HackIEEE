@@ -248,13 +248,10 @@ npm run lint      # Run ESLint
 
 ## 📧 Sending the Reminder Emails
 
-The reminder emails go out in batches of 100 a day. Steps, commands and schedule: **[docs/email-sending-plan.md](docs/email-sending-plan.md)**.
+The reminder emails go out in two batches of 100, one script each. Steps and schedule: **[docs/email-sending-plan.md](docs/email-sending-plan.md)**.
 
-| Command | What it does |
-| :--- | :--- |
-| `npm run mail:plan` | Shows who would get an email now. Sends nothing |
-| `npm run mail:test you@example.com` | Sends the four samples to one inbox |
-| `npm run mail:send` | Sends the next batch to real participants |
+- **Batch 1:** [scripts/send-batch-1.mjs](scripts/send-batch-1.mjs)
+- **Batch 2:** [scripts/send-batch-2.mjs](scripts/send-batch-2.mjs)
 
 ---
 

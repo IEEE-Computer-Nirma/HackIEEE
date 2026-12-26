@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildQueue, findPeople, type SentLog } from "@/services/reminder-queue";
+import { findPeople, pickBatch } from "@/services/reminder-queue";
 import {
   REMINDER_GROUPS,
   reminderSubject,
@@ -44,24 +44,25 @@ describe("reminder emails", () => {
     expect(people[0]).toMatchObject({ teamSize: 2, openSeats: 2 });
   });
 
-  it("never repeats an email, skips bounced addresses, and reminds once more only on a later day", () => {
-    const sent: SentLog = new Map([
-      ["p3@x.test", { firstDay: "2026-12-27" }],
-      ["p1@x.test", { firstDay: "2026-12-27", last: true }],
-      ["p6@x.test", { firstDay: "2026-12-30" }],
-      ["p4@x.test", { firstDay: "2026-12-27" }],
-      ["p5@x.test", { firstDay: "2026-12-27" }],
-    ]);
-    const ids = (last: boolean, blocked = new Set<string>()) =>
-      buildQueue(people, sent, blocked, "2026-12-30", last).map((p) => `${p.registrationId}${p.lastReminder ? " last" : ""}`);
-    expect(ids(false)).toEqual(["R7"]);
-    expect(ids(true)).toEqual(["R7", "R3 last"]);
-    expect(ids(true, new Set(["p3@x.test"]))).toEqual(["R7"]);
+  it("splits people into batch 1 and batch 2, and never emails anyone twice", () => {
+    const many = Array.from({ length: 200 }, (_, i) => ({ ...people[0], email: `n${i}@x.test` }));
+    const none = new Set<string>();
+    const first = pickBatch(1, many, none, none);
+    const second = pickBatch(2, many, none, none);
+    expect([first.length, second.length]).toEqual([100, 100]);
+    expect(new Set([...first, ...second].map((p) => p.email)).size).toBe(200);
+
+    const half = new Set(first.slice(0, 60).map((p) => p.email));
+    expect(pickBatch(1, many, half, none).map((p) => p.email)).toEqual(first.slice(60).map((p) => p.email));
+
+    const all = new Set(first.map((p) => p.email));
+    expect(pickBatch(1, many, all, none)).toEqual([]);
+    expect(pickBatch(2, many, all, none)).toEqual(second);
+    expect(pickBatch(2, many, all, new Set([second[0].email])).length).toBe(99);
   });
 
-  it("tells first and last emails apart by subject, asks everyone for Discord, and escapes names", () => {
-    const first = new Set(REMINDER_GROUPS.map((g) => reminderSubject(g)));
-    expect(REMINDER_GROUPS.some((g) => first.has(reminderSubject(g, true)))).toBe(false);
+  it("gives each group its own subject, asks everyone for Discord, and escapes names", () => {
+    expect(new Set(REMINDER_GROUPS.map(reminderSubject)).size).toBe(REMINDER_GROUPS.length);
     for (const group of REMINDER_GROUPS) {
       const email = renderTrackThemeDeadlineEmail({ name: "P", email: "a@x.test", registrationId: "R1", group });
       for (const word of ["/verify", "/sync", "compulsory for every participant"]) expect(email.html).toContain(word);

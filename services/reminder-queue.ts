@@ -28,8 +28,7 @@ export interface Person {
   teamSize?: number;
   openSeats?: number;
 }
-/** What Resend says this address already got: the UTC day of the first email, and whether the last one went out. */
-export type SentLog = Map<string, { firstDay?: string; last?: boolean }>;
+export const BATCH_SIZE = 100;
 
 /** Most useful for the judge count first: leaders are the only ones who can choose. */
 const PRIORITY: ReminderGroup[] = [
@@ -38,9 +37,6 @@ const PRIORITY: ReminderGroup[] = [
   "no-team",
   "leader-ready",
 ];
-/** Only people who can still act on a choice are reminded twice. */
-const REMINDED_TWICE: ReminderGroup[] = ["leader-no-track", "leader-no-theme", "no-team"];
-
 /** Every team leader and everyone without a team, most important first. Teammates are left out. */
 export function findPeople(
   registrations: Registration[],
@@ -88,22 +84,12 @@ export function findPeople(
     .map((entry) => entry.person);
 }
 
-/** Who gets an email now: first emails, then (once `lastReminders` is on) second ones, never two on one day. */
-export function buildQueue(
-  people: Person[],
-  sent: SentLog,
-  blocked: Set<string>,
-  today: string,
-  lastReminders: boolean
-): (Person & { lastReminder: boolean })[] {
-  const reachable = people.filter((p) => !blocked.has(p.email));
-  const first = reachable.filter((p) => !sent.has(p.email)).map((p) => ({ ...p, lastReminder: false }));
-  if (!lastReminders) return first;
-  const second = reachable
-    .filter((p) => {
-      const log = sent.get(p.email);
-      return REMINDED_TWICE.includes(p.group) && log && !log.last && log.firstDay !== today;
-    })
-    .map((p) => ({ ...p, lastReminder: true }));
-  return [...first, ...second];
+/**
+ * Who is still waiting in a batch. Batch 1 is the first 100 people, batch 2 is everyone after them.
+ * Nobody who already got the email is picked again.
+ */
+export function pickBatch(batch: 1 | 2, people: Person[], sent: Set<string>, blocked: Set<string>): Person[] {
+  const waiting = people.filter((person) => !sent.has(person.email) && !blocked.has(person.email));
+  const leftInFirst = Math.max(0, BATCH_SIZE - sent.size);
+  return batch === 1 ? waiting.slice(0, leftInFirst) : waiting.slice(leftInFirst);
 }

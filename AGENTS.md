@@ -64,9 +64,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - Links are handed out only by the `claim_kiro_link` RPC. A link counts as used once `claimed_at` is set, so never clear it. The function locks the person, then takes a free link with `FOR UPDATE SKIP LOCKED`: do not split it into separate queries, or two people can get the same link.
   - Real links live only in Supabase. Never commit, log or send them to the browser, except to the person who claimed one. `/admin` shows only the last characters.
 
-- **Group reminder emails (`scripts/send-group-reminders.mjs`):**
-  - Sends one version per group, at most 100 a day (Resend's free limit, reset at 5:30 AM IST). How to run it: `docs/email-sending-plan.md`.
-  - It finds out who already got an email by its subject in Resend's history, so never change the subjects while a round is being sent.
+- **Group reminder emails (`scripts/send-batch-1.mjs`, `scripts/send-batch-2.mjs`):**
+  - Two batches of 100, one version per group (Resend's free limit is 100 a day, reset at 5:30 AM IST). How to run it: `docs/email-sending-plan.md`.
+  - It finds out who already got an email by its subject in Resend's history, so never change the subjects while the batches are being sent.
   - No images in email templates: they break in the delivered email.
 
 - **Environment-Variable Flag Resolution (`app/flags.ts`):**
