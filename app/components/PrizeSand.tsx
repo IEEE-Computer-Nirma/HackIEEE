@@ -117,7 +117,7 @@ export default function PrizeSand({ children }: { children: ReactNode }) {
                       {dollars(place.amount)}
                     </p>
                     <p className="prize-caption prize-place__label">
-                      {place.label} <span>+ Kiro credits</span>
+                      {place.label} <span>+ {place.credits} Kiro credits per member</span>
                     </p>
                   </div>
                 ))}

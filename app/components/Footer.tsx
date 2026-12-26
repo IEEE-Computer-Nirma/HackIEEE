@@ -2,9 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Mail, Phone, MapPin, Copy, CircleCheck, ArrowUpRight } from "lucide-react";
+import { Mail, Phone, MapPin, Copy, CircleCheck, ArrowUpRight, Globe } from "lucide-react";
 import SmoothLink from "./SmoothLink";
-import { CONTACT_EMAIL } from "../data/contact";
+import { CONTACT_EMAIL, CONTACT_PHONE } from "../data/contact";
+import { CHAPTER_URL, INSTAGRAM_URL, LINKEDIN_URL, YOUTUBE_URL } from "@/app/data/links";
+
+const WebsiteIcon = () => <Globe size={16} strokeWidth={1.5} aria-hidden="true" />;
 
 const InstagramIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -22,19 +25,28 @@ const LinkedinIcon = () => (
   </svg>
 );
 
+const YoutubeIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="2" y="5" width="20" height="14" rx="4" />
+    <path d="m10 9 5 3-5 3z" />
+  </svg>
+);
+
 const eventLinks = [
   { label: "About", href: "/#about" },
   { label: "Tracks", href: "/#tracks" },
   { label: "Timeline", href: "/#timeline" },
+  { label: "Track Wiki", href: "/wiki" },
+  { label: "FAQ", href: "/faq" },
   { label: "Terms & Conditions", href: "/terms" },
 ];
 
-const socials = [
-  { label: "CS Instagram", href: "https://www.instagram.com/ieee.cs.sbnu/", icon: InstagramIcon },
-  { label: "CS LinkedIn", href: "https://www.linkedin.com/company/ieee-computer-nirma-university/", icon: LinkedinIcon },
+const csLinks = [
+  { label: "CS Website", href: CHAPTER_URL, icon: WebsiteIcon },
+  { label: "CS Instagram", href: INSTAGRAM_URL, icon: InstagramIcon },
+  { label: "CS LinkedIn", href: LINKEDIN_URL, icon: LinkedinIcon },
+  { label: "CS YouTube", href: YOUTUBE_URL, icon: YoutubeIcon },
 ];
-
-const PHONE = "+919265641668";
 
 export default function Footer({ blackSurface = false }: { blackSurface?: boolean }) {
   const [copiedText, setCopiedText] = useState<string | null>(null);
@@ -91,7 +103,7 @@ export default function Footer({ blackSurface = false }: { blackSurface?: boolea
 
           <div className="grid grid-cols-2 gap-10 sm:grid-cols-3 lg:col-span-8 lg:justify-items-end">
             <div>
-              <h4 className={heading}>Event</h4>
+              <h3 className={heading}>Event</h3>
               <ul className="space-y-3">
                 {eventLinks.map((l) => (
                   <li key={l.label}>
@@ -104,9 +116,9 @@ export default function Footer({ blackSurface = false }: { blackSurface?: boolea
             </div>
 
             <div>
-              <h4 className={heading}>Socials</h4>
+              <h3 className={heading}>IEEE CS</h3>
               <ul className="space-y-3">
-                {socials.map((s) => {
+                {csLinks.map((s) => {
                   const Icon = s.icon;
                   return (
                     <li key={s.label}>
@@ -121,7 +133,7 @@ export default function Footer({ blackSurface = false }: { blackSurface?: boolea
             </div>
 
             <div className="col-span-2 sm:col-span-1 sm:max-w-xs">
-              <h4 className={heading}>Reach us</h4>
+              <h3 className={heading}>Reach us</h3>
               <div className="flex flex-col gap-4">
                 <button
                   onClick={() => copyToClipboard(CONTACT_EMAIL, "Email")}
@@ -132,7 +144,7 @@ export default function Footer({ blackSurface = false }: { blackSurface?: boolea
                   <Copy size={13} className="ml-auto text-ink-3 opacity-60 transition-opacity group-hover:opacity-100" />
                 </button>
                 <button
-                  onClick={() => copyToClipboard(PHONE, "Phone number")}
+                  onClick={() => copyToClipboard(CONTACT_PHONE, "Phone number")}
                   className="group flex items-center gap-2.5 text-left text-[0.95rem] font-medium text-ink transition-colors hover:text-spice"
                 >
                   <Phone size={17} strokeWidth={1.6} className="shrink-0 text-spice" />

@@ -4,6 +4,7 @@ import Image from "next/image";
 import SmoothLink from "./SmoothLink";
 import GhostFibers from "./GhostFibers";
 import DuneEdge from "./DuneEdge";
+import { EVENT } from "@/app/data/event";
 
 const features = [
   {
@@ -83,8 +84,7 @@ export default async function About() {
             What is <span className="text-spice lowercase">hackieee</span>?
           </h2>
           <p className="section-lead mt-6">
-            More than a hackathon — it&apos;s a launchpad for the next generation of innovators, builders, and
-            changemakers.
+            {EVENT.summary}
           </p>
         </div>
 
@@ -134,7 +134,7 @@ export default async function About() {
             Organised by
             <span className="h-px w-10 bg-line-strong md:w-20" />
           </h3>
-          <div className="org-logos mt-8 flex flex-col items-center justify-center gap-10 md:flex-row md:items-end md:gap-14 lg:gap-20">
+          <div className="org-logos mt-8 grid grid-cols-1 items-center justify-items-center gap-10 md:grid-cols-3 md:items-end md:gap-8 lg:gap-12">
             <div className="org-item org-item--syp flex flex-col items-center gap-4 text-center">
               <div className="org-syp-wrap">
                 <Image
@@ -153,7 +153,7 @@ export default async function About() {
               href="https://ieee-computer-nirma.github.io/"
               target="_blank"
               rel="noopener noreferrer"
-              className="org-item flex flex-col items-center gap-5 text-center"
+              className="org-item flex flex-col items-center gap-4 text-center"
             >
               {/* Full lockup; the day theme swaps in the dark-text version. */}
               <Image
@@ -210,18 +210,18 @@ export default async function About() {
             >
               {/* Full lockup; the day theme swaps in the dark-text version. */}
               <Image
-                src="/organisers/ieee-sb-nirma-dark.png"
+                src="/organisers/ieee-sb-nirma-dark.svg"
                 alt="IEEE Student Branch at Nirma University"
-                width={576}
-                height={154}
+                width={583}
+                height={155}
                 unoptimized
                 className="org-logo org-logo--night"
               />
               <Image
-                src="/organisers/ieee-sb-nirma.png"
+                src="/organisers/ieee-sb-nirma.svg"
                 alt="IEEE Student Branch at Nirma University"
-                width={576}
-                height={154}
+                width={583}
+                height={155}
                 unoptimized
                 className="org-logo org-logo--day"
               />

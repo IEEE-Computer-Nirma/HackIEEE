@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
     ]);
 
     if (isRegisterTarget && !regOpen) {
-      return NextResponse.redirect(`${origin}/`);
+      return NextResponse.redirect(`${origin}/register`);
     }
 
     if (isLoginTarget && !logOpen) {

@@ -1112,6 +1112,8 @@ const GhostFibers = ({
       window.removeEventListener('pointerdown', onPointerDown);
       document.documentElement.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
+      // Browsers allow only a few contexts at once. (Still connected: React's dev remount.)
+      if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();
       gl.deleteVertexArray(vao);
       [scene, ...chain].forEach(target => {
         if (target.texture) gl.deleteTexture(target.texture);

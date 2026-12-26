@@ -1,32 +1,12 @@
-export interface TermsMetaItem {
-  label: string;
-  value: string;
-  href?: string;
-}
+import { TRACK_BRIEFS } from "./dev-themes";
+import { PARTICIPANT_CREDITS, PLACES } from "./prizes";
+import type { WikiMetaItem, WikiSection } from "./wiki-types";
 
-export interface TermsBullet {
-  lead?: string;
-  text: string;
-}
+const [WINNER, RUNNER_UP] = PLACES;
 
-export interface TermsClause {
-  id: string;
-  number: string;
-  title: string;
-  paragraphs?: string[];
-  bullets?: TermsBullet[];
-  callout?: boolean;
-}
+export const TERMS_TITLE = "HackIEEE 2027 — Official Rules, Governance & Prize Terms";
 
-export interface TermsSection {
-  id: string;
-  number: string;
-  shortTitle: string;
-  title: string;
-  clauses: TermsClause[];
-}
-
-export const TERMS_META: TermsMetaItem[] = [
+export const TERMS_META: WikiMetaItem[] = [
   {
     label: "Event Website",
     value: "https://hack.ieeenirma.org/",
@@ -48,7 +28,7 @@ export const TERMS_META: TermsMetaItem[] = [
   },
 ];
 
-export const TERMS_SECTIONS: TermsSection[] = [
+export const TERMS_SECTIONS: WikiSection[] = [
   {
     id: "section-1",
     number: "01",
@@ -64,7 +44,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
         ],
       },
       {
-        id: "1.2",
+        id: "1-2",
         number: "1.2",
         title: "Co-Host & Program Partner",
         paragraphs: [
@@ -72,7 +52,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
         ],
       },
       {
-        id: "1.3",
+        id: "1-3",
         number: "1.3",
         title: "Grant Funding Source",
         paragraphs: [
@@ -80,7 +60,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
         ],
       },
       {
-        id: "1.4",
+        id: "1-4",
         number: "1.4",
         title: "Nirma University Institutional Independence Disclaimer",
         callout: true,
@@ -108,6 +88,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
         id: "2-2",
         number: "2.2",
         title: "Machine Learning (ML) Track (Hosted on Kaggle)",
+        refs: [{ label: "HackIEEE ML Challenge brief", href: TRACK_BRIEFS.ml }],
         bullets: [
           {
             text: "Teams must register on the official Kaggle competition portal using valid participant credentials.",
@@ -143,8 +124,19 @@ export const TERMS_SECTIONS: TermsSection[] = [
         id: "2-4",
         number: "2.4",
         title: "Platform & Compute Credits",
+        refs: [{ label: "5.1 Prize Structure", href: "/terms#5-1" }],
         paragraphs: [
-          "Kiro computational credits provided to participants are subject to availability, per-team allocation caps, and Kiro's standard terms of service.",
+          `Each registered participant can claim one code worth ${PARTICIPANT_CREDITS} Kiro credits in the participants portal, first come, first served. Kiro credits are subject to availability and Kiro's standard terms of service.`,
+        ],
+        bullets: [
+          {
+            lead: "How to redeem:",
+            text: "Open kiro.dev/redeem/ followed by your code, signed in with the same account you use in Kiro. Personal sign-ins such as Google or GitHub work.",
+          },
+          {
+            lead: "Dates:",
+            text: "Codes can be redeemed from January 2 to January 9, 2027. The credits are valid until February 28, 2027.",
+          },
         ],
       },
     ],
@@ -160,7 +152,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
         number: "3.1",
         title: "Global Participation",
         paragraphs: [
-          "Open to students, developers, and innovators worldwide across all proficiency levels.",
+          "Open to students worldwide who are interested in development and innovation, across all proficiency levels.",
         ],
       },
       {
@@ -236,7 +228,13 @@ export const TERMS_SECTIONS: TermsSection[] = [
         title: "Prize Structure",
         paragraphs: [
           "Prizes and/or partner credits will be awarded to the top-performing teams (1st and 2nd Place) in both the ML Competition Track and the Software Engineering (Dev) Track, as announced on the official event website (https://hack.ieeenirma.org/).",
+          "In each track, the top two teams also receive Kiro credits, on top of the credits every participant can claim. The codes are issued after the winners are announced on January 4, 2027.",
         ],
+        bullets: [
+          { lead: "1st Place:", text: `${WINNER.credits} Kiro credits per team member.` },
+          { lead: "2nd Place:", text: `${RUNNER_UP.credits} Kiro credits per team member.` },
+        ],
+        refs: [{ label: "2.4 Platform & Compute Credits", href: "/terms#2-4" }],
       },
       {
         id: "5-2",

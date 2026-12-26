@@ -1,12 +1,6 @@
-import { isRegistrationOpen } from "@/app/flags";
-import { notFound, redirect } from "next/navigation";
+import { permanentRedirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
-export default async function RegistrationAliasPage() {
-  const active = await isRegistrationOpen();
-  if (!active) {
-    notFound();
-  }
-  redirect("/register");
+/** Old address. /register shows the form, or the closed page. */
+export default function RegistrationAliasPage() {
+  permanentRedirect("/register");
 }

@@ -145,7 +145,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: "HackIEEE registrations are currently closed. Please check back later.",
+        error: "Registrations for HackIEEE 2027 have closed.",
       },
       { status: 404 }
     );

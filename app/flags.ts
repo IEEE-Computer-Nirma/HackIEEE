@@ -1,6 +1,3 @@
-import { flag } from "flags/next";
-import { vercelAdapter } from "@flags-sdk/vercel";
-import { cookies } from "next/headers";
 import {
   resolveSubmissionWindowState,
   type SubmissionWindowState,
@@ -8,53 +5,8 @@ import {
 
 export type AuthNavMode = "registration_only" | "both" | "login_only" | "none";
 
-// Cache Vercel Flag evaluations for 2 minutes per warm instance (bypassed when
-// Vercel Toolbar overrides are active) to stay well within Vercel Free Plan quotas.
-const FLAG_CACHE_TTL_MS = 120_000;
-let cachedAuthNavMode: { value: AuthNavMode; expiresAt: number } | null = null;
-let pendingAuthNavMode: Promise<AuthNavMode> | null = null;
-let cachedPortalStage: { value: PortalStage; expiresAt: number } | null = null;
-let pendingPortalStage: Promise<PortalStage> | null = null;
-
-async function hasVercelFlagOverrideCookie(): Promise<boolean> {
-  try {
-    const cookieStore = await cookies();
-    return Boolean(cookieStore.get("vercel-flag-overrides")?.value);
-  } catch {
-    return false;
-  }
-}
-
 export async function getAuthNavMode(): Promise<AuthNavMode> {
-  const hasOverride = await hasVercelFlagOverrideCookie();
-  if (!hasOverride && cachedAuthNavMode && Date.now() < cachedAuthNavMode.expiresAt) {
-    return cachedAuthNavMode.value;
-  }
-
-  if (!hasOverride && pendingAuthNavMode) {
-    return pendingAuthNavMode;
-  }
-
-  const work = (async (): Promise<AuthNavMode> => {
-    try {
-      const value = await authNavMode();
-      if (!hasOverride) {
-        cachedAuthNavMode = { value, expiresAt: Date.now() + FLAG_CACHE_TTL_MS };
-      }
-      return value;
-    } catch {
-      const fallback = getFallbackAuthNavMode();
-      if (!hasOverride) {
-        cachedAuthNavMode = { value: fallback, expiresAt: Date.now() + FLAG_CACHE_TTL_MS };
-      }
-      return fallback;
-    }
-  })().finally(() => {
-    if (!hasOverride) pendingAuthNavMode = null;
-  });
-
-  if (!hasOverride) pendingAuthNavMode = work;
-  return work;
+  return getFallbackAuthNavMode();
 }
 
 /**
@@ -101,29 +53,7 @@ export async function isLoginOpen(): Promise<boolean> {
   return mode === "login_only" || mode === "both";
 }
 
-/**
- * Vercel Feature Flag: AUTH_NAV_MODE (Type: String)
- * Variants:
- *  - "both": Shows Login on left side, Register on the right corner
- *  - "registration_only": Shows Register button on the right corner
- *  - "login_only": Shows Login button on the right corner
- *  - "none": Shows Contact Us button (Registration & Login closed)
- */
-export const authNavMode = flag<AuthNavMode>({
-  key: "AUTH_NAV_MODE",
-  adapter: vercelAdapter(),
-  description: "Controls navbar buttons and access to /register, /login, and /portal routes.",
-  defaultValue: getFallbackAuthNavMode(),
-  options: [
-    { value: "both", label: "Both Login & Register" },
-    { value: "registration_only", label: "Registration Only" },
-    { value: "login_only", label: "Login Only" },
-    { value: "none", label: "None (Contact Us Only)" },
-  ],
-});
-
-// ── Consolidated Portal Lifecycle Flag (Single 3-Stage + None String Flag) ──
-// Replaces 7 separate boolean flags to stay well within Vercel Flags free-tier quota.
+// ── Consolidated Portal Lifecycle Flag (Env-Var Driven) ──
 
 export type PortalStage = "team_formation" | "submissions" | "locked" | "none";
 
@@ -161,50 +91,8 @@ export function getFallbackPortalStage(): PortalStage {
   return "team_formation";
 }
 
-export const portalStageFlag = flag<PortalStage>({
-  key: "PORTAL_STAGE",
-  adapter: vercelAdapter(),
-  description:
-    "Controls the active portal lifecycle stage (team_formation, submissions, locked, or none).",
-  defaultValue: getFallbackPortalStage(),
-  options: [
-    { value: "team_formation", label: "Stage 1: Team & Track Formation" },
-    { value: "submissions", label: "Stage 2: Project Submissions Open (Teams Locked)" },
-    { value: "locked", label: "Stage 3: All Locked (Read-Only Receipts)" },
-    { value: "none", label: "None (Portal Actions Closed)" },
-  ],
-});
-
 export async function getPortalStage(): Promise<PortalStage> {
-  const hasOverride = await hasVercelFlagOverrideCookie();
-  if (!hasOverride && cachedPortalStage && Date.now() < cachedPortalStage.expiresAt) {
-    return cachedPortalStage.value;
-  }
-
-  if (!hasOverride && pendingPortalStage) {
-    return pendingPortalStage;
-  }
-
-  const work = (async (): Promise<PortalStage> => {
-    try {
-      const value = await portalStageFlag();
-      if (!hasOverride) {
-        cachedPortalStage = { value, expiresAt: Date.now() + FLAG_CACHE_TTL_MS };
-      }
-      return value;
-    } catch {
-      const fallback = getFallbackPortalStage();
-      if (!hasOverride) {
-        cachedPortalStage = { value: fallback, expiresAt: Date.now() + FLAG_CACHE_TTL_MS };
-      }
-      return fallback;
-    }
-  })().finally(() => {
-    if (!hasOverride) pendingPortalStage = null;
-  });
-
-  if (!hasOverride) pendingPortalStage = work;
-  return work;
+  return getFallbackPortalStage();
 }
 
 export async function isTeamCreationOpen(): Promise<boolean> {

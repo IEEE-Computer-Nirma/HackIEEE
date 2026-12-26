@@ -1,3 +1,5 @@
+import { DEV_THEME_SUMMARIES, TRACK_BRIEFS } from "@/app/data/dev-themes";
+
 /**
  * HackIEEE 2027 — Problem Statement & Portal Timeline Configuration
  * Single source of truth for problem statement launch and submission windows.
@@ -245,6 +247,8 @@ export interface ChallengeTrack {
   domain: string;
   summary: string;
   tags: string[];
+  /** The track's page in the wiki. */
+  brief: string;
   href?: string;
   ctaLabel?: string;
 }
@@ -255,8 +259,8 @@ export const OFFICIAL_CHALLENGE_TRACKS: ChallengeTrack[] = [
     code: "DEV-01",
     title: "Healthcare & Accessibility",
     domain: "Dev Track • Theme 01",
-    summary:
-      "Developing inclusive software and assistive technologies for individuals with differently abled citizens.",
+    summary: DEV_THEME_SUMMARIES.healthcare,
+    brief: TRACK_BRIEFS.healthcare,
     tags: ["Dev Track", "Public GitHub", "YouTube Demo"],
   },
   {
@@ -264,8 +268,8 @@ export const OFFICIAL_CHALLENGE_TRACKS: ChallengeTrack[] = [
     code: "DEV-02",
     title: "Sustainability & CleanTech",
     domain: "Dev Track • Theme 02",
-    summary:
-      "Building analytics tools to audit environmental impact and suggest data-driven decarbonization strategies for businesses.",
+    summary: DEV_THEME_SUMMARIES.sustainability,
+    brief: TRACK_BRIEFS.sustainability,
     tags: ["Dev Track", "Public GitHub", "YouTube Demo"],
   },
   {
@@ -273,8 +277,8 @@ export const OFFICIAL_CHALLENGE_TRACKS: ChallengeTrack[] = [
     code: "DEV-03",
     title: "FinTech & Market Intelligence",
     domain: "Dev Track • Theme 03",
-    summary:
-      "Leveraging AI to analyze market dynamics, track volatility drivers, and uncover anomaly insights in financial markets.",
+    summary: DEV_THEME_SUMMARIES.fintech,
+    brief: TRACK_BRIEFS.fintech,
     tags: ["Dev Track", "Public GitHub", "YouTube Demo"],
   },
   {
@@ -284,6 +288,7 @@ export const OFFICIAL_CHALLENGE_TRACKS: ChallengeTrack[] = [
     domain: "ML Track • Hosted on Kaggle",
     summary:
       "Single unified Machine Learning competition hosted on Kaggle. Train models, submit predictions, and compete on the official leaderboard.",
+    brief: TRACK_BRIEFS.ml,
     tags: ["ML Track", "Kaggle", "Leader Kaggle ID Required"],
     href: "https://www.kaggle.com/competitions/hack-ieee-ml-challenge/overview",
     ctaLabel: "View on Kaggle",

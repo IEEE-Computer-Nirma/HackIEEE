@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireAdmin } from "@/app/lib/admin-auth";
 import { getSupabaseAdminClient } from "@/app/lib/supabase/server";
 import {
   CACHE_KEYS,
@@ -6,8 +7,6 @@ import {
   CACHE_TTLS,
   getCachedActiveTracks,
   getCachedAdminRegistrations,
-  getCachedAdminUser,
-  getCachedAuthUser,
   readThroughCache,
   shouldRunThrottledTask,
 } from "@/app/lib/db-cache";
@@ -16,7 +15,6 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    const authHeader = req.headers.get("authorization");
     const supabaseAdmin = getSupabaseAdminClient();
 
     if (!supabaseAdmin) {
@@ -29,45 +27,10 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // 1. Strict Authentication Verification
-    if (!authHeader?.startsWith("Bearer ")) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Unauthorized: Missing authentication token. Please sign in with Google.",
-        },
-        { status: 401 }
-      );
-    }
-
-    const token = authHeader.replace("Bearer ", "").trim();
-    const { user: verifiedUser, error: userError } = await getCachedAuthUser(token);
-
-    if (userError || !verifiedUser?.email) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "Unauthorized: Invalid or expired session. Please sign in again.",
-        },
-        { status: 401 }
-      );
-    }
-
-    const userEmail = verifiedUser.email.toLowerCase().trim();
-
-    // 2. Cached Whitelist Verification against admin_users table
-    const adminRecord = await getCachedAdminUser(userEmail);
-
-    if (!adminRecord) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: `Access Denied: The account "${userEmail}" is not authorized. You must be in the organizer whitelist.`,
-          userEmail,
-        },
-        { status: 403 }
-      );
-    }
+    // 1. Signed in, and an active organizer
+    const access = await requireAdmin(req);
+    if (!access.ok) return access.response;
+    const { user: verifiedUser, admin: adminRecord } = access;
 
     // Throttled last_login timestamp update (at most once per 15 min per admin)
     void shouldRunThrottledTask(
@@ -82,7 +45,7 @@ export async function GET(req: NextRequest) {
         .then();
     });
 
-    // 3. Query Parameters
+    // 2. Query Parameters
     const url = new URL(req.url);
     const search = url.searchParams.get("search")?.trim().toLowerCase();
     const college = url.searchParams.get("college")?.trim();
@@ -91,7 +54,7 @@ export async function GET(req: NextRequest) {
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : 1000;
     const bypassCache = url.searchParams.get("refresh") === "1";
 
-    // 4. Cached Registrations Roster Read (filters applied in memory)
+    // 3. Cached Registrations Roster Read (filters applied in memory)
     const { registrations: cachedRows, cacheSource, error } =
       await getCachedAdminRegistrations(bypassCache);
 

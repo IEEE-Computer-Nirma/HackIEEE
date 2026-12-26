@@ -68,7 +68,7 @@ export default function Navbar({
   /* Active pill follows the section in view. */
   useEffect(() => {
     if (!isHome) return;
-    const ids = ["top", "about", "tracks", "prizes", "timeline", "speakers", "contact"];
+    const ids = ["top", "about", "tracks", "prizes", "timeline", "speakers", "faq", "contact"];
     const io = new IntersectionObserver(
       (entries) =>
         entries.forEach((e) => {
@@ -89,8 +89,8 @@ export default function Navbar({
     if (toastTimer.current) clearTimeout(toastTimer.current);
   }, []);
 
-  // Suppress landing page topbar on admin, terms, standalone registration & login pages
-  if (pathname?.startsWith("/admin") || pathname === "/terms" || isAuthPage) {
+  // Suppress landing page topbar on admin, terms, FAQ, wiki, standalone registration & login pages
+  if (pathname?.startsWith("/admin") || pathname === "/terms" || pathname === "/faq" || pathname?.startsWith("/wiki") || isAuthPage) {
     return null;
   }
 

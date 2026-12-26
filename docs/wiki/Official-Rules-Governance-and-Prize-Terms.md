@@ -49,7 +49,7 @@ Kiro computational credits provided to participants are subject to availability,
 
 ## **3.1 Global Participation**
 
-Open to students, developers, and innovators worldwide across all proficiency levels.
+Open to students worldwide who are interested in development and innovation, across all proficiency levels.
 
 ## **3.2 Originality & Third-Party Assets**
 

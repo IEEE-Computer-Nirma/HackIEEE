@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
   if (!active) {
     return NextResponse.json(
       {
-        error: "HackIEEE registrations are currently closed.",
+        error: "Registrations for HackIEEE 2027 have closed.",
       },
       { status: 404 }
     );

@@ -27,11 +27,9 @@
 
 ## 🏜️ About
 
-**HackIEEE** is the flagship hackathon jointly organised by three **IEEE Student Chapters at Nirma University**:
+**HackIEEE 2027** is a free 48-hour online hackathon on January 2–4, 2027, organised by the **IEEE Computer Society Student Branch Chapter at Nirma University** in Ahmedabad, India, and co-hosted by **IEEE Computer Society Students and Young Professionals (IEEE CS SYP)** under its TechX initiative.
 
-- **IEEE Computer Society (CS)**
-- **IEEE Intelligent Transportation Systems Society (ITSS)**
-- **IEEE Signal Processing Society (SPS)**
+Website: [hack.ieeenirma.org](https://hack.ieeenirma.org) · [FAQ](https://hack.ieeenirma.org/faq) · [Tracks](https://hack.ieeenirma.org/wiki) · [Terms](https://hack.ieeenirma.org/terms)
 
 This repository contains the landing page — a fully immersive, Dune-inspired web experience built to capture the spirit of the event: innovation under pressure, collaboration across the sands, and the will to build something extraordinary.
 
@@ -107,17 +105,17 @@ All configurable keys and flags are defined in `.env.local.example`. To customiz
 
 ### 2. Feature Flags
 
-Feature flags control site functionality dynamically without requiring code changes. They can be configured in `.env.local` or on Vercel via **Environment Variables** and **Vercel Flags Toolbar**.
+Feature flags control site functionality without code changes. Set them in `.env.local`, or on Vercel under **Environment Variables**. On Vercel, a changed value goes live only after a redeploy.
 
 | Flag / Environment Variable | Default | Description |
 |---|---|---|
 | `AUTH_NAV_MODE` | `"both"` | Master navigation & auth mode flag: `"both"`, `"registration_only"`, `"login_only"`, or `"none"`. |
 | `IS_REGISTRATION_ACTIVE` | `true` | Backward-compatible toggle (`true` ➔ `"both"`, `false` ➔ `"none"`). |
-| `PORTAL_STAGE` | `"team_formation"` | Single Vercel string flag for the portal lifecycle: `"team_formation"` (create/join teams and pick tracks; Submissions shows what to prepare but does not accept entries), `"submissions"` (submissions open; teams and tracks locked), `"locked"` (everything read-only), or `"none"` (all portal actions closed). Locking follows this flag only; the 2 Jan date is shown as the planned schedule and locks nothing by itself. |
+| `PORTAL_STAGE` | `"team_formation"` | Portal lifecycle stage: `"team_formation"` (create/join teams and pick tracks; Submissions shows what to prepare but does not accept entries), `"submissions"` (submissions open; teams and tracks locked), `"locked"` (everything read-only), or `"none"` (all portal actions closed). Locking follows this flag only; the 2 Jan date is shown as the planned schedule and locks nothing by itself. |
 | `SUBMISSION_SCHEDULE_ENABLED` | `false` | When `true`, enforces `SUBMISSION_WINDOW_START`–`SUBMISSION_WINDOW_END` (2–3 Jan 2027 IST). |
 
 > [!IMPORTANT]
-> `PORTAL_STAGE` replaces the legacy `TEAM_CREATION_OPEN`, `TEAM_JOINING_OPEN`, `TEAM_LOCK_ACTIVE`, `TRACK_SELECTION_OPEN`, `SUBMISSION_WINDOW_OPEN` and `SUBMISSION_LOCK_ACTIVE` variables. They are only read when `PORTAL_STAGE` is unset, and then `SUBMISSION_WINDOW_OPEN=true` forces the `"submissions"` stage. Set `PORTAL_STAGE` explicitly (on Vercel as well as in `.env.local`) and delete the legacy variables. Without a Vercel Flags SDK key (`FLAGS`), as on localhost, every flag falls back to its environment variable.
+> `PORTAL_STAGE` replaces the legacy `TEAM_CREATION_OPEN`, `TEAM_JOINING_OPEN`, `TEAM_LOCK_ACTIVE`, `TRACK_SELECTION_OPEN`, `SUBMISSION_WINDOW_OPEN` and `SUBMISSION_LOCK_ACTIVE` variables. They are only read when `PORTAL_STAGE` is unset, and then `SUBMISSION_WINDOW_OPEN=true` forces the `"submissions"` stage. Set `PORTAL_STAGE` explicitly (on Vercel as well as in `.env.local`) and delete the legacy variables.
 
 > [!TIP]
 > For what each stage opens and locks, the steps for running the event, and common mistakes, see **[docs/wiki/Feature-Flags-and-Lifecycle-Playbook.md](docs/wiki/Feature-Flags-and-Lifecycle-Playbook.md)**.
@@ -132,10 +130,11 @@ Feature flags control site functionality dynamically without requiring code chan
   - **Navbar**: Displays **Register** CTA on the right corner.
 - **`"login_only"`**:
   - **Navbar**: Displays **Login** button on the right corner.
+  - **Routes & API**: `/register` shows the "registrations closed" page; `POST /api/register` returns `404`.
 - **`"none"` (Pre-launch / Closed)**:
   - **Navbar**: Displays the **Contact Us** button.
   - **Hero**: Shows **Tracks & Challenges** and **Timeline** action buttons.
-  - **Routes & API**: Direct `/register` and `POST /api/register` return `403 Forbidden`.
+  - **Routes & API**: `/register` shows the "registrations closed" page; `POST /api/register` returns `404`.
 
 ---
 
@@ -143,19 +142,12 @@ Feature flags control site functionality dynamically without requiring code chan
 
 When deploying to Vercel, teammates can toggle the registration system in seconds without touching code:
 
-### Method A: Environment Variables (Recommended)
+### Environment Variables (Vercel Dashboard)
 1. Navigate to your project on the [Vercel Dashboard](https://vercel.com).
 2. Go to **Settings** → **Environment Variables**.
-3. Add or edit:
-   - **Key**: `IS_REGISTRATION_ACTIVE`
-   - **Value**: `true` (to launch registration) or `false` (to close registration)
+3. Add or edit `AUTH_NAV_MODE` (`"both"`, `"registration_only"`, `"login_only"`, or `"none"`) and `PORTAL_STAGE` (`"team_formation"`, `"submissions"`, `"locked"`, or `"none"`).
    - **Target Environments**: Select **Production**, **Preview**, and **Development**.
-4. Redeploy or promote your deployment to apply changes instantly.
-
-### Method B: Vercel Flags Toolbar (Optional)
-The project is integrated with `@flags-sdk/vercel` in `app/flags.ts`.
-- Teammates with Vercel Toolbar access can explore, override, and test flags live on Preview deployments using the toolbar's flag toggle.
-- Set `FLAGS_SECRET` in `.env.local` to securely enable flag exploration locally.
+4. Redeploy or promote your deployment to apply changes.
 
 
 ---
@@ -183,6 +175,7 @@ hackieee/
 > - [`supabase/schema.sql`](supabase/schema.sql): Base table definitions (`registrations`), indexes, and RLS policies.
 > - [`supabase/admin-schema.sql`](supabase/admin-schema.sql): Admin access control table (`admin_users`) and Supabase Realtime publication setup.
 > - [`supabase/kaggle-schema.sql`](supabase/kaggle-schema.sql): `kaggle_links`, the Kaggle IDs participants have proven are theirs. Run it once before the ML leaderboard goes live.
+> - [`supabase/kiro-schema.sql`](supabase/kiro-schema.sql): `kiro_links`, the Kiro credit links and who claimed each one. Run it once, then load the links with query 9 in `queries.sql`. Claiming opens on its own on 2 January 2027 (query 11 changes that) and closes on its own when 9 January ends in India (`KIRO_CLOSES_AT` in `app/data/event.ts`). Never save real links in the repository.
 > - [`supabase/queries.sql`](supabase/queries.sql): Ready-to-run participant inspection, count, and analytics queries for the Supabase SQL Editor.
 >
 > The organizer dashboard validates access against active `admin_users` records. Its Realtime subscriptions also rely on matching active-admin `SELECT` policies and publication entries for registrations, teams, members, invitations, and project submissions.

@@ -47,7 +47,8 @@ export async function checkRateLimit(params: {
     | "check-email"
     | "submission-ping"
     | "submission-save"
-    | "kaggle-verify";
+    | "kaggle-verify"
+    | "kiro-claim";
   identifier: string;
   limit: number;
   windowSeconds: number;

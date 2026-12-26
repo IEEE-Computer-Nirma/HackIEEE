@@ -22,8 +22,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   It supports 4 distinct variants:
   - `"both"`: Both login and registration are enabled (close neither). Routes `/login`, `/register`, `/registration`, and registration APIs are open. Navbar displays `[Login]` and `[Register]`.
   - `"registration_only"`: Only registration is enabled (closes login route). Route `/login` returns custom 404 Not Found. Routes `/register` and `/registration` are open. Navbar displays `[Register]`.
-  - `"login_only"`: Login is enabled (turns off registration route). Routes `/register`, `/registration`, and backend registration APIs return custom 404 Not Found. Route `/login` is open. Navbar displays `[Login]`.
-  - `"none"`: Neither is selected (closes both login and registration routes). Routes `/login`, `/register`, `/registration`, and backend registration APIs return custom 404 Not Found. Navbar displays `[Contact Us]`.
+  - `"login_only"`: Login is enabled (turns off registration route). Routes `/register` and `/registration` show the "registrations closed" page; backend registration APIs return 404. Route `/login` is open. Navbar displays `[Login]`.
+  - `"none"`: Neither is selected (closes both login and registration routes). Route `/login` returns custom 404 Not Found, `/register` and `/registration` show the "registrations closed" page, and backend registration APIs return 404. Navbar displays `[Contact Us]`.
+  - The closed page is `RegistrationClosed.tsx`, rendered by `app/register/layout.tsx`. Do not go back to `notFound()` there.
 
 - **Problem Statement Launch Date:**
   - `NEXT_PUBLIC_PROBLEM_STATEMENT_DATE` (Date string, default: `"2026-12-20T00:00:00+05:30"`):
@@ -38,7 +39,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - KIRO is an official partner, so the Hero TechX badge (`Hero.tsx`) and Navbar "Supported by KIRO" pill (`Navbar.tsx`) are rendered permanently without feature flags.
 
 - **Consolidated Portal Lifecycle Flag (`PORTAL_STAGE`, String):**
-  - Replaces the 7 legacy boolean flags (`TEAM_CREATION_OPEN`, `TEAM_JOINING_OPEN`, `TEAM_LOCK_ACTIVE`, `TRACK_SELECTION_OPEN`, `SUBMISSION_WINDOW_OPEN`, `SUBMISSION_LOCK_ACTIVE`, `SUBMISSION_SCHEDULE_ENABLED`) with a single Vercel string flag to conserve free-tier flag evaluations:
+  - Replaces the 7 legacy boolean flags (`TEAM_CREATION_OPEN`, `TEAM_JOINING_OPEN`, `TEAM_LOCK_ACTIVE`, `TRACK_SELECTION_OPEN`, `SUBMISSION_WINDOW_OPEN`, `SUBMISSION_LOCK_ACTIVE`, `SUBMISSION_SCHEDULE_ENABLED`) with a single environment variable:
     - `"team_formation"` (default): Team creation, joining, and track selection open; submissions closed.
     - `"submissions"`: Project submissions open (`/portal/submissions`); team rosters & tracks locked.
     - `"locked"`: All team, track, and submission actions frozen read-only (receipts & rosters viewable).
@@ -53,9 +54,19 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - Match Kaggle rows only by verified Kaggle IDs (`buildLeaderboard` in `app/lib/kaggle-leaderboard.ts`), never by team name, and never return Kaggle usernames in leaderboard entries.
   - Cities and states are typed by hand. Group them through `normalizeCity` / `resolveIndianState` in `app/lib/regions.ts` (add new misspellings there); never rewrite `public.registrations`.
 
-- **Local Development Fallback Rule:**
-  - `app/flags.ts` must always resolve its `defaultValue` and error catch blocks using `getFallbackAuthNavMode()`.
-  - Never hardcode a static string as `defaultValue` that ignores `process.env.AUTH_NAV_MODE` or `process.env.IS_REGISTRATION_ACTIVE`.
+- **Prizes:**
+  - Prize money and Kiro credit amounts live only in `app/data/prizes.ts`. The home page section, the terms and both `llms` files are written from it, and every total is added up from there.
+  - The FAQ says nothing about prizes until the organisers confirm the prize pool. Do not add a prize question before then.
+
+- **Kiro credit links:**
+  - Any registered participant can claim one link on the portal Overview, first come first served. There is no special rule for organisers; do not add one.
+  - Opens on its own at `portal_config.kiro_opens_at` in Supabase (2 January 2027, 00:00 IST); `NULL` closes it. No Vercel flag. Until then the card is hidden and `claim_kiro_link` refuses claims.
+  - Closes on its own when 9 January 2027 ends in India, because the links stop working then. This is `KIRO_CLOSES_AT` in `app/data/event.ts`, checked by the claim route and not by the database. People who claimed keep seeing their link.
+  - Links are handed out only by the `claim_kiro_link` RPC. A link counts as used once `claimed_at` is set, so never clear it. The function locks the person, then takes a free link with `FOR UPDATE SKIP LOCKED`: do not split it into separate queries, or two people can get the same link.
+  - Real links live only in Supabase. Never commit, log or send them to the browser, except to the person who claimed one. `/admin` shows only the last characters.
+
+- **Environment-Variable Flag Resolution (`app/flags.ts`):**
+  - `getAuthNavMode()` and `getPortalStage()` resolve directly from environment variables (`getFallbackAuthNavMode()` and `getFallbackPortalStage()`) with zero Vercel Flags SDK evaluations. Do not bring the SDK back: it passed the free plan's 10,000 flag requests and Vercel paused the live site on 25 December 2026. A changed value goes live only after a redeploy.
   - Any new flag added to the system must immediately be mirrored in `app/flags.ts`, `.env.local.example`, `.env.local`, and `README.md`.
 
 ---
@@ -81,6 +92,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - `supabase/admin-schema.sql`: `public.admin_users` table schema, RLS policies, and Realtime publication setup.
   - `supabase/teams-schema.sql`: `public.participant_accounts`, `public.tracks`, `public.portal_config`, `public.teams`, `public.team_members`, `public.team_invites`, `public.project_submissions`, atomic RPCs, and Realtime setup.
   - `supabase/kaggle-schema.sql`: `public.kaggle_links` (verified Kaggle IDs). Server-only: RLS on, no policies, no `anon`/`authenticated` grants. `kaggle_username` is written only after the bio-code check, so non-null means verified.
+  - `supabase/kiro-schema.sql`: `public.kiro_links` (one row per Kiro credit link, and who claimed it), `portal_config.kiro_opens_at` and the `claim_kiro_link` RPC. Server-only, like `kaggle_links`; the server can read the table but only the RPC changes it.
   - `supabase/queries.sql`: Pre-written analysis and inspection queries for the Supabase SQL Editor.
 - **Table Immutability:**
   - The live `public.registrations` table is production-critical. Never alter its columns, types, or data schema.
@@ -101,7 +113,16 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ---
 
-## 5. Code Hygiene & Commit Workflow
+## 5. Search & AI Visibility
+
+- **One source for facts:** dates, organisers and the one-paragraph summary live in `app/data/event.ts`; questions and answers in `app/data/faq.ts`. The home page, `/faq`, the JSON-LD (`app/lib/structured-data.ts`), `/llms.txt` and `/llms-full.txt` (`app/lib/llms.ts`) are all written from them. Never type event facts into those files by hand.
+- **Every public page** sets its metadata with `pageMetadata()` from `app/lib/seo.ts` and gets a line in `app/sitemap.ts`. Without it, the page has no share preview and no address of its own for search engines. Never set `openGraph` or `alternates` in the root layout: every page would inherit them. Update the page's date there when its content changes; never use `new Date()`.
+- **Pages that need an account** (`/portal`, `/admin`) use `robots: NO_INDEX`. Do not block them in `robots.ts`: crawlers must open a page to see its `noindex`.
+- Structured data may only say what the site itself shows.
+
+---
+
+## 6. Code Hygiene & Commit Workflow
 
 - **No Dead Code:**
   Remove unused routes, test endpoints, and orphaned components immediately. Keep the repository lean and clean.

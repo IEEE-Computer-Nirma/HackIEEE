@@ -2,7 +2,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import PrizeSand from "./PrizeSand";
+import { KIRO_VALID_UNTIL, KIRO_WINDOW } from "../data/event";
+import { PARTICIPANT_CREDITS } from "../data/prizes";
 import { getAuthNavMode } from "../flags";
+
+const TEXT_LINK =
+  "text-sand underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-sand";
 
 export default async function Prizes() {
   const mode = await getAuthNavMode();
@@ -35,9 +40,13 @@ export default async function Prizes() {
               credits for every&nbsp;participant
             </h3>
             <p className="mt-6 max-w-xl text-base leading-relaxed text-ink-2">
-              Winners and runners-up get Kiro credits on top of the prize money. Credits depend on availability and
-              per-team limits, as set out in the{" "}
-              <Link href="/terms" className="text-sand underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-sand">
+              {PARTICIPANT_CREDITS} credits each. Claim yours in the{" "}
+              <Link href="/login" className={TEXT_LINK}>
+                participants portal
+              </Link>{" "}
+              {KIRO_WINDOW}, first come, first served, and use them until {KIRO_VALID_UNTIL}. How credits and prizes work
+              is in the{" "}
+              <Link href="/terms#section-5" className={TEXT_LINK}>
                 official rules
               </Link>
               .
@@ -45,7 +54,7 @@ export default async function Prizes() {
           </div>
           {registrationActive && (
             <Link href="/register" prefetch={true} data-no-transition className="btn btn-sand shrink-0 self-start lg:self-auto">
-              Register for HackIEEE <ArrowRight size={18} strokeWidth={1.75} />
+              Register for hackieee <ArrowRight size={18} strokeWidth={1.75} />
             </Link>
           )}
         </div>

@@ -31,6 +31,8 @@ import InviteNotifications from "@/app/components/portal/InviteNotifications";
 import TeamAvatarBadge from "@/app/components/portal/TeamAvatarBadge";
 import RoleBadge from "@/app/components/portal/RoleBadge";
 import DiscordLinkCard from "@/app/components/portal/DiscordLinkCard";
+import KiroCreditCard from "@/app/components/portal/KiroCreditCard";
+import PortalVideoCard from "@/app/components/portal/PortalVideoCard";
 import NextStepsChecklist, { buildNextSteps } from "@/app/components/portal/NextStepsChecklist";
 import { useDiscordLink } from "@/app/components/portal/useDiscordLink";
 import { DANGER_BUTTON_CLASS } from "@/app/components/portal/form-styles";
@@ -392,6 +394,8 @@ export default function PortalOverviewPage() {
 
         <NextStepsChecklist data={portalData} discord={discord} />
         <DiscordLinkCard discord={discord} />
+        <KiroCreditCard />
+        <PortalVideoCard />
       </div>
     );
   }
@@ -599,6 +603,7 @@ export default function PortalOverviewPage() {
           )}
 
           <DiscordLinkCard discord={discord} />
+          <KiroCreditCard />
         </div>
 
         <Card>
@@ -663,6 +668,8 @@ export default function PortalOverviewPage() {
           )}
         </Card>
       </div>
+
+      <PortalVideoCard />
     </div>
   );
 }

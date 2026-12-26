@@ -18,6 +18,7 @@ import Step4Additional from "@/app/components/registration/Step4Additional";
 import Step5Review from "@/app/components/registration/Step5Review";
 import RegistrationSuccess from "@/app/components/registration/RegistrationSuccess";
 import GradientASCII from "@/app/components/GradientASCII";
+import RegistrationDeadlineNote from "@/app/components/RegistrationDeadlineNote";
 import { useAuthNav } from "@/app/components/AuthProvider";
 import {
   ArrowLeft,
@@ -455,6 +456,17 @@ export default function RegisterPage() {
         </div>
       </header>
 
+      {!activeSuccessData && (
+        <RegistrationDeadlineNote
+          className={`relative mb-5 rounded-2xl border px-4 py-3 text-sm leading-relaxed ${
+            isDark
+              ? "border-[rgba(248,207,150,0.22)] bg-[#18110b]/90 text-[#f3e6cf]/80"
+              : "border-[#edd5c0] bg-[#faefe3] text-[#5d5346]"
+          }`}
+          strongClassName={isDark ? "text-[#f8cf96]" : "text-[#7a481e]"}
+        />
+      )}
+
       {/* ── Mobile / Tablet Navigation Island ("go backward" and "go forward" arrows) ── */}
       <div
         className={`flex lg:hidden items-center justify-between gap-2.5 mb-5 p-3 rounded-2xl border backdrop-blur-xl shadow-lg ${
@@ -543,7 +555,7 @@ export default function RegisterPage() {
                   alt="IEEE Computer Society, Nirma University"
                   width={220}
                   height={44}
-                  className="h-8 xl:h-9 w-auto object-contain"
+                  className="-ml-[2.5px] h-8 xl:h-9 w-auto max-w-none object-contain"
                   priority
                 />
               </a>
@@ -564,8 +576,9 @@ export default function RegisterPage() {
                   boxShadow: "0 0 10px rgba(56, 189, 248, 0.4)",
                 }}
               />
+              {/* Dune Rise sits a little high in its line, and tracking adds a gap after the last letter. */}
               <span
-                className={`font-[family-name:var(--font-dune)] tracking-[0.12em] text-xs font-bold ${
+                className={`-mr-[0.12em] translate-y-[0.07em] font-[family-name:var(--font-dune)] tracking-[0.12em] text-xs font-bold ${
                   isDark ? "text-[#ffa64d]" : "text-[#c06820]"
                 }`}
               >
