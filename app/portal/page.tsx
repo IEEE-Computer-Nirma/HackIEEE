@@ -33,8 +33,8 @@ import RoleBadge from "@/app/components/portal/RoleBadge";
 import DiscordLinkCard from "@/app/components/portal/DiscordLinkCard";
 import KiroCreditCard from "@/app/components/portal/KiroCreditCard";
 import PortalVideoCard from "@/app/components/portal/PortalVideoCard";
-import NextStepsChecklist, { buildNextSteps } from "@/app/components/portal/NextStepsChecklist";
-import { useDiscordLink } from "@/app/components/portal/useDiscordLink";
+import NextStepsChecklist from "@/app/components/portal/NextStepsChecklist";
+import { buildNextSteps } from "@/app/components/portal/next-steps";
 import { DANGER_BUTTON_CLASS } from "@/app/components/portal/form-styles";
 import { cn } from "@/lib/utils";
 
@@ -212,8 +212,7 @@ function CopyCodeChip({ code }: { code: string }) {
 }
 
 export default function PortalOverviewPage() {
-  const { portalData, availableTeams, respondToInvite, patchPortalData, refreshAll } = usePortal();
-  const discord = useDiscordLink();
+  const { portalData, discord, availableTeams, respondToInvite, patchPortalData, refreshAll } = usePortal();
 
   if (!portalData) return null;
 
@@ -563,10 +562,10 @@ export default function PortalOverviewPage() {
                   </div>
                   <p className="mt-1 text-[13px] leading-relaxed text-[#8f7f66]">
                     {isMlTeam
-                      ? `Team, track, Kaggle ID and Discord are done. Build and submit on Kaggle${
+                      ? `Team, track, Kaggle ID and Discord are done, and your team is locked. Build and submit on Kaggle${
                           SHOW_ML_LEADERBOARD ? ", and follow your rank on the Leaderboard" : ""
                         }.`
-                      : "Team, track and Discord are done. Build in your public GitHub repo until 2 January. Submissions open on 3 January."}
+                      : "Team, track and Discord are done, and your team is locked. Build in your public GitHub repo until 2 January. Submissions open on 3 January."}
                   </p>
                   {checklist?.requiresKaggle && (checklist.optionalMissingTeammates?.length ?? 0) > 0 && (
                     <p className="mt-2 text-xs text-[#8f7f66]">

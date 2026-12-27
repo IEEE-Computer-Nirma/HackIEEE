@@ -53,6 +53,7 @@ import { compressTeamAvatarFile } from "@/app/lib/avatar-compress";
 import { usePortal } from "@/app/components/portal/PortalProvider";
 import TeamAvatarBadge from "@/app/components/portal/TeamAvatarBadge";
 import RoleBadge from "@/app/components/portal/RoleBadge";
+import { useTeamVisibility } from "@/app/components/portal/useTeamVisibility";
 import KaggleHandle from "@/app/components/portal/KaggleHandle";
 import { DANGER_BUTTON_CLASS } from "@/app/components/portal/form-styles";
 import ParticipantProfileDialog from "@/app/components/portal/ParticipantProfileDialog";
@@ -69,6 +70,7 @@ function getInitials(name: string) {
 
 export default function MyTeamPage() {
   const { portalData, refreshAll, patchPortalData } = usePortal();
+  const { saving: savingVisibility, setTeamOpen } = useTeamVisibility();
 
   const [editOpen, setEditOpen] = useState(false);
   const [editName, setEditName] = useState("");
@@ -219,31 +221,6 @@ export default function MyTeamPage() {
     }
   };
 
-  const handleToggleRecruiting = async (checked: boolean) => {
-    if (isLocked || isFull) return;
-    const setRecruitingLocally = (value: boolean) =>
-      patchPortalData((data) =>
-        data.team ? { ...data, team: { ...data.team, is_recruiting: value } } : data
-      );
-    setRecruitingLocally(checked);
-    try {
-      const res = await fetch(`/api/teams/${team.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isRecruiting: checked }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Failed to update recruiting status.");
-      }
-      toast.success(checked ? "Team is now open to join requests." : "Team set to invite-only.");
-      void refreshAll();
-    } catch (err: unknown) {
-      setRecruitingLocally(!checked);
-      toast.error(err instanceof Error ? err.message : "Toggle failed.");
-    }
-  };
-
   const executeConfirmedAction = async () => {
     if (!confirmAction) return;
     setBusy(true);
@@ -365,14 +342,14 @@ export default function MyTeamPage() {
                 {isFull
                   ? "Closed because squad is at capacity."
                   : team.is_recruiting
-                    ? "Listed publicly in Join a Team."
-                    : "Hidden from public directory (invite-only)."}
+                    ? "Not locked. Listed publicly in Join a Team."
+                    : "Locked. Hidden from the public directory (invite-only)."}
               </p>
             </div>
             <Switch
               checked={team.is_recruiting && !isFull}
-              disabled={isLocked || isFull}
-              onCheckedChange={handleToggleRecruiting}
+              disabled={isLocked || isFull || savingVisibility}
+              onCheckedChange={(open) => void setTeamOpen(open)}
             />
           </div>
         )}

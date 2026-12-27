@@ -69,6 +69,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - It finds out who already got an email by its subject in Resend's history, so never change the subjects while the batches are being sent.
   - No images in email templates: they break in the delivered email.
 
+- **Portal reminders:**
+  - The pop-up on every portal visit (`StatusPopup.tsx`), the Notifications menu item and "Your next steps" are all written from `buildNextSteps()` in `app/components/portal/next-steps.ts`. Change a message only there. Never tell participants that we assign judges to teams; that is internal.
+  - A team is locked when it is private ("Open to join requests" is off) or full, the same rule as `/admin`. Locking goes through `useTeamVisibility`; only the leader can do it, and can undo it.
+
 - **Environment-Variable Flag Resolution (`app/flags.ts`):**
   - `getAuthNavMode()` and `getPortalStage()` resolve directly from environment variables (`getFallbackAuthNavMode()` and `getFallbackPortalStage()`) with zero Vercel Flags SDK evaluations. Do not bring the SDK back: it passed the free plan's 10,000 flag requests and Vercel paused the live site on 25 December 2026. A changed value goes live only after a redeploy.
   - Any new flag added to the system must immediately be mirrored in `app/flags.ts`, `.env.local.example`, `.env.local`, and `README.md`.

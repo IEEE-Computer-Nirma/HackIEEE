@@ -23,6 +23,7 @@ import {
   AlertTriangle,
   Menu,
   ArrowUpRight,
+  Bell,
   FileText,
 } from "lucide-react";
 import { useAuthNav } from "@/app/components/AuthProvider";
@@ -60,7 +61,8 @@ import { cn } from "@/lib/utils";
 import { usePortal } from "./PortalProvider";
 import DeadlineCountdown from "./DeadlineCountdown";
 import TutorialModal from "./TutorialModal";
-import TrackReminder, { getTrackReminderKind } from "./TrackReminder";
+import StatusPopup from "./StatusPopup";
+import { buildNextSteps } from "./next-steps";
 import InviteNotifications from "./InviteNotifications";
 
 const ROUTE_TITLES: Record<string, string> = {
@@ -74,6 +76,9 @@ const ROUTE_TITLES: Record<string, string> = {
   "/portal/leader": "Leader Console",
   "/portal/profile": "Profile Settings",
 };
+
+/** The pop-up does not open by itself on the pages where its steps get done. */
+const NO_POPUP_ROUTES = ["/portal/create", "/portal/join", "/portal/team", "/portal/tracks", "/portal/leader"];
 
 function getInitials(name?: string | null) {
   if (!name) return "HI";
@@ -89,11 +94,15 @@ export default function PortalShell({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const { registrationOpen } = useAuthNav();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // "auto" on every visit, so the reminder comes back until everything is done.
+  const [popup, setPopup] = useState<"auto" | "open" | "closed">("auto");
+  const [dismissedInvites, setDismissedInvites] = useState<ReadonlySet<string>>(new Set());
 
   const {
     loading,
     authError,
     portalData,
+    discord,
     availableTeams,
     tutorialOpen,
     dismissTutorial,
@@ -213,10 +222,17 @@ export default function PortalShell({ children }: { children: React.ReactNode })
   });
   const isMlTeam = eligibility.kind === "ml";
   const showLeaderboard = SHOW_ML_LEADERBOARD && isMlTeam;
-  const trackReminderKind =
-    team && trackSelectionOpen && !isLocked
-      ? getTrackReminderKind(eligibility, team.checklist)
-      : null;
+  const steps = buildNextSteps(portalData, discord);
+  const reminders = steps.filter((step) => step.remind).length;
+  const inviteOpen = incomingInvites.some((invite) => invite.team && !dismissedInvites.has(invite.id));
+  const popupOpen =
+    popup === "open" ||
+    (popup === "auto" &&
+      reminders > 0 &&
+      !discord.loading &&
+      !tutorialOpen &&
+      !inviteOpen &&
+      !NO_POPUP_ROUTES.includes(pathname));
   const submissionBadge = isMlTeam
     ? "Kaggle"
     : submissionWindow?.locked
@@ -236,6 +252,8 @@ export default function PortalShell({ children }: { children: React.ReactNode })
       icon: React.ComponentType<{ className?: string }>;
       badge?: string | number;
       show?: boolean;
+      /** Runs instead of opening a page. */
+      onSelect?: () => void;
     }>;
   }> = [
     {
@@ -246,6 +264,13 @@ export default function PortalShell({ children }: { children: React.ReactNode })
           label: "Overview",
           icon: LayoutDashboard,
           badge: incomingInvites.length > 0 ? incomingInvites.length : undefined,
+        },
+        {
+          href: "#notifications",
+          label: "Notifications",
+          icon: Bell,
+          badge: reminders > 0 ? reminders : undefined,
+          onSelect: () => setPopup("open"),
         },
         {
           href: "/portal/team",
@@ -329,18 +354,14 @@ export default function PortalShell({ children }: { children: React.ReactNode })
                 {visibleItems.map((item) => {
                   const Icon = item.icon;
                   const active = pathname === item.href;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={onNavigate}
-                      className={cn(
-                        "flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm border",
-                        active
-                          ? "bg-[#1f160e] text-[#f8cf96] border-[#f8cf96]/30 font-medium"
-                          : "border-transparent text-[#f3e6cf]/75 hover:bg-[#16100a] hover:text-[#f3e6cf]"
-                      )}
-                    >
+                  const className = cn(
+                    "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm border",
+                    active
+                      ? "bg-[#1f160e] text-[#f8cf96] border-[#f8cf96]/30 font-medium"
+                      : "border-transparent text-[#f3e6cf]/75 hover:bg-[#16100a] hover:text-[#f3e6cf]"
+                  );
+                  const content = (
+                    <>
                       <span className="flex items-center gap-2.5 min-w-0">
                         <Icon
                           className={cn(
@@ -355,14 +376,33 @@ export default function PortalShell({ children }: { children: React.ReactNode })
                           variant="outline"
                           className={cn(
                             "h-5 min-w-5 justify-center px-1.5 font-mono text-[11px]",
-                            active
-                              ? "border-[#f8cf96]/35 bg-[#f8cf96]/15 text-[#f8cf96]"
-                              : "border-[#f8cf96]/15 bg-[#140e0a] text-[#f3e6cf]/70"
+                            item.onSelect
+                              ? "border-[#e2822f] bg-[#e2822f] font-semibold text-[#1e140a]"
+                              : active
+                                ? "border-[#f8cf96]/35 bg-[#f8cf96]/15 text-[#f8cf96]"
+                                : "border-[#f8cf96]/15 bg-[#140e0a] text-[#f3e6cf]/70"
                           )}
                         >
                           {item.badge}
                         </Badge>
                       )}
+                    </>
+                  );
+                  return item.onSelect ? (
+                    <button
+                      key={item.href}
+                      type="button"
+                      className={cn(className, "cursor-pointer")}
+                      onClick={() => {
+                        onNavigate?.();
+                        item.onSelect?.();
+                      }}
+                    >
+                      {content}
+                    </button>
+                  ) : (
+                    <Link key={item.href} href={item.href} onClick={onNavigate} className={className}>
+                      {content}
                     </Link>
                   );
                 })}
@@ -595,6 +635,8 @@ export default function PortalShell({ children }: { children: React.ReactNode })
             isLocked={isLocked}
             onRespond={respondToInvite}
             showInlineCard={false}
+            dismissedIds={dismissedInvites}
+            onDismiss={(id) => setDismissedInvites((prev) => new Set(prev).add(id))}
           />
 
           {children}
@@ -602,10 +644,11 @@ export default function PortalShell({ children }: { children: React.ReactNode })
       </div>
 
       <TutorialModal open={tutorialOpen} onDismiss={dismissTutorial} />
-      <TrackReminder
-        kind={trackReminderKind}
-        isLeader={isLeader}
-        suppressed={tutorialOpen || pathname === "/portal/tracks" || pathname === "/portal/create"}
+      <StatusPopup
+        steps={steps}
+        team={team}
+        open={popupOpen}
+        onOpenChange={(open) => setPopup(open ? "open" : "closed")}
       />
     </div>
   );

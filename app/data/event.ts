@@ -9,6 +9,9 @@ export const EVENT = {
     "hackieee 2027 is a free 48-hour online hackathon on January 2–4, 2027, organised by the IEEE Computer Society Student Branch Chapter at Nirma University in Ahmedabad, India. Students from any country build a project in teams of one to four.",
 } as const;
 
+/** When teams, tracks and themes have to be final. */
+export const TEAM_DEADLINE = "31 December, 11:59 PM IST";
+
 /** The Kiro links stop working when 9 January ends in India, so claiming stops at the same moment. */
 export const KIRO_CLOSES_AT = "2027-01-10T00:00:00+05:30";
 export const KIRO_DEADLINE = "9 January, 11:59 PM IST";

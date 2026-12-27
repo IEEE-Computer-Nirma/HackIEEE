@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { getSupabaseBrowserClient } from "@/app/lib/supabase/client";
 import type { DirectoryTeamSummary, PortalMePayload } from "./types";
-import { TRACK_REMINDER_SESSION_KEY } from "./TrackReminder";
+import { useDiscordLink, type DiscordLinkController } from "./useDiscordLink";
 
 const TUTORIAL_STORAGE_KEY = "hackieee-portal-tutorial-dismissed:v1";
 
@@ -20,6 +20,7 @@ interface PortalContextValue {
   loading: boolean;
   authError: PortalAuthError | null;
   portalData: PortalMePayload | null;
+  discord: DiscordLinkController;
   availableTeams: DirectoryTeamSummary[];
   teamsLoading: boolean;
   teamsError: string | null;
@@ -56,6 +57,7 @@ export function usePortal() {
 
 export default function PortalProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const discord = useDiscordLink();
 
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<PortalAuthError | null>(null);
@@ -253,11 +255,6 @@ export default function PortalProvider({ children }: { children: React.ReactNode
 
   const signOut = useCallback(async () => {
     const supabase = getSupabaseBrowserClient();
-    try {
-      window.sessionStorage.removeItem(TRACK_REMINDER_SESSION_KEY);
-    } catch {
-      // Ignore storage errors
-    }
     await supabase.auth.signOut();
     router.replace("/login");
     router.refresh();
@@ -268,6 +265,7 @@ export default function PortalProvider({ children }: { children: React.ReactNode
       loading,
       authError,
       portalData,
+      discord,
       availableTeams,
       teamsLoading,
       teamsError,
@@ -288,6 +286,7 @@ export default function PortalProvider({ children }: { children: React.ReactNode
       loading,
       authError,
       portalData,
+      discord,
       availableTeams,
       teamsLoading,
       teamsError,

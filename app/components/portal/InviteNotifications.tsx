@@ -22,6 +22,9 @@ interface InviteNotificationsProps {
   showInlineCard?: boolean;
   /** Only the portal shell shows the invitation popup, so pages do not stack a second copy. */
   showPopup?: boolean;
+  /** Invitations whose popup was closed, kept by the shell so the status pop-up can wait its turn. */
+  dismissedIds?: ReadonlySet<string>;
+  onDismiss?: (inviteId: string) => void;
   error?: string | null;
 }
 
@@ -32,13 +35,14 @@ export default function InviteNotifications({
   onRespond,
   showInlineCard = true,
   showPopup = true,
+  dismissedIds,
+  onDismiss,
   error = null,
 }: InviteNotificationsProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [dismissedIds, setDismissedIds] = useState<Set<string>>(new Set());
 
   const activePopupInvite = useMemo(() => {
-    return invites.find((inv) => inv.team && !dismissedIds.has(inv.id)) ?? null;
+    return invites.find((inv) => inv.team && !dismissedIds?.has(inv.id)) ?? null;
   }, [invites, dismissedIds]);
 
   if (invites.length === 0 && !showInlineCard) return null;
@@ -53,9 +57,7 @@ export default function InviteNotifications({
   };
 
   const handleDismissPopup = () => {
-    if (activePopupInvite) {
-      setDismissedIds((prev) => new Set(prev).add(activePopupInvite.id));
-    }
+    if (activePopupInvite) onDismiss?.(activePopupInvite.id);
   };
 
   const popupTeam = activePopupInvite?.team ?? null;
