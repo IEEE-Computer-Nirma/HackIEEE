@@ -35,6 +35,7 @@ import TeamsOverview, { type TeamsViewPreset } from "@/app/components/admin/Team
 import AdminOverview from "@/app/components/admin/AdminOverview";
 import SubmissionsBoard from "@/app/components/admin/SubmissionsBoard";
 import KiroLinksTab from "@/app/components/admin/KiroLinksTab";
+import KaggleIdsTab from "@/app/components/admin/KaggleIdsTab";
 import { buildAdminTeams, getPortalMembership } from "@/app/lib/admin-teams";
 import { summarizeSubmissions } from "@/app/lib/admin-submissions";
 import { Button } from "@/components/ui/button";
@@ -47,13 +48,14 @@ interface AdminProfile {
   role: string;
 }
 
-type DashboardTab = "overview" | "participants" | "teams" | "submissions" | "kiro" | "analytics" | "deep";
+type DashboardTab = "overview" | "participants" | "teams" | "submissions" | "kaggle" | "kiro" | "analytics" | "deep";
 
 const NAV_ITEMS: Array<{ tab: DashboardTab; label: string; icon: LucideIcon }> = [
   { tab: "overview", label: "Overview", icon: LayoutDashboard },
   { tab: "participants", label: "Participants", icon: Users },
   { tab: "teams", label: "Teams & tracks", icon: UsersRound },
   { tab: "submissions", label: "SWE submissions", icon: FileCheck2 },
+  { tab: "kaggle", label: "Kaggle IDs", icon: ShieldCheck },
   { tab: "kiro", label: "Kiro credits", icon: Ticket },
   { tab: "analytics", label: "Registration analytics", icon: BarChart3 },
   { tab: "deep", label: "Cohort insights", icon: Workflow },
@@ -64,6 +66,7 @@ const TAB_TITLES: Record<DashboardTab, string> = {
   participants: "Participant directory",
   teams: "Teams and tracks",
   submissions: "SWE project submissions",
+  kaggle: "Kaggle ID monitor",
   kiro: "Kiro credit links",
   analytics: "Registration analytics",
   deep: "Cohort insights",
@@ -658,6 +661,7 @@ export default function AdminDashboardPage() {
               <SubmissionsBoard registrations={registrations} onViewParticipant={handleInspectParticipant} />
             )}
 
+            {activeTab === "kaggle" && <KaggleIdsTab />}
             {activeTab === "kiro" && <KiroLinksTab registrations={registrations} />}
 
             {activeTab === "analytics" && (
