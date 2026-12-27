@@ -104,13 +104,13 @@ describe("HackIEEE-only leaderboard", () => {
     expect(standings.get("b")).toEqual({ kind: "mixed", unknownUsernames: ["meera"] });
   });
 
-  it("lists a team once with its best entry, even next to a mixed one", () => {
+  it("lists a team once, preferring the team leader's verified Kaggle ID on conflict", () => {
     const { entries, standings } = buildLeaderboard(
       [row(1, ["asha", "outsider"]), row(2, ["ravi"]), row(3, ["asha"])],
       [team("a", [{ verifiedKaggle: "asha" }, { verifiedKaggle: "ravi" }])]
     );
     expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatchObject({ rank: 1, entries: 2 });
+    expect(entries[0]).toMatchObject({ rank: 1, entries: 3 });
     expect(standings.get("a")).toEqual({ kind: "ranked", rank: 1 });
   });
 

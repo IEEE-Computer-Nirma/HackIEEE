@@ -143,14 +143,22 @@ export function buildLeaderboard(
   roster: RosterTeam[]
 ): { entries: LeaderboardEntry[]; standings: Map<string, TeamStanding> } {
   const teamByUsername = new Map<string, RosterTeam>();
+  const leaderKaggleByTeam = new Map<string, string>();
   const standings = new Map<string, TeamStanding>();
   for (const team of roster) {
     const verified = team.members.flatMap((m) => m.verifiedKaggle ?? []);
     for (const username of verified) teamByUsername.set(username, team);
+    const leaderKaggle = team.members.find((m) => m.isLeader)?.verifiedKaggle ?? null;
+    if (leaderKaggle) leaderKaggleByTeam.set(team.id, leaderKaggle);
     standings.set(team.id, { kind: verified.length > 0 ? "no-entry" : "unverified" });
   }
 
-  const entries: LeaderboardEntry[] = [];
+  // First pass: pick the winning Kaggle row per team.
+  // If a team has multiple eligible rows (conflict between leader and member),
+  // prefer the row containing the team leader's verified Kaggle ID.
+  const chosenRowByTeam = new Map<string, { row: KaggleRow; hasLeader: boolean }>();
+  const mixedStandings = new Map<string, TeamStanding>();
+
   for (const row of rows) {
     const owners = new Set(row.usernames.flatMap((name) => teamByUsername.get(name) ?? []));
     const [team] = owners;
@@ -158,16 +166,35 @@ export function buildLeaderboard(
 
     if (!row.usernames.every((name) => teamByUsername.get(name) === team)) {
       for (const owner of owners) {
-        if (standings.get(owner.id)?.kind !== "no-entry") continue;
-        standings.set(owner.id, {
-          kind: "mixed",
-          unknownUsernames: row.usernames.filter((name) => teamByUsername.get(name) !== owner),
-        });
+        if (!mixedStandings.has(owner.id)) {
+          mixedStandings.set(owner.id, {
+            kind: "mixed",
+            unknownUsernames: row.usernames.filter((name) => teamByUsername.get(name) !== owner),
+          });
+        }
       }
       continue;
     }
-    if (standings.get(team.id)?.kind === "ranked") continue;
 
+    const leaderKaggle = leaderKaggleByTeam.get(team.id);
+    const hasLeader = Boolean(leaderKaggle && row.usernames.includes(leaderKaggle));
+    const current = chosenRowByTeam.get(team.id);
+    if (!current || (hasLeader && !current.hasLeader)) {
+      chosenRowByTeam.set(team.id, { row, hasLeader });
+    }
+  }
+
+  for (const [teamId, mixed] of mixedStandings) {
+    if (!chosenRowByTeam.has(teamId)) standings.set(teamId, mixed);
+  }
+
+  // Sort winning rows by original Kaggle rank so final ranks stay ordered best-first.
+  const winners = [...chosenRowByTeam.entries()].sort(([, a], [, b]) => a.row.rank - b.row.rank);
+  const rosterById = new Map(roster.map((t) => [t.id, t]));
+  const entries: LeaderboardEntry[] = [];
+
+  for (const [teamId, { row }] of winners) {
+    const team = rosterById.get(teamId)!;
     const rank = entries.length + 1;
     standings.set(team.id, { kind: "ranked", rank });
     entries.push({
