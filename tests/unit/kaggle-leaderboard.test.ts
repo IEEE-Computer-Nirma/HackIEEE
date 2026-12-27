@@ -114,6 +114,16 @@ describe("HackIEEE-only leaderboard", () => {
     expect(standings.get("a")).toEqual({ kind: "ranked", rank: 1 });
   });
 
+  it("falls back to a verified member's Kaggle ID when the leader has no verified ID", () => {
+    const { entries, standings } = buildLeaderboard(
+      [row(1, ["unverified_leader"]), row(2, ["ravi"])],
+      [team("a", [{ verifiedKaggle: null }, { verifiedKaggle: "ravi" }])]
+    );
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ rank: 1, entries: 2 });
+    expect(standings.get("a")).toEqual({ kind: "ranked", rank: 1 });
+  });
+
   it("explains why a team is not ranked and never returns Kaggle usernames in entries", () => {
     const { entries, standings } = buildLeaderboard(
       [row(1, ["secret_handle"])],

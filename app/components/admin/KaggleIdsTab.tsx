@@ -196,7 +196,7 @@ export default function KaggleIdsTab() {
           <thead className="border-b border-white/10 text-[10px] font-mono uppercase tracking-wider text-zinc-400">
             <tr>
               <th className="px-4 py-3">ML Team</th>
-              <th className="px-4 py-3">Team Leader</th>
+              <th className="px-4 py-3">Kaggle Holder</th>
               <th className="px-4 py-3">Kaggle ID</th>
               <th className="px-4 py-3">Bio Status</th>
               <th className="px-4 py-3">Live Check</th>
@@ -228,7 +228,12 @@ export default function KaggleIdsTab() {
                       </p>
                     </td>
                     <td className="px-4 py-3">
-                      <p className="text-zinc-200">{e.fullName}</p>
+                      <p className="text-zinc-200">
+                        {e.fullName}{" "}
+                        <span className="font-mono text-[10px] uppercase text-zinc-400">
+                          ({e.holderRole})
+                        </span>
+                      </p>
                       <p className="font-mono text-[10px] text-zinc-500">{e.registrationId}</p>
                     </td>
                     <td className="px-4 py-3">

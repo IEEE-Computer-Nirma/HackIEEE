@@ -12,6 +12,7 @@ export interface AdminKaggleEntry {
   teamName: string;
   memberCount: number;
   leaderRegId: number;
+  holderRole: "leader" | "member";
   fullName: string;
   registrationId: string;
   rosterUsername: string | null;
@@ -21,7 +22,10 @@ export interface AdminKaggleEntry {
   codeExpiresAt: string | null;
 }
 
-/** Read-only list of every ML-track team, its leader, and Kaggle ID status. */
+/**
+ * Read-only list of every ML-track team and its active Kaggle ID.
+ * Priority: verified leader -> verified member -> unverified/pending leader -> unverified/pending member.
+ */
 export async function GET(req: NextRequest) {
   const access = await requireAdmin(req);
   if (!access.ok) return access.response;
@@ -31,7 +35,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: false, error: "Database unavailable." }, { status: 500 });
   }
 
-  const [teamsRes, tracksRes, leadersRes, linksRes] = await Promise.all([
+  const [teamsRes, tracksRes, membersRes, linksRes] = await Promise.all([
     supabase
       .from("teams")
       .select(
@@ -42,15 +46,15 @@ export async function GET(req: NextRequest) {
     supabase
       .from("team_members")
       .select(
-        "team_id, registration_row_id, kaggle_username, registrations:registration_row_id(full_name, registration_id)"
+        "team_id, registration_row_id, role, joined_at, kaggle_username, registrations:registration_row_id(full_name, registration_id)"
       )
-      .eq("role", "leader"),
+      .order("joined_at", { ascending: true }),
     supabase
       .from("kaggle_links")
       .select("registration_row_id, kaggle_username, verified_at, pending_username, code_expires_at"),
   ]);
 
-  const coreErr = teamsRes.error ?? tracksRes.error ?? leadersRes.error;
+  const coreErr = teamsRes.error ?? tracksRes.error ?? membersRes.error;
   if (coreErr) {
     console.error("[Admin Kaggle] Load failed:", coreErr.message);
     return NextResponse.json({ success: false, error: "Could not load ML team Kaggle IDs." }, { status: 500 });
@@ -67,27 +71,6 @@ export async function GET(req: NextRequest) {
       .filter((t) => t.slug?.toLowerCase() === "ml")
       .map((t) => t.id)
   );
-
-  const leaderByTeam = new Map<
-    string,
-    {
-      regId: number;
-      kaggle: string | null;
-      fullName: string | null;
-      registrationId: string | null;
-    }
-  >();
-  for (const row of leadersRes.data ?? []) {
-    const reg = (Array.isArray(row.registrations) ? row.registrations[0] : row.registrations) as
-      | { full_name?: string; registration_id?: string }
-      | null;
-    leaderByTeam.set(row.team_id, {
-      regId: Number(row.registration_row_id),
-      kaggle: row.kaggle_username?.trim() || null,
-      fullName: reg?.full_name ?? null,
-      registrationId: reg?.registration_id ?? null,
-    });
-  }
 
   const linkByReg = new Map<
     number,
@@ -109,6 +92,30 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  interface MemberCandidate {
+    regId: number;
+    role: "leader" | "member";
+    kaggle: string | null;
+    fullName: string | null;
+    registrationId: string | null;
+  }
+
+  const membersByTeam = new Map<string, MemberCandidate[]>();
+  for (const row of membersRes.data ?? []) {
+    const reg = (Array.isArray(row.registrations) ? row.registrations[0] : row.registrations) as
+      | { full_name?: string; registration_id?: string }
+      | null;
+    const list = membersByTeam.get(row.team_id) ?? [];
+    list.push({
+      regId: Number(row.registration_row_id),
+      role: row.role === "leader" ? "leader" : "member",
+      kaggle: row.kaggle_username?.trim() || null,
+      fullName: reg?.full_name ?? null,
+      registrationId: reg?.registration_id ?? null,
+    });
+    membersByTeam.set(row.team_id, list);
+  }
+
   const entries: AdminKaggleEntry[] = [];
   for (const team of teamsRes.data ?? []) {
     const isMl =
@@ -116,23 +123,36 @@ export async function GET(req: NextRequest) {
       (team.track_preference || "").toLowerCase().startsWith("ml");
     if (!isMl) continue;
 
-    const leader = leaderByTeam.get(team.id);
-    const leaderRegId = leader?.regId ?? Number(team.leader_registration_row_id);
-    const link = linkByReg.get(leaderRegId);
+    const candidates = membersByTeam.get(team.id) ?? [];
+    const leader = candidates.find((m) => m.role === "leader");
+    const withLink = candidates.map((m) => ({ m, link: linkByReg.get(m.regId) }));
+
+    // 1) Verified leader -> 2) Verified member -> 3) Leader with saved/pending ID -> 4) Member with saved/pending ID -> 5) Leader
+    const chosen =
+      withLink.find((x) => x.m.role === "leader" && Boolean(x.link?.kaggle_username)) ??
+      withLink.find((x) => Boolean(x.link?.kaggle_username)) ??
+      withLink.find((x) => x.m.role === "leader" && Boolean(x.m.kaggle || x.link?.pending_username)) ??
+      withLink.find((x) => Boolean(x.m.kaggle || x.link?.pending_username)) ??
+      (leader ? { m: leader, link: linkByReg.get(leader.regId) } : undefined);
+
+    const chosenMember = chosen?.m;
+    const chosenLink = chosen?.link;
+    const holderRegId = chosenMember?.regId ?? Number(team.leader_registration_row_id);
 
     entries.push({
       teamId: team.id,
       teamCode: team.team_code,
       teamName: team.name,
       memberCount: Number(team.member_count || 1),
-      leaderRegId,
-      fullName: leader?.fullName || team.leader_name || "Leader",
-      registrationId: leader?.registrationId || String(leaderRegId),
-      rosterUsername: leader?.kaggle ?? null,
-      verifiedUsername: link?.kaggle_username ?? null,
-      verifiedAt: link?.verified_at ?? null,
-      pendingUsername: link?.pending_username ?? null,
-      codeExpiresAt: link?.code_expires_at ?? null,
+      leaderRegId: holderRegId,
+      holderRole: chosenMember?.role ?? "leader",
+      fullName: chosenMember?.fullName || team.leader_name || "Leader",
+      registrationId: chosenMember?.registrationId || String(holderRegId),
+      rosterUsername: chosenMember?.kaggle ?? null,
+      verifiedUsername: chosenLink?.kaggle_username ?? null,
+      verifiedAt: chosenLink?.verified_at ?? null,
+      pendingUsername: chosenLink?.pending_username ?? null,
+      codeExpiresAt: chosenLink?.code_expires_at ?? null,
     });
   }
 
