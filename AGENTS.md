@@ -62,6 +62,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   - Opens on its own at `portal_config.kiro_opens_at` in Supabase (2 January 2027, 00:00 IST); `NULL` closes it. No Vercel flag. Until then the card is hidden and `claim_kiro_link` refuses claims.
   - Closes on its own when 9 January 2027 ends in India, because the links stop working then. This is `KIRO_CLOSES_AT` in `app/data/event.ts`, checked by the claim route and not by the database. People who claimed keep seeing their link.
   - Links are handed out only by the `claim_kiro_link` RPC. A link counts as used once `claimed_at` is set, so never clear it. The function locks the person, then takes a free link with `FOR UPDATE SKIP LOCKED`: do not split it into separate queries, or two people can get the same link.
+  - Only the counts and opening time are cached (`loadKiroShared` in `src/dao/kiro-dao.ts`, 15 seconds). A person's own link is always read from Supabase, and the claim route checks it before saying "all claimed". Do not save a sold-out flag from the RPC's answer: it can say so while the last links are only locked.
   - Real links live only in Supabase. Never commit, log or send them to the browser, except to the person who claimed one. `/admin` shows only the last characters.
 
 - **Environment-Variable Flag Resolution (`app/flags.ts`):**

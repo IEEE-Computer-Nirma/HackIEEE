@@ -50,6 +50,7 @@ export const CACHE_KEYS = {
   adminRegistrations: "hackieee:admin:registrations:v1",
   adminPortalSummaries: "hackieee:admin:portal-summaries:v1",
   kaggleRows: "hackieee:kaggle:rows:v1",
+  kiroShared: "hackieee:kiro:shared:v1",
   kaggleRowsLastGood: "hackieee:kaggle:rows-last-good:v1",
   kaggleRoster: "hackieee:kaggle:roster:v1",
   participantAccountSyncMarker: (authUserId: string) =>
@@ -72,6 +73,7 @@ export const CACHE_TAGS = {
   adminRegistrations: "admin-registrations",
   adminPortalSummaries: "admin-portal-summaries",
   kaggleRows: "kaggle-rows",
+  kiroShared: "kiro-shared",
   kaggleRoster: "kaggle-roster",
 } as const;
 
@@ -90,6 +92,7 @@ export const CACHE_TTLS = {
   adminLoginSyncSeconds: 900,
   jwtVerifySeconds: 600,
   kaggleRowsSeconds: 60,
+  kiroSharedSeconds: 15,
   kaggleRowsLastGoodSeconds: 7 * 24 * 3600,
   kaggleRosterSeconds: 30,
 } as const;
