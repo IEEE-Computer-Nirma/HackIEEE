@@ -8,6 +8,8 @@ Supabase is replacing its old `anon` key with a new **publishable key** (`sb_pub
 
 **After the hackathon ends on 4 January 2027.** Every sign-in uses this key, so a mistake during the event locks people out. The old and new keys work side by side, so waiting costs nothing.
 
+The code is ready on the `supabase-publishable-key` branch. It uses the new key when it is set and the old one when it is not, so nothing changes until the new key is in Vercel.
+
 One thing to do **before 2 January**: open Supabase → Settings → API Keys and look for a removal date for our project. If it falls before or during the event, do the [emergency swap](#emergency-swap) early.
 
 ## What stays the same
@@ -23,23 +25,21 @@ One thing to do **before 2 January**: open Supabase → Settings → API Keys an
 
 | Place | Change |
 |---|---|
-| `app/lib/supabase/client.ts` | Browser client |
-| `app/lib/supabase/server.ts` | Two clients: `getSupabaseSSRClient` and `getSupabaseServerClient` |
-| `app/auth/callback/route.ts` | Google sign-in and email links |
-| `tests/unit/supabase-admin-client.test.ts` | The name in the "does not fall back" test |
-| `.env.local.example`, `README.md`, `docs/setup.md`, `AGENTS.md` | The name and where to find the key |
-| `hackieee-judges` repository: `lib/auth.ts`, `.env.example` | The same rename, in its own pull request |
+| `app/lib/supabase/public-key.ts` | New: the only place that reads the key |
+| `app/lib/supabase/client.ts`, `app/lib/supabase/server.ts`, `app/auth/callback/route.ts` | Ask `public-key.ts` for it |
+| `.env.local.example`, `README.md`, `docs/setup.md`, `AGENTS.md` | The new name and where to find the key |
+| `hackieee-judges` repository: `lib/auth.ts`, `.env.example` | Still to do, in its own pull request |
 
 ## Steps
 
-1. [ ] Supabase → Settings → API Keys: create the publishable key. This does not turn off the old one.
-2. [ ] Add `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in Vercel for Production and Preview, on the `hack-ieee` project and the judges' project. **Keep the old variable.** Do this before merging: the value is built into the site, so a build without it breaks every sign-in.
-3. [ ] Add it to `.env.local` on each of our computers.
-4. [ ] Make the changes above on a branch. Run `npm run build` and the tests.
-5. [ ] Test on localhost (list below), then merge and let Vercel deploy.
+1. [ ] Supabase → Settings → API Keys → **Publishable and secret API keys**: create the keys. This does not turn off the old ones.
+2. [ ] In `.env.local`, replace the `NEXT_PUBLIC_SUPABASE_ANON_KEY` line with `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and the new key.
+3. [ ] Test the `supabase-publishable-key` branch on localhost (list below).
+4. [ ] Add `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in Vercel for Production and Preview, on the `hack-ieee` project. **Keep the old variable for now.**
+5. [ ] Merge the branch and let Vercel deploy. If the variable is added after merging, redeploy: the key is built into the site.
 6. [ ] Test again on the live site.
 7. [ ] Do the same for the judges' portal.
-8. [ ] After a few quiet days, delete the old variable from Vercel and `.env.local`.
+8. [ ] After a few quiet days, delete the old variable from Vercel, and the line marked `ponytail:` in `public-key.ts` with its test cases.
 
 ### What to test
 

@@ -16,9 +16,9 @@ describe("server Supabase admin client", () => {
     createClientMock.mockClear();
   });
 
-  it("does not fall back to the public anon key", () => {
+  it("does not fall back to the public key", () => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://project.supabase.co");
-    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "public-anon-key");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test");
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
 
     expect(getSupabaseAdminClient()).toBeNull();

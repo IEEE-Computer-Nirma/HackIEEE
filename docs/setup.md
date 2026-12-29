@@ -27,7 +27,7 @@ Copy `.env.local.example` to `.env.local` and configure every section below. Nev
 ```env
 # ── 1. Supabase (Required) ──
 NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 SUPABASE_SERVICE_ROLE_KEY=eyJ...   # Server-only secret! Never prefix with NEXT_PUBLIC_
 
 # ── 2. Upstash Redis Cache & Rate Limiter (Recommended for Prod / 400+ Scale) ──

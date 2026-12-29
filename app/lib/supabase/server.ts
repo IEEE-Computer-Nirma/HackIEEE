@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { supabasePublicKey } from "@/app/lib/supabase/public-key";
 
 export function sanitizeSupabaseUrl(rawUrl?: string): string {
   return (rawUrl || "https://placeholder.supabase.co")
@@ -15,9 +16,8 @@ export function sanitizeSupabaseUrl(rawUrl?: string): string {
 export async function getSupabaseSSRClient() {
   const cookieStore = await cookies();
   const supabaseUrl = sanitizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-key";
 
-  return createServerClient(supabaseUrl, supabaseAnonKey, {
+  return createServerClient(supabaseUrl, supabasePublicKey(), {
     cookies: {
       getAll() {
         return cookieStore.getAll();
@@ -37,9 +37,8 @@ export async function getSupabaseSSRClient() {
 
 export function getSupabaseServerClient() {
   const supabaseUrl = sanitizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-key";
 
-  return createClient(supabaseUrl, supabaseAnonKey, {
+  return createClient(supabaseUrl, supabasePublicKey(), {
     auth: {
       persistSession: false,
     },
@@ -49,7 +48,7 @@ export function getSupabaseServerClient() {
 /**
  * Returns a Supabase client with administrative / service-role privileges.
  * Privileged server reads, writes, and portal RPCs must never fall back to the
- * public anon key, which is subject to participant RLS policies.
+ * public key, which is subject to participant RLS policies.
  * Automatically sanitizes URLs ending in /rest/v1.
  */
 export function getSupabaseAdminClient() {
@@ -60,7 +59,7 @@ export function getSupabaseAdminClient() {
 
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   // A raw HMAC signing secret is not a Supabase API key and must not be
-  // substituted with the public anon key for privileged server operations.
+  // substituted with the public key for privileged server operations.
   const isRawJwtSecret =
     Boolean(serviceKey) &&
     !serviceKey!.startsWith("eyJ") &&

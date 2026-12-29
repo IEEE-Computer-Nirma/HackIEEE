@@ -100,7 +100,7 @@ All configurable keys and flags are defined in `.env.local.example`. To customiz
 | Variable | Required | Description |
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase Project URL for user authentication and team registration tables |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Supabase Anonymous public API key |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes | Supabase publishable key (`sb_publishable_...`), which replaces the old anon key |
 | `RESEND_API_KEY` | Yes | Resend API key for automated registration confirmation emails |
 
 ### 2. Feature Flags

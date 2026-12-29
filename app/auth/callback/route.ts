@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { isLoginOpen, isRegistrationOpen } from "@/app/flags";
+import { supabasePublicKey } from "@/app/lib/supabase/public-key";
 import { sanitizeSupabaseUrl } from "@/app/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -50,10 +51,9 @@ export async function GET(request: NextRequest) {
 
   if (code || (tokenHash && type)) {
     const supabaseUrl = sanitizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
     const response = NextResponse.redirect(`${origin}${next}`);
 
-    const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+    const supabase = createServerClient(supabaseUrl, supabasePublicKey(), {
       cookies: {
         getAll() {
           return request.cookies.getAll();
