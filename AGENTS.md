@@ -87,7 +87,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `.env.local` contains live credentials and is strictly tracked in `.gitignore`. Never commit `.env.local` to git.
 - **Client vs. Server Boundary:**
   - Only variables that must be exposed to the browser may use the `NEXT_PUBLIC_` prefix (e.g., `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`).
-  - The browser key is read only through `supabasePublicKey()` in `app/lib/supabase/public-key.ts`. It still accepts the old `NEXT_PUBLIC_SUPABASE_ANON_KEY` until the new one is in Vercel; then delete that line. Plan: `docs/supabase-publishable-key-plan.md`.
+  - The browser key is read only through `supabasePublicKey()` in `app/lib/supabase/public-key.ts`. Plan: `docs/supabase-publishable-key-plan.md`.
   - Sensitive server-side keys (`SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`) must **never** be prefixed with `NEXT_PUBLIC_`.
 
 ---

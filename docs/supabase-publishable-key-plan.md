@@ -6,11 +6,11 @@ Supabase is replacing its old `anon` key with a new **publishable key** (`sb_pub
 
 ## When
 
-**After the hackathon ends on 4 January 2027.** Every sign-in uses this key, so a mistake during the event locks people out. The old and new keys work side by side, so waiting costs nothing.
+**Now, before the hackathon.** Add both new keys in Vercel first, then merge.
 
-The code is ready on the `supabase-publishable-key` branch. It uses the new key when it is set and the old one when it is not, so nothing changes until the new key is in Vercel.
+The code is ready on the `supabase-publishable-key` branch. It reads only the new key, so **add it in Vercel before merging**, or nobody can sign in.
 
-One thing to do **before 2 January**: open Supabase → Settings → API Keys and look for a removal date for our project. If it falls before or during the event, do the [emergency swap](#emergency-swap) early.
+One thing to do **before 2 January**: open Supabase → Settings → API Keys and look for a removal date for our project. If it falls before or during the event, do the steps below early.
 
 ## What stays the same
 
@@ -33,13 +33,13 @@ One thing to do **before 2 January**: open Supabase → Settings → API Keys an
 ## Steps
 
 1. [ ] Supabase → Settings → API Keys → **Publishable and secret API keys**: create the keys. This does not turn off the old ones.
-2. [ ] In `.env.local`, replace the `NEXT_PUBLIC_SUPABASE_ANON_KEY` line with `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and the new key.
+2. [ ] In `.env.local`, set `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the new key.
 3. [ ] Test the `supabase-publishable-key` branch on localhost (list below).
-4. [ ] Add `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in Vercel for Production and Preview, on the `hack-ieee` project. **Keep the old variable for now.**
+4. [ ] Add `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in Vercel for Production and Preview, on the `hack-ieee` project. The code no longer reads the old variable.
 5. [ ] Merge the branch and let Vercel deploy. If the variable is added after merging, redeploy: the key is built into the site.
 6. [ ] Test again on the live site.
 7. [ ] Do the same for the judges' portal.
-8. [ ] After a few quiet days, delete the old variable from Vercel, and the line marked `ponytail:` in `public-key.ts` with its test cases.
+8. [ ] After testing, delete the old `NEXT_PUBLIC_SUPABASE_ANON_KEY` variable from Vercel.
 
 ### What to test
 
@@ -52,19 +52,12 @@ One thing to do **before 2 January**: open Supabase → Settings → API Keys an
 
 ## If something breaks
 
-Roll back to the previous deployment in Vercel. It still has the old key inside, and the old key still works. This is why the old key must stay on until everything is tested.
+Roll back to the previous deployment in Vercel. It still has the old key inside, so this works only while the old keys are still on.
 
-## Emergency swap
+## The service role key
 
-If there is no time for the full change: put the new publishable key into the **existing** `NEXT_PUBLIC_SUPABASE_ANON_KEY` variable in Vercel and redeploy. No code change is needed, because the code only passes the value on. Do it for the judges' portal too, then do the rename later.
+`SUPABASE_SERVICE_ROLE_KEY` keeps its name, and its value becomes the new secret key (`sb_secret_...`). Set it in Vercel together with the publishable key, for both sites.
 
-## Not part of this: the service role key
+The judges' portal encrypts judges' passwords with this value, so set every judge's password again after changing it.
 
-Do **not** turn off the old keys in Supabase yet, and do not change `SUPABASE_SERVICE_ROLE_KEY`. The old `service_role` key is still in use:
-
-- This site uses it for every server read and write, and for the email scripts.
-- The judges' portal also uses it to encrypt judges' passwords and sign their sessions. Changing it signs every judge out, and all their passwords must be set again.
-
-It is being replaced as well, by a secret key (`sb_secret_...`), so it needs its own plan after the event. Give the judges' portal a separate encryption secret first. Only when both sites are off both old keys can the old ones be turned off.
-
-Also, never rotate the project's JWT secret as part of this work. That signs everyone out.
+Turn off the old keys in Supabase only when both sites, and everyone's `.env.local`, use the new ones.
