@@ -1,3 +1,4 @@
+import { likeLiteral } from "@/app/lib/like";
 import { createHash } from "crypto";
 import { Redis } from "@upstash/redis";
 import { revalidateTag, unstable_cache } from "next/cache";
@@ -706,7 +707,7 @@ export async function getCachedParticipantInvites(
     fetcher: async () => {
       let incomingFilter = `invitee_registration_row_id.eq.${regId}`;
       for (const em of sanitizedEmails) {
-        incomingFilter += `,invitee_email.ilike.${em}`;
+        incomingFilter += `,invitee_email.ilike.${likeLiteral(em)}`;
       }
 
       const [incomingRes, sentRes] = await Promise.all([
@@ -813,7 +814,7 @@ export async function getCachedRegistrationByEmail(
         .select(
           "id, registration_id, email, college_email, full_name, phone, city, state, country, university, degree, branch, year_of_study, is_ieee_member, is_ieee_cs_member, linkedin_url, github_url"
         )
-        .or(`email.ilike.${normalizedEmail},college_email.ilike.${normalizedEmail}`)
+        .or(`email.ilike.${likeLiteral(normalizedEmail)},college_email.ilike.${likeLiteral(normalizedEmail)}`)
         .limit(1)
         .maybeSingle();
 
@@ -870,7 +871,7 @@ export async function getCachedAdminUser(email: string): Promise<CachedAdminUser
       const { data, error } = await supabase
         .from("admin_users")
         .select("id, email, full_name, role, is_active")
-        .ilike("email", normalizedEmail)
+        .ilike("email", likeLiteral(normalizedEmail))
         .eq("is_active", true)
         .maybeSingle();
 

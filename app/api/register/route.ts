@@ -9,6 +9,7 @@ import {
 } from "@/app/lib/db-cache";
 import { sendRegistrationConfirmationEmail } from "@/services/email";
 import { isRegistrationOpen } from "@/app/flags";
+import { likeLiteral } from "@/app/lib/like";
 
 export const dynamic = "force-dynamic";
 
@@ -182,9 +183,9 @@ export async function POST(req: NextRequest) {
       const emailToCheck = data.personalEmail.toLowerCase().trim();
       const collegeToCheck = data.collegeEmail?.toLowerCase().trim();
 
-      let queryFilter = `email.ilike.${emailToCheck},college_email.ilike.${emailToCheck}`;
+      let queryFilter = `email.ilike.${likeLiteral(emailToCheck)},college_email.ilike.${likeLiteral(emailToCheck)}`;
       if (collegeToCheck) {
-        queryFilter += `,email.ilike.${collegeToCheck},college_email.ilike.${collegeToCheck}`;
+        queryFilter += `,email.ilike.${likeLiteral(collegeToCheck)},college_email.ilike.${likeLiteral(collegeToCheck)}`;
       }
 
       const { data: existingRows, error: checkErr } = await supabase

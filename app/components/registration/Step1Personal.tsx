@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { RegistrationFormData } from "@/app/lib/registration-schema";
 import { COUNTRY_CODE_OPTIONS, COUNTRY_OPTIONS } from "@/app/lib/country-codes";
@@ -25,9 +25,23 @@ export default function Step1Personal({
   const [checkingPersonal, setCheckingPersonal] = useState(false);
   const [checkingCollege, setCheckingCollege] = useState(false);
 
+  // What the server already said about an address, so leaving a box again does not ask twice.
+  const answers = useRef(new Map<string, boolean>());
+
   const checkEmailExists = async (field: "personalEmail" | "collegeEmail", value: string) => {
     const trimmed = value.trim().toLowerCase();
     if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) return;
+
+    const showAnswer = (exists: boolean) => {
+      if (exists) {
+        onSetError?.(field, "This email, or this particular email ID, is already being used for registration.");
+      } else if (errors[field]?.includes("already being used")) {
+        onSetError?.(field, null); // the address is free now
+      }
+    };
+    const key = `${field}:${trimmed}`;
+    const known = answers.current.get(key);
+    if (known !== undefined) return showAnswer(known);
 
     if (field === "personalEmail") setCheckingPersonal(true);
     else setCheckingCollege(true);
@@ -39,15 +53,9 @@ export default function Step1Personal({
         body: JSON.stringify({ [field]: trimmed }),
       });
       const data = await res.json();
-      if (data.exists) {
-        const conflictMsg = "This email, or this particular email ID, is already being used for registration.";
-        onSetError?.(field, conflictMsg);
-      } else {
-        // Clear previous conflict error if email is now unique
-        if (errors[field]?.includes("already being used")) {
-          onSetError?.(field, null);
-        }
-      }
+      // A refused or failed check is not an answer, so it is asked again next time.
+      if (res.ok) answers.current.set(key, Boolean(data.exists));
+      showAnswer(Boolean(data.exists));
     } catch (err) {
       console.warn("[Check Email] Failed to verify email:", err);
     } finally {
