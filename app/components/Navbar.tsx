@@ -20,7 +20,7 @@ const links = [
   { label: "Tracks", href: "/#tracks", section: "tracks" },
   { label: "Prizes", href: "/#prizes", section: "prizes" },
   { label: "Timeline", href: "/#timeline", section: "timeline" },
-  { label: "Speakers", href: "/#speakers", section: "speakers" },
+  { label: "Judges", href: "/#judges", section: "judges" },
 ];
 
 export default function Navbar({
@@ -68,7 +68,7 @@ export default function Navbar({
   /* Active pill follows the section in view. */
   useEffect(() => {
     if (!isHome) return;
-    const ids = ["top", "about", "tracks", "prizes", "timeline", "speakers", "faq", "contact"];
+    const ids = ["top", "about", "tracks", "prizes", "timeline", "judges", "faq", "contact"];
     const io = new IntersectionObserver(
       (entries) =>
         entries.forEach((e) => {

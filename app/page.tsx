@@ -3,7 +3,7 @@ import About from "./components/About";
 import Tracks from "./components/Tracks";
 import Prizes from "./components/Prizes";
 import Timeline from "./components/Timeline";
-import Speakers from "./components/Speakers";
+import Judges from "./components/Judges";
 import Faq from "./components/Faq";
 import Footer from "./components/Footer";
 import StructuredData from "./components/StructuredData";
@@ -33,7 +33,7 @@ export default async function Home() {
         <Tracks initialPhase={getTimelinePhase()} />
         <Prizes />
         <Timeline />
-        <Speakers />
+        <Judges />
         <Faq />
         <Footer />
       </div>
