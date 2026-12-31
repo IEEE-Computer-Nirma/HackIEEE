@@ -1,20 +1,20 @@
 import Image from "next/image";
-import { ArrowRight, Mail } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Mail } from "lucide-react";
 import { CONTACT_EMAIL } from "../data/contact";
 
 const JUDGING_MAILTO = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Judging enquiry — HackIEEE 2027")}`;
 
 const JUDGES = [
-  { name: "Anuja Srivastava", image: "/judges/anuja_srivastava.jpg" },
-  { name: "Aum Hirpara", image: "/judges/aum_hirpara.PNG" },
-  { name: "Bhaskar Manchuri", image: "/judges/bhaskar_manchuri.png" },
-  { name: "Mahendran Vasagam", image: "/judges/mahendran_vasagam.jpg" },
-  { name: "Pallavi Singh", image: "/judges/pallavi_singh.png" },
-  { name: "Ravi Teja Reddy", image: "/judges/ravi_teja_reddy.png" },
-  { name: "Rohit Singh", image: "/judges/rohit_singh.jpg" },
-  { name: "Saurarbh Kurjekar", image: "/judges/saurarbh_kurjekar.jpg" },
-  { name: "Yash Suthar", image: "/judges/yash_suthar.jpeg" },
-  { name: "Yukti Lnu", image: "/judges/yukti_lnu.jpg" },
+  { name: "Anuja Srivastava", company: "Strategic Solutions Group", image: "/judges/anuja_srivastava.webp", linkedin: "anujasrivastava/" },
+  { name: "Aum Hirpara", company: "Kara", image: "/judges/aum_hirpara.webp", linkedin: "aum-hirpara/" },
+  { name: "Bhaskar Manchuri", company: "JPMorganChase", image: "/judges/bhaskar_manchuri.webp", linkedin: "bhaskar-m-669bb821" },
+  { name: "Mahendran Vasagam", company: "Salesforce", image: "/judges/mahendran_vasagam.webp", linkedin: "mahendran-vasagam-0738704" },
+  { name: "Pallavi Singh", company: "Snaccly", image: "/judges/pallavi_singh.webp", linkedin: "singh-pallavi-singh/" },
+  { name: "Ravi Teja Reddy Mandala", company: "Oracle Cloud Infrastructure", image: "/judges/ravi_teja_reddy.webp", linkedin: "ravi-teja-reddy-mandala" },
+  { name: "Rohit Singh", company: "Deloitte", image: "/judges/rohit_singh.webp", linkedin: "rohitsin/" },
+  { name: "Saurabh Kurjekar", company: "Meta", image: "/judges/saurabh_kurjekar.webp", linkedin: "saurabh-kurjekar" },
+  { name: "Yash Suthar", company: "MBIT University", image: "/judges/yash_suthar.webp", linkedin: "yash-suthar-537652229" },
+  { name: "Yukti Lnu", company: "Kforce Inc", image: "/judges/yukti_lnu.webp", linkedin: "yukti-lnu-08732a5b/" },
 ];
 
 export default function Judges() {
@@ -34,11 +34,12 @@ export default function Judges() {
           </p>
         </div>
 
-        <ul className="mt-12 grid grid-cols-2 gap-4 md:mt-20 md:gap-6 lg:grid-cols-4">
+        {/* Flex, not grid, so a last row that is not full sits in the middle. */}
+        <ul className="mt-12 flex flex-wrap justify-center gap-4 md:mt-20 md:gap-6">
           {JUDGES.map((judge, i) => (
             <li
               key={judge.name}
-              className="reveal card group relative flex flex-col items-center overflow-hidden p-4 text-center transition-all duration-300 hover:-translate-y-1 hover:border-spice/40 md:p-5"
+              className="reveal card group relative flex w-[calc(50%-0.5rem)] md:w-[calc(50%-0.75rem)] lg:w-[calc(25%-1.125rem)] flex-col items-center overflow-hidden p-4 text-center transition-all duration-300 hover:-translate-y-1 hover:border-spice/40 md:p-5"
               style={{ "--i": i } as React.CSSProperties}
             >
               <div className="hl-panel relative mb-4 aspect-[5/4] w-full shrink-0">
@@ -47,10 +48,21 @@ export default function Judges() {
                   alt={`Photo of ${judge.name}`}
                   fill
                   sizes="(max-width: 1023px) 50vw, 25vw"
-                  className="object-contain"
+                  className="object-cover"
                 />
               </div>
               <p className="display mt-2 text-sm text-ink md:text-base">{judge.name}</p>
+              <p className="mt-1.5 text-xs leading-snug text-ink-2 md:text-sm">{judge.company}</p>
+              {/* The after: layer makes the whole card open the profile. */}
+              <a
+                href={`https://www.linkedin.com/in/${judge.linkedin}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`${judge.name} on LinkedIn`}
+                className="mt-auto inline-flex items-center gap-1 pt-3 text-xs font-medium text-spice after:absolute after:inset-0"
+              >
+                LinkedIn <ArrowUpRight size={14} strokeWidth={1.75} aria-hidden="true" />
+              </a>
             </li>
           ))}
         </ul>
