@@ -32,6 +32,7 @@ import TeamAvatarBadge from "@/app/components/portal/TeamAvatarBadge";
 import RoleBadge from "@/app/components/portal/RoleBadge";
 import DiscordLinkCard from "@/app/components/portal/DiscordLinkCard";
 import KiroCreditCard from "@/app/components/portal/KiroCreditCard";
+import BadgesCard from "@/app/components/portal/BadgesCard";
 import PortalVideoCard from "@/app/components/portal/PortalVideoCard";
 import NextStepsChecklist from "@/app/components/portal/NextStepsChecklist";
 import { buildNextSteps } from "@/app/components/portal/next-steps";
@@ -391,6 +392,7 @@ export default function PortalOverviewPage() {
           </Notice>
         )}
 
+        <BadgesCard />
         <NextStepsChecklist data={portalData} discord={discord} />
         <DiscordLinkCard discord={discord} />
         <KiroCreditCard />
@@ -601,6 +603,7 @@ export default function PortalOverviewPage() {
             </Notice>
           )}
 
+          <BadgesCard />
           <DiscordLinkCard discord={discord} />
           <KiroCreditCard />
         </div>
