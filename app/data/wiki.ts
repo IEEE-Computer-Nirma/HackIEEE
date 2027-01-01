@@ -96,7 +96,7 @@ export const WIKI_TRACKS: WikiTrack[] = [
       {
         id: "judging",
         title: "How you’ll be judged",
-        refs: terms("4.2", "5.1"),
+        refs: terms("4.2", "5.2"),
         paragraphs: ["Judges score each category from 1 to 5, for a total out of 25."],
         tables: [
           {
@@ -187,7 +187,7 @@ export const WIKI_TRACKS: WikiTrack[] = [
       {
         id: "judging",
         title: "How you’ll be judged",
-        refs: terms("4.2", "5.1"),
+        refs: terms("4.2", "5.2"),
         paragraphs: ["Judges score each category from 1 to 5, for a total out of 25."],
         tables: [
           {
@@ -275,7 +275,7 @@ export const WIKI_TRACKS: WikiTrack[] = [
       {
         id: "judging",
         title: "How you’ll be judged",
-        refs: terms("4.2", "5.1"),
+        refs: terms("4.2", "5.2"),
         paragraphs: ["Judges score each category from 1 to 5, for a total out of 25."],
         tables: [
           {

@@ -124,7 +124,7 @@ export const TERMS_SECTIONS: WikiSection[] = [
         id: "2-4",
         number: "2.4",
         title: "Platform & Compute Credits",
-        refs: [{ label: "5.1 Prize Structure", href: "/terms#5-1" }],
+        refs: [{ label: "5.2 Prize Structure", href: "/terms#5-2" }],
         paragraphs: [
           `Each registered participant can claim one code worth ${PARTICIPANT_CREDITS} Kiro credits in the participants portal, first come, first served. Kiro credits are subject to availability and Kiro's standard terms of service.`,
         ],
@@ -214,6 +214,15 @@ export const TERMS_SECTIONS: WikiSection[] = [
           "All decisions made by the Panel of Judges and the Organizing Committee regarding scoring, winner selection, rule interpretation, and disqualification are final and binding, and are not subject to appeal or review.",
         ],
       },
+      {
+        id: "4-3",
+        number: "4.3",
+        title: "Matters Not Covered by These Rules",
+        callout: true,
+        paragraphs: [
+          "On any matter that these rules do not cover, or cover unclearly, including all matters of money, prizes, credits, eligibility, disqualification and the running of the event, the Organizing Committee decides at its sole discretion. Its decision is final, binding and cannot be challenged, appealed or reviewed, to the fullest extent permitted by law. The Organizing Committee is not obliged to give reasons or to respond, and accepts no liability for any such decision.",
+        ],
+      },
     ],
   },
   {
@@ -225,9 +234,20 @@ export const TERMS_SECTIONS: WikiSection[] = [
       {
         id: "5-1",
         number: "5.1",
+        title: "No Guarantee of Prize Money or Funds",
+        callout: true,
+        paragraphs: [
+          "Every prize, cash amount and credit mentioned in these rules, on the website or in any announcement depends on the Organizing Committee actually receiving the grant and sponsor funds and being able to transfer them. The Organizing Committee gives no guarantee or warranty that any prize money will be paid, in full, in part or by any particular date, even where funds have been approved or announced.",
+          "To the fullest extent permitted by law, the Organizing Committee may withhold, delay, reduce, replace or cancel any prize, and is not liable for any failure or delay caused by funding, grant approval, sponsors, banks, payment processors, account or payout problems, exchange rates, taxes, fees, compliance checks, legal restrictions or any other reason.",
+          "The Organizing Committee may disqualify a participant or team, or withhold a prize, and is not obliged to give reasons or to respond to any query, request, complaint or dispute about it.",
+        ],
+      },
+      {
+        id: "5-2",
+        number: "5.2",
         title: "Prize Structure",
         paragraphs: [
-          "Prizes and/or partner credits will be awarded to the top-performing teams (1st and 2nd Place) in both the ML Competition Track and the Software Engineering (Dev) Track, as announced on the official event website (https://hack.ieeenirma.org/).",
+          "Subject to clause 5.1, prizes and/or partner credits are intended to be awarded to the top-performing teams (1st and 2nd Place) in both the ML Competition Track and the Software Engineering (Dev) Track, as announced on the official event website (https://hack.ieeenirma.org/).",
           "In each track, the top two teams also receive Kiro credits, on top of the credits every participant can claim. The codes are issued after the winners are announced on January 4, 2027.",
         ],
         bullets: [
@@ -237,38 +257,38 @@ export const TERMS_SECTIONS: WikiSection[] = [
         refs: [{ label: "2.4 Platform & Compute Credits", href: "/terms#2-4" }],
       },
       {
-        id: "5-2",
-        number: "5.2",
+        id: "5-3",
+        number: "5.3",
         title: "Independent Grant Administration",
         paragraphs: [
           "All prizes are funded through grants from the IEEE Computer Society, its affiliated chapters, and event sponsors, and are administered and disbursed independently of Nirma University's institutional accounts.",
         ],
       },
       {
-        id: "5-3",
-        number: "5.3",
+        id: "5-4",
+        number: "5.4",
         title: "Winner Verification & Documentation",
         paragraphs: [
           "To claim an award, winning teams must complete identity verification and submit valid payout details (such as bank/wire details, tax declarations, or required compliance forms) within fourteen (14) calendar days of official notification. For team awards, funds are disbursed to the designated Team Leader, who bears sole responsibility for internal distribution among team members.",
         ],
       },
       {
-        id: "5-4",
-        number: "5.4",
+        id: "5-5",
+        number: "5.5",
         title: "90-Day Disbursement Window & Right to Extend",
         bullets: [
           {
-            text: "Standard prize disbursement will be processed within ninety (90) calendar days following the Closing & Award Ceremony (January 4, 2027) and receipt of complete, verified winner documentation.",
+            text: "The Organizing Committee aims to process prize disbursement within ninety (90) calendar days following the Closing & Award Ceremony (January 4, 2027) and receipt of complete, verified winner documentation.",
           },
           {
             lead: "Right to Extend:",
-            text: "Because prize fulfillment involves international participants, cross-border banking compliance, and IEEE grant settlement cycles, the Organizing Committee reserves the right to extend the 90-day disbursement timeline if administrative, banking, compliance, or grant-clearance delays occur. Affected winners will be notified directly via their registered email.",
+            text: "Because prize fulfillment involves international participants, cross-border banking compliance, and IEEE grant settlement cycles, the Organizing Committee reserves the right to extend the 90-day disbursement timeline if administrative, banking, compliance, or grant-clearance delays occur. It may notify affected winners at their registered email, but is not obliged to do so.",
           },
         ],
       },
       {
-        id: "5-5",
-        number: "5.5",
+        id: "5-6",
+        number: "5.6",
         title: "Taxes & Forfeiture",
         paragraphs: [
           "Winners are solely responsible for all applicable local, national, or international taxes, wire or currency conversion fees, and reporting obligations. Failure to submit accurate verification or payout details within the specified window results in forfeiture of the prize.",

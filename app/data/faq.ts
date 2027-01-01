@@ -123,7 +123,7 @@ export const FAQ_SECTIONS: WikiSection[] = [
   {
     id: "prizes",
     title: "What are the prizes?",
-    refs: terms("2.4", "5.1"),
+    refs: terms("2.4", "5.2"),
     paragraphs: [
       `The prize pool is $${TOTAL_POOL}: $${TRACK_POOL} for the Machine Learning Track and $${TRACK_POOL} for the Development Track, which covers all three themes.`,
     ],
