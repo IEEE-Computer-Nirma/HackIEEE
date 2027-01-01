@@ -3,7 +3,7 @@ import { KIRO_DEADLINE } from "@/app/data/event";
 import { isLoginOpen } from "@/app/flags";
 import { requireVerifiedParticipant, type VerifiedRegistration } from "@/app/lib/portal-auth";
 import { checkRateLimit } from "@/app/lib/redis";
-import { kiroHasClosed, loadKiroStatus } from "@/src/dao/kiro-dao";
+import { kiroHasClosed, kiroIsSoldOutFor, loadKiroStatus } from "@/src/dao/kiro-dao";
 import { callPortalRpc } from "@/src/dao/portal-dao";
 
 export const dynamic = "force-dynamic";
@@ -51,6 +51,8 @@ export async function POST(req: NextRequest) {
     windowSeconds: 60,
   });
   if (!rate.allowed) return fail("Too many tries. Please wait a minute.", 429);
+
+  if (await kiroIsSoldOutFor(access.registration.id)) return fail("All links have been claimed.", 409);
 
   const { data, error } = await callPortalRpc("claim_kiro_link", { p_reg_id: access.registration.id });
   if (error || !data) {
