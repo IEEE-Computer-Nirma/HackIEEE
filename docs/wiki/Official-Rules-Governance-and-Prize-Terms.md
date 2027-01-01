@@ -1,15 +1,14 @@
 # **HackIEEE 2027 — Official Rules, Governance & Prize Terms**
 
 * **Event Website:** [https\://hack.ieeenirma.org/](https://hack.ieeenirma.org/)  
-* **Primary Organizer:** IEEE Computer Society Student Branch Chapter at Nirma University (OU Unit: Nirma Institute of Technology, C16 SBC61321)  
-* **Co-Host & Program Partner:** IEEE Computer Society Students and Young Professionals (IEEE CS SYP) — TechX Initiative  
+* **Primary Organizer:** IEEE Computer Society Student Branch Chapter at Nirma University  
 * **Competition Window:** January 2–3, 2027 \| **Judging & Award Ceremony:** January 4, 2027
 
 # **Section 1\. Organizing Entities, Funding & Institutional Independence**
 
 ## **1.1 Primary Organizer**
 
-HackIEEE 2027 is organized and administered by the IEEE Computer Society Student Branch Chapter at Nirma University (OU Unit: Nirma Institute of Technology, C16 SBC61321).
+HackIEEE 2027 is organized and administered by the IEEE Computer Society Student Branch Chapter at Nirma University.
 
 ## **1.2 Co-Host & Program Partner**
 

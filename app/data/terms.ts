@@ -15,12 +15,7 @@ export const TERMS_META: WikiMetaItem[] = [
   {
     label: "Primary Organizer",
     value:
-      "IEEE Computer Society Student Branch Chapter at Nirma University (OU Unit: Nirma Institute of Technology, C16 SBC61321)",
-  },
-  {
-    label: "Co-Host & Partner",
-    value:
-      "IEEE Computer Society Students and Young Professionals (IEEE CS SYP) — TechX Initiative",
+      "IEEE Computer Society Student Branch Chapter at Nirma University",
   },
   {
     label: "Schedule",
@@ -40,7 +35,7 @@ export const TERMS_SECTIONS: WikiSection[] = [
         number: "1.1",
         title: "Primary Organizer",
         paragraphs: [
-          "HackIEEE 2027 is organized and administered by the IEEE Computer Society Student Branch Chapter at Nirma University (OU Unit: Nirma Institute of Technology, C16 SBC61321).",
+          "HackIEEE 2027 is organized and administered by the IEEE Computer Society Student Branch Chapter at Nirma University.",
         ],
       },
       {
