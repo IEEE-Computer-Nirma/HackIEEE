@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { ArrowRight, ArrowUpRight, Mail } from "lucide-react";
 import { CONTACT_EMAIL } from "../data/contact";
+import { Linkedin } from "@hugeicons/core-free-icons";
 
 const JUDGING_MAILTO = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Judging enquiry — HackIEEE 2027")}`;
 
@@ -15,9 +16,11 @@ const JUDGES = [
   { name: "Saurabh Kurjekar", company: "Meta", image: "/judges/saurabh_kurjekar.webp", linkedin: "saurabh-kurjekar" },
   { name: "Yash Suthar", company: "MBIT University", image: "/judges/yash_suthar.webp", linkedin: "yash-suthar-537652229" },
   { name: "Yukti Lnu", company: "Kforce Inc", image: "/judges/yukti_lnu.webp", linkedin: "yukti-lnu-08732a5b/" },
-  { name: "Bhavya Lahari Bommireddy", company:"Mircosoft", image:"/judges/bhavya_bommireddy.webp", linkedin:"https://www.linkedin.com/in/bhavya-b-47b0891b6/"},
-  { name: "Jyostna Seelam", company:"Indpendent Researcher", image: "/judges/jyostna_seelam.webp", linkedin: "https://www.linkedin.com/in/jyostna-seelam/"},
-  { name: "Nameet Dutia", company:"Amazon AWS", image: "/judges/nameet_dutia.webp", linkedin: "https://www.linkedin.com/in/nameetdutia/"}
+  { name: "Bhavya Lahari Bommireddy", company:"Mircosoft", image:"/judges/bhavya_bommireddy.webp", linkedin:"bhavya-b-47b0891b6/"},
+  { name: "Jyostna Seelam", company:"Indpendent Researcher", image: "/judges/jyostna_seelam.webp", linkedin: "jyostna-seelam/"},
+  { name: "Nameet Dutia", company:"Amazon AWS", image: "/judges/nameet_dutia.webp", linkedin: "nameetdutia/"},
+  { name: "Yashwant Yariagadda", company:"BILL", image:"/judges/yashwant_yariagadda.webp", linkedin:"yashwant-yarlagadda/"},
+  { name: "Manjari Mettu", company:"Independent Researcher", image:"/judges/manjari_mettu.webp", linkedin:"manjarimettu/"}
 ];
 
 export default function Judges() {
