@@ -16,6 +16,10 @@ import {
   renderTrackThemeDeadlineEmail,
   type TrackThemeDeadlineEmailData,
 } from "./templates/track-theme-deadline-reminder";
+import {
+  renderFinalTeamFormationEmail,
+  type FinalTeamFormationEmailData,
+} from "./templates/final-team-formation-reminder";
 
 interface SendEmailPayload {
   to: string;
@@ -128,5 +132,10 @@ export async function sendPortalLaunchAnnouncementEmail(data: PortalLaunchEmailD
 
 export async function sendTrackThemeDeadlineEmail(data: TrackThemeDeadlineEmailData) {
   const { subject, html, text } = renderTrackThemeDeadlineEmail(data);
+  return dispatchEmail({ to: data.email, subject, html, text });
+}
+
+export async function sendFinalTeamFormationReminderEmail(data: FinalTeamFormationEmailData) {
+  const { subject, html, text } = renderFinalTeamFormationEmail(data);
   return dispatchEmail({ to: data.email, subject, html, text });
 }
