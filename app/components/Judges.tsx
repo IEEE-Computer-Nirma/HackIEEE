@@ -20,7 +20,8 @@ const JUDGES = [
   { name: "Jyostna Seelam", company:"Indpendent Researcher", image: "/judges/jyostna_seelam.webp", linkedin: "jyostna-seelam/"},
   { name: "Nameet Dutia", company:"Amazon AWS", image: "/judges/nameet_dutia.webp", linkedin: "nameetdutia/"},
   { name: "Yashwant Yariagadda", company:"BILL", image:"/judges/yashwant_yariagadda.webp", linkedin:"yashwant-yarlagadda/"},
-  { name: "Manjari Mettu", company:"Independent Researcher", image:"/judges/manjari_mettu.webp", linkedin:"manjarimettu/"}
+  { name: "Manjari Mettu", company:"Independent Researcher", image:"/judges/manjari_mettu.webp", linkedin:"manjarimettu/"},
+  { name: "Gaurav Bohra", company:"Dana-Farber Cancer Institute", image:"/judges/gaurav_bohra.webp", linkedin:"gaurav-bohra-43b3241b5"}
 ];
 
 export default function Judges() {
